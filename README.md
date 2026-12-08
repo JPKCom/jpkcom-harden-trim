@@ -3,15 +3,15 @@
 **Plugin Name:** JPKCom Harden & Trim  
 **Plugin URI:** https://github.com/JPKCom/jpkcom-harden-trim  
 **Description:** Secure, private & lean WordPress: hardening, privacy and performance tweaks with safe defaults.  
-**Version:** 1.2.0  
+**Version:** 1.2.1  
 **Author:** Jean Pierre Kolb <jpk@jpkc.com>  
 **Author URI:** https://www.jpkc.com  
 **Contributors:** JPKCom  
 **Tags:** Security, Privacy, Performance, Hardening, Cleanup  
 **Requires at least:** 7.1  
-**Tested up to:** 7.1  
+**Tested up to:** 7.2  
 **Requires PHP:** 8.3  
-**Stable tag:** 1.2.0  
+**Stable tag:** 1.2.1  
 **License:** GPL-2.0-or-later  
 **License URI:** https://www.gnu.org/licenses/gpl-2.0.html  
 **Text Domain:** jpkcom-harden-trim  
@@ -121,7 +121,7 @@ The embed switch in particular is no consent solution.
 | Application passwords | `unchanged` (`unchanged`, `disabled`, `roles`) | `JPKCOM_HARDEN_TRIM_APP_PASSWORDS` | `disabled` turns them off; `roles` limits them to the roles below. MCP and Abilities clients, the mobile app and other integrations stop working without them. |
 | Application password roles | none | `JPKCOM_HARDEN_TRIM_APP_PASSWORD_ROLES` | Roles that may use application passwords when the setting above is `roles`. With no role selected nobody can use them, administrators included; the settings page warns about it. On multisite a super admin counts as `administrator` on every site. |
 | Disable XML-RPC | **on** | `JPKCOM_HARDEN_TRIM_XMLRPC` | Refuses `xmlrpc.php` with a 403 and an XML-RPC fault, empties the method list, and stops advertising the endpoint (`X-Pingback` header, `<link rel="pingback">`). **Jetpack, the WordPress mobile apps and pingbacks stop working**, and trackbacks are refused too. Turn it off, or set the constant to `false`, when you need any of them. Global; the role exemption does not apply. |
-| Disable comments | off | `JPKCOM_HARDEN_TRIM_COMMENTS` | Closes comments, pings and trackbacks on every post type and hides existing comments (nothing is deleted; switching it off brings them back). Removes the Comments screen, admin menu entry and admin-bar node and the comment counts on the dashboard. Every post reports zero comments, so `/feed/` and the Atom feed carry no comment links or counts and themes print no "N comments". The comment feeds answer 404 (`/feed/` stays); their query-string spellings (`?feed=comments-rss2`, `?p=123&feed=rss2`) get that 404 directly instead of WordPress' redirect to a pretty URL that would 404 as well, deliberately. The REST comment routes answer every request with the `rest_no_route` 404 a missing route gives (`OPTIONS` too, which a missing route answers with an empty 200), and REST post responses report `comment_status` and `ping_status` as `closed`. **Block editor Notes keep working**: they are comments of type `note` on the same REST routes, so the routes stay registered and a request for notes (the collection with `type=note`, or an existing note by its ID) reaches WordPress, whose own permission checks decide. A note's route whose `id` parameter names a different comment (`/wp/v2/comments/<note ID>?id=<comment ID>`, or that `id` in the request body, which WordPress would load instead) gets the 404. Because the routes stay registered, the REST index at `/wp-json/` lists them. Global. Never part of a preset. |
+| Disable comments | off | `JPKCOM_HARDEN_TRIM_COMMENTS` | Closes comments, pings and trackbacks on every post type and hides existing comments (nothing is deleted; switching it off brings them back). Removes the Comments screen, admin menu entry and admin-bar node and the comment counts on the dashboard. Every post reports zero comments, so `/feed/` and the Atom feed carry no comment links or counts and themes print no "N comments". The comment feeds answer 404 (`/feed/` stays); their query-string spellings (`?feed=comments-rss2`, `?p=123&feed=rss2`) get that 404 directly instead of WordPress' redirect to a pretty URL that would 404 as well, deliberately. The REST comment routes answer every request with the `rest_no_route` 404 a missing route gives (`OPTIONS` too, which a missing route answers with an empty 200), and REST post responses report `comment_status` and `ping_status` as `closed`. **Block editor Notes keep working**: they are comments of type `note` on the same REST routes, so the routes stay registered and a request for notes (the collection with `type=note`, or an existing note by its ID) reaches WordPress, whose own permission checks decide. From WordPress 7.2 on the same holds for reactions to notes (`type=reaction`, or an existing reaction by its ID). A note's route whose `id` parameter names a different comment (`/wp/v2/comments/<note ID>?id=<comment ID>`, or that `id` in the request body, which WordPress would load instead) gets the 404. Because the routes stay registered, the REST index at `/wp-json/` lists them. Global. Never part of a preset. |
 
 **Page caches and headers:** headers are sent by PHP on front-end HTML
 responses and skipped when PHP already set a header of that name (WordPress or
@@ -303,7 +303,8 @@ and running one of them next to the matching switch is harmless: the same hooks
 fire twice, and the settings page notes that the plugin is already active. One
 exception: JPKCom Disable Comments up to 1.0.10 removes the REST comment routes,
 which breaks block editor Notes even with this switch; update it to 1.0.11 or
-later. Hiding the login URL stays with JPKCom Hide Login; this plugin does not
+later. On WordPress 7.2 the same goes for reactions to Notes: JPKCom Disable
+Comments before 1.0.14 refuses them even with this switch; update it to 1.0.14. Hiding the login URL stays with JPKCom Hide Login; this plugin does not
 duplicate it.
 
 ### Does it make my site GDPR compliant?
@@ -317,6 +318,12 @@ multisite, from every site). Deactivating keeps them.
 
 
 ## Changelog
+
+### 1.2.1
+* Fixed: on WordPress 7.2, with *Disable comments* on, emoji reactions to block editor Notes did not work. WordPress 7.2 stores a reaction as a comment of type `reaction` on the same REST routes as notes; the switch answered every reaction request with its 404 and emptied WordPress's own reaction queries, so adding and removing a reaction failed, and when a note was trashed or deleted its reactions stayed behind (a deleted note's reaction was moved to the post). From WordPress 7.2 on reactions are treated like notes: requests for them reach WordPress, whose own permission checks decide. Every other request on the comment routes still gets the 404. JPKCom Disable Comments before 1.0.14 next to the switch still refuses them; update it to 1.0.14
+* Added: on WordPress 7.2 the ability declares the capability it needs (`manage_options`, or what the `jpkcom_harden_trim_ability_capability` filter returns) as `required_capabilities`. WordPress checks it before the permission check of the ability, which stays as it is, and the abilities list over REST with `has_required_capabilities=true` shows each user only the abilities they may run. Nothing changes on WordPress 7.1
+* Fixed: a JPKCom plugin installed as a Git worktree or submodule, where `.git` is a file rather than a folder, is now recognised as a version-control checkout and is no longer offered the release package, which would have replaced the working tree. WordPress 7.2's own automatic updater checks the same way (updater 1.5.1)
+* Changed: `Tested up to` raised to WordPress 7.2 (tested against 7.2-RC6), and tested with WP-CLI 3.0.1
 
 ### 1.2.0
 * Added: WP-CLI command `wp harden-trim` with `status`, `get`, `set`, `reset`, `presets`, `preset`, `export` and `import`. It uses the same validation, presets and import/export as the settings page, and refuses (writing nothing) a value it cannot store as given: an invalid value, a setting locked by a constant, a role that does not exist. `--dry-run` everywhere it writes

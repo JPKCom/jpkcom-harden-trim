@@ -21,10 +21,20 @@ Search.appendIndex(
             "summary": "Whether\u0020the\u0020ability\u0020should\u0020be\u0020registered\u0020at\u0020all.",
             "url": "namespaces/default.html#function_jpkcom_harden_trim_abilities_enabled"
         },                {
+            "fqsen": "\\jpkcom_harden_trim_ability_capability_name\u0028\u0029",
+            "name": "jpkcom_harden_trim_ability_capability_name",
+            "summary": "Capability\u0020required\u0020to\u0020run\u0020an\u0020ability,\u0020after\u0020the\u0020filter.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_ability_capability_name"
+        },                {
             "fqsen": "\\jpkcom_harden_trim_ability_capability\u0028\u0029",
             "name": "jpkcom_harden_trim_ability_capability",
             "summary": "Whether\u0020the\u0020current\u0020user\u0020may\u0020run\u0020an\u0020ability.",
             "url": "namespaces/default.html#function_jpkcom_harden_trim_ability_capability"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_ability_required_capabilities\u0028\u0029",
+            "name": "jpkcom_harden_trim_ability_required_capabilities",
+            "summary": "Capabilities\u0020the\u0020ability\u0020declares\u0020as\u0020\u0060required_capabilities\u0060\u0020\u0028WordPress\u00207.2\u0029.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_ability_required_capabilities"
         },                {
             "fqsen": "\\jpkcom_harden_trim_ability_meta\u0028\u0029",
             "name": "jpkcom_harden_trim_ability_meta",
@@ -890,6 +900,11 @@ Search.appendIndex(
             "name": "jpkcom_harden_trim_comments_close_rest_status",
             "summary": "Report\u0020comments\u0020and\u0020pings\u0020as\u0020closed\u0020in\u0020a\u0020REST\u0020post\u0020response.",
             "url": "namespaces/default.html#function_jpkcom_harden_trim_comments_close_rest_status"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_comments_note_types\u0028\u0029",
+            "name": "jpkcom_harden_trim_comments_note_types",
+            "summary": "The\u0020comment\u0020types\u0020that\u0020belong\u0020to\u0020block\u002Deditor\u0020Notes.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_comments_note_types"
         },                {
             "fqsen": "\\jpkcom_harden_trim_comments_is_note_request\u0028\u0029",
             "name": "jpkcom_harden_trim_comments_is_note_request",

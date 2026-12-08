@@ -22,8 +22,9 @@
     }
     .display.math{display: block; text-align: center; margin: 0.5rem auto;}
     /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
     pre > code.sourceCode { white-space: pre; position: relative; }
-    pre > code.sourceCode > span { line-height: 1.25; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
     pre > code.sourceCode > span:empty { height: 1.2em; }
     .sourceCode { overflow: visible; }
     code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -98,7 +99,7 @@
 https://github.com/JPKCom/jpkcom-harden-trim<br />
 <strong>Description:</strong> Secure, private &amp; lean WordPress:
 hardening, privacy and performance tweaks with safe defaults.<br />
-<strong>Version:</strong> 1.2.0<br />
+<strong>Version:</strong> 1.2.1<br />
 <strong>Author:</strong> Jean Pierre Kolb <a href="mailto:jpk@jpkc.com"
 class="email">jpk@jpkc.com</a><br />
 <strong>Author URI:</strong> https://www.jpkc.com<br />
@@ -106,9 +107,9 @@ class="email">jpk@jpkc.com</a><br />
 <strong>Tags:</strong> Security, Privacy, Performance, Hardening,
 Cleanup<br />
 <strong>Requires at least:</strong> 7.1<br />
-<strong>Tested up to:</strong> 7.1<br />
+<strong>Tested up to:</strong> 7.2<br />
 <strong>Requires PHP:</strong> 8.3<br />
-<strong>Stable tag:</strong> 1.2.0<br />
+<strong>Stable tag:</strong> 1.2.1<br />
 <strong>License:</strong> GPL-2.0-or-later<br />
 <strong>License URI:</strong>
 https://www.gnu.org/licenses/gpl-2.0.html<br />
@@ -152,7 +153,7 @@ switches below.</p>
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>Setting</th>
 <th>Default</th>
 <th>Constant</th>
@@ -160,7 +161,7 @@ switches below.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>Emoji scripts</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_EMOJI</code></td>
@@ -169,7 +170,7 @@ admin), the TinyMCE emoji plugin and the feed/e-mail conversion to
 <code>s.w.org</code> images. Emoji stay as Unicode. The feed/e-mail part
 is global.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Self pingbacks</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_SELF_PINGBACKS</code></td>
@@ -179,7 +180,7 @@ belongs to another site of the same multisite network, so on a
 subdirectory network every site, the main site included, still pings its
 sibling sites.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Asset versions</td>
 <td>off (<code>off</code>, <code>hash</code>, <code>remove</code>)</td>
 <td><code>JPKCOM_HARDEN_TRIM_ASSET_VERSION</code></td>
@@ -188,7 +189,7 @@ query value with a short keyed hash, so versions stay hidden and cache
 busting keeps working. <code>remove</code> drops it (stale assets after
 updates).</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Post embeds</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_POST_EMBEDS</code></td>
@@ -197,28 +198,28 @@ longer turned into iframes, <code>wp-embed.js</code> is not loaded,
 <code>/embed/</code> answers 404. YouTube and other whitelisted
 providers keep working. The editor’s oEmbed REST route stays.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Comment reply script</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_COMMENT_REPLY</code></td>
 <td>Dequeues <code>comment-reply</code>. Replies fall back to a page
 reload.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Dashicons</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_DASHICONS</code></td>
 <td>Dequeues dashicons for logged-out visitors. Themes and plugins that
 use dashicons on the front end lose their icons.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Block library CSS</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_BLOCK_LIBRARY_CSS</code></td>
 <td>Dequeues the core block styles. Not available with block themes.
 Block content in posts loses its styling.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Global styles</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_GLOBAL_STYLES</code></td>
@@ -228,7 +229,7 @@ themes. Colours, font sizes and spacing from the block editor no longer
 show, and block layouts (columns, rows, groups) lose their
 arrangement.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Heartbeat</td>
 <td><code>enabled</code> (<code>enabled</code>, <code>optimized</code>,
 <code>disabled</code>)</td>
@@ -238,7 +239,7 @@ safe maximum. <code>disabled</code> stops post locking, the
 session-expiry login modal, classic-editor autosave and nonce
 refresh.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Post revisions</td>
 <td>WordPress default</td>
 <td><code>JPKCOM_HARDEN_TRIM_POST_REVISIONS</code></td>
@@ -247,7 +248,7 @@ revisions on the next save. Site Editor content types are exempt. Locked
 when <code>WP_POST_REVISIONS</code> is set in
 <code>wp-config.php</code>.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Autosave interval</td>
 <td>WordPress default (60 s)</td>
 <td><code>JPKCOM_HARDEN_TRIM_AUTOSAVE_INTERVAL</code></td>
@@ -267,7 +268,7 @@ when <code>WP_POST_REVISIONS</code> is set in
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>Setting</th>
 <th>Default</th>
 <th>Constant</th>
@@ -275,34 +276,34 @@ when <code>WP_POST_REVISIONS</code> is set in
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>Shortlink</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEAD_SHORTLINK</code></td>
 <td>Removes the shortlink tag and the <code>Link: ...shortlink</code>
 header.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>RSD link</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEAD_RSD</code></td>
 <td>Removes the Really Simple Discovery link.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>REST API links</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEAD_REST_LINKS</code></td>
 <td>Removes the REST discovery link and header. The REST API itself
 keeps working.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Feed links</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEAD_FEED_LINKS</code></td>
 <td>Removes feed discovery links. Feed readers can no longer
 auto-discover your feeds.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Generator</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEAD_GENERATOR</code></td>
@@ -325,7 +326,7 @@ them. A switch for them would pretend to do something.</p>
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>Setting</th>
 <th>Default</th>
 <th>Constant</th>
@@ -333,7 +334,7 @@ them. A switch for them would pretend to do something.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>Block author enumeration</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_BLOCK_AUTHOR_ENUM</code></td>
@@ -360,47 +361,47 @@ functions are missing, nothing passes. The filter
 <code>jpkcom_harden_trim_author_enum_exempt</code> can override the
 decision per request.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Hide REST users</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HIDE_REST_USERS</code></td>
 <td><code>/wp/v2/users</code> answers 401 for unauthenticated requests.
 Cookie and application-password authentication still work.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>oEmbed author</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_OEMBED_AUTHOR</code></td>
 <td>oEmbed responses name the site instead of the author.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Sitemap users</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_SITEMAP_USERS</code></td>
 <td>Removes the users provider from core sitemaps.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Browse Happy</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_BROWSE_HAPPY</code></td>
 <td>Stops the dashboard call that sends the admin’s browser and your
 site URL to api.wordpress.org. The PHP version check stays.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Dashboard events and news</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_DASHBOARD_EVENTS</code></td>
 <td>Removes the widget that sends anonymised IP, locale and
 timezone.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Local avatars</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_LOCAL_AVATARS</code></td>
 <td>Shows a local avatar instead of Gravatar, so no e-mail hash goes to
 a third party.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Anonymise comment IPs</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_COMMENT_IP</code></td>
@@ -411,21 +412,21 @@ real IP. The comment flood check also runs against the shortened
 address, so it works per network: guests sharing one may be slowed down
 together.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Embed privacy</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_EMBED_PRIVACY</code></td>
 <td>YouTube embeds use <code>youtube-nocookie.com</code>, Vimeo gets
 <code>dnt=1</code>.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Editor without remote content</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_EDITOR_REMOTE</code></td>
 <td>No block directory, no remote core patterns, no Openverse category,
 no Google Fonts collection.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Core AI features</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_AI_FEATURES</code></td>
@@ -448,7 +449,7 @@ no consent solution.</p>
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>Setting</th>
 <th>Default</th>
 <th>Constant</th>
@@ -456,7 +457,7 @@ no consent solution.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>Neutral login errors</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_LOGIN_ERRORS</code></td>
@@ -464,39 +465,39 @@ no consent solution.</p>
 password. Messages from other plugins (2FA, captcha, lockouts)
 stay.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Fingerprint headers</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_FINGERPRINT_HEADERS</code></td>
 <td>Removes <code>X-Powered-By</code> and
 <code>X-Redirect-By</code>.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>X-Content-Type-Options</code></td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEADER_NOSNIFF</code></td>
 <td>Sends <code>nosniff</code>.</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>Referrer-Policy</code></td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEADER_REFERRER</code></td>
 <td>Sends <code>strict-origin-when-cross-origin</code>, the browser
 default.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>X-Frame-Options</code></td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEADER_FRAME</code></td>
 <td>Sends <code>SAMEORIGIN</code>, never on embed responses.</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>Permissions-Policy</code></td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEADER_PERMISSIONS</code></td>
 <td>Sends <code>camera=(), microphone=(), geolocation=()</code>.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>Strict-Transport-Security</code></td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEADER_HSTS</code></td>
@@ -504,13 +505,13 @@ default.</td>
 no preload. Browsers remember it; only switch it on when HTTPS works
 everywhere.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>REST JSONP</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_REST_JSONP</code></td>
 <td>Turns off JSONP for the REST API.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>File editor</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_FILE_EDIT</code></td>
@@ -518,7 +519,7 @@ everywhere.</td>
 <code>DISALLOW_FILE_EDIT</code> is set in
 <code>wp-config.php</code>.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Application passwords</td>
 <td><code>unchanged</code> (<code>unchanged</code>,
 <code>disabled</code>, <code>roles</code>)</td>
@@ -527,7 +528,7 @@ everywhere.</td>
 to the roles below. MCP and Abilities clients, the mobile app and other
 integrations stop working without them.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Application password roles</td>
 <td>none</td>
 <td><code>JPKCOM_HARDEN_TRIM_APP_PASSWORD_ROLES</code></td>
@@ -536,7 +537,7 @@ integrations stop working without them.</td>
 administrators included; the settings page warns about it. On multisite
 a super admin counts as <code>administrator</code> on every site.</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Disable XML-RPC</td>
 <td><strong>on</strong></td>
 <td><code>JPKCOM_HARDEN_TRIM_XMLRPC</code></td>
@@ -549,7 +550,7 @@ trackbacks are refused too. Turn it off, or set the constant to
 <code>false</code>, when you need any of them. Global; the role
 exemption does not apply.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Disable comments</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_COMMENTS</code></td>
@@ -571,8 +572,9 @@ editor Notes keep working</strong>: they are comments of type
 <code>note</code> on the same REST routes, so the routes stay registered
 and a request for notes (the collection with <code>type=note</code>, or
 an existing note by its ID) reaches WordPress, whose own permission
-checks decide. A note’s route whose <code>id</code> parameter names a
-different comment
+checks decide. From WordPress 7.2 on the same holds for reactions to
+notes (<code>type=reaction</code>, or an existing reaction by its ID). A
+note’s route whose <code>id</code> parameter names a different comment
 (<code>/wp/v2/comments/&lt;note ID&gt;?id=&lt;comment ID&gt;</code>, or
 that <code>id</code> in the request body, which WordPress would load
 instead) gets the 404. Because the routes stay registered, the REST
@@ -602,7 +604,7 @@ them.</p>
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>Setting</th>
 <th>Default</th>
 <th>Constant</th>
@@ -610,7 +612,7 @@ them.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>Exempt roles</td>
 <td>none (off)</td>
 <td><code>JPKCOM_HARDEN_TRIM_EXEMPT_ROLES</code></td>
@@ -634,23 +636,23 @@ user.</p>
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>Preset</th>
 <th>Content</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>Harmless</td>
 <td>The defaults above (including XML-RPC refused).</td>
 </tr>
-<tr class="even">
+<tr>
 <td>Recommended</td>
 <td>Harmless plus optimized heartbeat, <code>X-Frame-Options</code>, no
 dashboard events widget, embed privacy, file editor off, 20
 revisions.</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Strict</td>
 <td>Recommended plus hashed asset versions, no post embeds, no comment
 reply script, no dashicons, local avatars, anonymised comment IPs, no
@@ -701,13 +703,13 @@ with <code>--url</code>.</p>
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>Command</th>
 <th>What it does</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td><code>wp harden-trim status</code></td>
 <td>Every setting: effective value, where it comes from (default,
 stored, constant, filter, core constant), the constant that locks it,
@@ -715,29 +717,29 @@ and whether it acts. A switch can be on and still do nothing; the
 <code>reason</code> column says why. <code>--format=json</code> and
 <code>--fields=…</code> as usual</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>wp harden-trim get &lt;key&gt;</code></td>
 <td>The effective value of one setting</td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>wp harden-trim set &lt;key&gt; &lt;value&gt;</code></td>
 <td>Change one setting. Switches take
 <code>true</code>/<code>false</code>, choices one of the listed words,
 revisions and autosave a listed number or <code>default</code>, role
 lists comma-separated slugs</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>wp harden-trim reset &lt;key&gt;…</code> /
 <code>--all</code></td>
 <td>Back to the default; <code>--all</code> asks first unless
 <code>--yes</code></td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>wp harden-trim presets</code> /
 <code>preset &lt;name&gt;</code></td>
 <td>What each preset would change here, and applying one</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>wp harden-trim export</code> /
 <code>import &lt;file&gt;</code></td>
 <td>The same JSON document as the settings page; <code>import -</code>
@@ -851,8 +853,10 @@ the matching switch is harmless: the same hooks fire twice, and the
 settings page notes that the plugin is already active. One exception:
 JPKCom Disable Comments up to 1.0.10 removes the REST comment routes,
 which breaks block editor Notes even with this switch; update it to
-1.0.11 or later. Hiding the login URL stays with JPKCom Hide Login; this
-plugin does not duplicate it.</p>
+1.0.11 or later. On WordPress 7.2 the same goes for reactions to Notes:
+JPKCom Disable Comments before 1.0.14 refuses them even with this
+switch; update it to 1.0.14. Hiding the login URL stays with JPKCom Hide
+Login; this plugin does not duplicate it.</p>
 <h3 id="does-it-make-my-site-gdpr-compliant">Does it make my site GDPR
 compliant?</h3>
 <p>No. See the note in the description.</p>
@@ -861,7 +865,36 @@ it?</h3>
 <p>Deleting the plugin removes its settings option and its cached data
 (on multisite, from every site). Deactivating keeps them.</p>
 <h2 id="changelog">Changelog</h2>
-<h3 id="section">1.2.0</h3>
+<h3 id="section">1.2.1</h3>
+<ul>
+<li>Fixed: on WordPress 7.2, with <em>Disable comments</em> on, emoji
+reactions to block editor Notes did not work. WordPress 7.2 stores a
+reaction as a comment of type <code>reaction</code> on the same REST
+routes as notes; the switch answered every reaction request with its 404
+and emptied WordPress’s own reaction queries, so adding and removing a
+reaction failed, and when a note was trashed or deleted its reactions
+stayed behind (a deleted note’s reaction was moved to the post). From
+WordPress 7.2 on reactions are treated like notes: requests for them
+reach WordPress, whose own permission checks decide. Every other request
+on the comment routes still gets the 404. JPKCom Disable Comments before
+1.0.14 next to the switch still refuses them; update it to 1.0.14</li>
+<li>Added: on WordPress 7.2 the ability declares the capability it needs
+(<code>manage_options</code>, or what the
+<code>jpkcom_harden_trim_ability_capability</code> filter returns) as
+<code>required_capabilities</code>. WordPress checks it before the
+permission check of the ability, which stays as it is, and the abilities
+list over REST with <code>has_required_capabilities=true</code> shows
+each user only the abilities they may run. Nothing changes on WordPress
+7.1</li>
+<li>Fixed: a JPKCom plugin installed as a Git worktree or submodule,
+where <code>.git</code> is a file rather than a folder, is now
+recognised as a version-control checkout and is no longer offered the
+release package, which would have replaced the working tree. WordPress
+7.2’s own automatic updater checks the same way (updater 1.5.1)</li>
+<li>Changed: <code>Tested up to</code> raised to WordPress 7.2 (tested
+against 7.2-RC6), and tested with WP-CLI 3.0.1</li>
+</ul>
+<h3 id="section-1">1.2.0</h3>
 <ul>
 <li>Added: WP-CLI command <code>wp harden-trim</code> with
 <code>status</code>, <code>get</code>, <code>set</code>,
@@ -881,7 +914,7 @@ page. Administrators only (<code>manage_options</code>);
 <li>Changed: nothing for existing sites. No setting, default or feature
 behaves differently</li>
 </ul>
-<h3 id="section-1">1.1.3</h3>
+<h3 id="section-2">1.1.3</h3>
 <ul>
 <li>Added: updates for inactive JPKCom plugins. WordPress never runs the
 code of a deactivated plugin, so its own updater never ran and it was
@@ -904,20 +937,20 @@ the renamed folder. Update information is fetched only for users who can
 update plugins, in WordPress’s update cron and in WP-CLI, never for
 anonymous visitors</li>
 </ul>
-<h3 id="section-2">1.1.2</h3>
+<h3 id="section-3">1.1.2</h3>
 <ul>
 <li>Added: a plugin icon. The update manifest now points WordPress to
 the JPKCom logo, so the Updates screen (Dashboard → Updates) shows it
 next to this plugin instead of the generic pattern wordpress.org
 generates from the slug</li>
 </ul>
-<h3 id="section-3">1.1.1</h3>
+<h3 id="section-4">1.1.1</h3>
 <ul>
 <li>Changed: the German translations call the defaults “Standardwerte”;
 “Voreinstellungen” now only means the presets, so the settings page no
 longer uses one word for both</li>
 </ul>
-<h3 id="section-4">1.1.0</h3>
+<h3 id="section-5">1.1.0</h3>
 <ul>
 <li>Changed: <strong>XML-RPC is blocked on every site right after this
 update</strong>, because the new “Disable XML-RPC” switch is on by
@@ -952,7 +985,7 @@ plugin is active</li>
 <li>Added: German translations of the new texts (<code>de_DE</code>,
 <code>de_DE_formal</code>)</li>
 </ul>
-<h3 id="section-5">1.0.1</h3>
+<h3 id="section-6">1.0.1</h3>
 <ul>
 <li>Changed: the updater keeps its manifest cache, its failure marker
 and its fetch lock in site transients. On multisite the network now
@@ -961,7 +994,7 @@ nothing changes</li>
 <li>Changed: uninstalling also removes the updater’s network-wide cache
 entries, and still the per-site ones 1.0.0 wrote</li>
 </ul>
-<h3 id="section-6">1.0.0</h3>
+<h3 id="section-7">1.0.0</h3>
 <ul>
 <li>Added: Initial release.</li>
 <li>Added: performance switches (emoji, self pingbacks, asset versions,
