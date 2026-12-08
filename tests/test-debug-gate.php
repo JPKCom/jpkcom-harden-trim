@@ -40,7 +40,7 @@ function jht_normalise_updater( string $source, string $namespace, string $slug 
 // (updater 1.5.0: family updates for inactive plugins; identical in
 // jpkcom-disable-xmlrpc). Bump it only together with a family-wide updater
 // release.
-const JHT_FAMILY_UPDATER_SHA256 = 'b9f592fb774b7e07c0500ccc438f8dfea12297960d389065f41e20fd7de43190';
+const JHT_FAMILY_UPDATER_SHA256 = '76d2e1eafa07f75abf961eb4d77aca3e608be55878f446f8f6da9c817082ce45';
 
 $updater_file = $root . '/includes/class-plugin-updater.php';
 $updater      = (string) file_get_contents( filename: $updater_file );

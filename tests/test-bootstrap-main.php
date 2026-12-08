@@ -129,7 +129,7 @@ foreach ( array(
 $text = (string) file_get_contents( filename: $main );
 chk( 'header Requires at least 7.1', str_contains( haystack: $text, needle: 'Requires at least: 7.1' ) );
 chk( 'header Requires PHP 8.3', str_contains( haystack: $text, needle: 'Requires PHP: 8.3' ) );
-chk( 'header Tested up to 7.1', str_contains( haystack: $text, needle: 'Tested up to: 7.1' ) );
+chk( 'header Tested up to 7.2', str_contains( haystack: $text, needle: 'Tested up to: 7.2' ) );
 chk( 'header Stable tag matches Version', 1 === preg_match( '/^Version:\s*(\S+)\s*$/m', $text, $bm_v ) && str_contains( haystack: $text, needle: 'Stable tag: ' . $bm_v[1] . "\n" ) );
 chk( 'header has no Network line', ! str_contains( haystack: $text, needle: 'Network:' ) );
 // Update URI: read the header exactly as core's get_file_data() does (wp-includes/functions.php).

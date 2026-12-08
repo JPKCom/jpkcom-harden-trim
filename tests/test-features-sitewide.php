@@ -273,6 +273,18 @@ if ( ! function_exists( function: 'get_comment' ) ) {
 	}
 }
 
+// WordPress version the stubbed is_wp_version_compatible() answers for ($GLOBALS['jht_wp_version'],
+// 7.2 when unset - jht_reset_wp() clears every jht_ global).
+// Reactions to notes exist since 7.2. Core strips -alpha/-beta/-RC suffixes before comparing;
+// the stub is only fed plain versions.
+$GLOBALS['jht_wp_version'] = '7.2';
+
+if ( ! function_exists( function: 'is_wp_version_compatible' ) ) {
+	function is_wp_version_compatible( mixed $required ): bool {
+		return version_compare( $GLOBALS['jht_wp_version'] ?? '7.2', (string) $required, '>=' );
+	}
+}
+
 if ( ! function_exists( function: '__return_zero' ) ) {
 	function __return_zero(): int {
 		return 0;
@@ -615,6 +627,31 @@ if ( null !== $jht_cb ) {
 
 	chk( 'comments: a non-note count query still returns 0', 0 === $jht_passes( array( 'type' => 'comment', 'count' => true ) ) );
 
+	// Source: comments "7.2: a reaction query …", "7.2: stays short-circuited: %s", "7.1: …".
+	// WordPress 7.2 adds reactions to notes (type `reaction`). Core reads them with type-only
+	// queries - the duplicate check, and the cascade that trashes or deletes a note's reactions
+	// with the note. Short-circuited, a reaction outlived its trashed note and a deleted note's
+	// reactions were reparented to the post (measured on 7.2-RC6). Before 7.2 core has no such
+	// type, so nothing changes there.
+	chk( 'comments: 7.2: a reaction query (type reaction) runs', null === $jht_passes( array( 'type' => 'reaction' ) ) );
+	chk( 'comments: 7.2: a reaction query (type__in [reaction]) runs', null === $jht_passes( array( 'type__in' => array( 'reaction' ) ) ) );
+	chk( 'comments: 7.2: a note + reaction query runs', null === $jht_passes( array( 'type' => 'note', 'type__in' => array( 'reaction' ) ) ) );
+	chk( 'comments: 7.2: a reaction count query runs', null === $jht_passes( array( 'type' => 'reaction', 'count' => true ) ) );
+	foreach (
+		array(
+			'type__in [reaction, comment]'  => array( 'type__in' => array( 'reaction', 'comment' ) ),
+			'type REACTION (case variant)'  => array( 'type' => 'REACTION' ),
+			'type "note,reaction" (string)' => array( 'type' => 'note,reaction' ),
+		) as $jht_label => $jht_vars
+	) {
+		chk( "comments: 7.2: stays short-circuited: {$jht_label}", array() === $jht_passes( $jht_vars ) );
+	}
+	$GLOBALS['jht_wp_version'] = '7.1';
+	chk( 'comments: 7.1: a reaction query stays short-circuited', array() === $jht_passes( array( 'type' => 'reaction' ) ) );
+	chk( 'comments: 7.1: a note + reaction query stays short-circuited', array() === $jht_passes( array( 'type__in' => array( 'note', 'reaction' ) ) ) );
+	chk( 'comments: 7.1: a note query still runs', null === $jht_passes( array( 'type' => 'note' ) ) );
+	$GLOBALS['jht_wp_version'] = '7.2';
+
 	$jht_earlier             = new WP_Comment_Query();
 	$jht_earlier->query_vars = array( 'count' => false, 'type' => 'note', 'type__in' => '' );
 	chk( 'comments: a note query keeps a value an earlier filter supplied', array( 'kept' ) === $jht_cb( array( 'kept' ), $jht_earlier ) );
@@ -751,6 +788,7 @@ if ( null !== $jht_gate ) {
 		13 => new WP_Comment( '13', 'note' ),
 		14 => new WP_Comment( '14', 'pingback' ),
 		15 => new WP_Comment( '15', '' ),
+		16 => new WP_Comment( '16', 'reaction' ),
 	);
 	// get_comment( 0 ) falls back to the global $comment in core.
 	$GLOBALS['jht_global_comment'] = $GLOBALS['jht_comments'][13];
@@ -805,6 +843,23 @@ if ( null !== $jht_gate ) {
 	foreach ( array( 'GET', 'POST', 'PUT', 'PATCH', 'DELETE' ) as $jht_method ) {
 		chk( "comments: {$jht_method} on a note item passes", null === $jht_dispatch( $jht_method, '/wp/v2/comments/13' ) );
 	}
+	// Source: comments "7.2: … reaction …", "7.1: …". Reactions to notes (WordPress 7.2): the
+	// editor adds one with POST type=reaction and removes it with DELETE on its item route. Core's
+	// own checks decide who may (only users who can edit the post; one emoji per user and note).
+	chk( 'comments: 7.2: POST collection type=reaction passes', null === $jht_dispatch( 'POST', '/wp/v2/comments', array( 'type' => 'reaction', 'post' => 5, 'parent' => 13 ) ) );
+	chk( 'comments: 7.2: GET collection type=reaction passes', null === $jht_dispatch( 'GET', '/wp/v2/comments', array( 'type' => 'reaction', 'post' => 5 ) ) );
+	foreach ( array( 'GET', 'DELETE' ) as $jht_method ) {
+		chk( "comments: 7.2: {$jht_method} on a reaction item passes", null === $jht_dispatch( $jht_method, '/wp/v2/comments/16' ) );
+	}
+	chk( 'comments: 7.2: 404: GET type=REACTION (case variant)', $jht_is_404( $jht_dispatch( 'GET', '/wp/v2/comments', array( 'type' => 'REACTION' ) ) ) );
+	chk( 'comments: 7.2: 404: regular item claiming type=reaction', $jht_is_404( $jht_dispatch( 'GET', '/wp/v2/comments/12', array( 'type' => 'reaction' ) ) ) );
+	chk( 'comments: 7.2: 404: reaction item, query id of a regular comment', $jht_is_404( $jht_dispatch( 'GET', '/wp/v2/comments/16', array( 'id' => '12' ) ) ) );
+	$GLOBALS['jht_wp_version'] = '7.1';
+	chk( 'comments: 7.1: 404: POST collection type=reaction', $jht_is_404( $jht_dispatch( 'POST', '/wp/v2/comments', array( 'type' => 'reaction', 'post' => 5, 'parent' => 13 ) ) ) );
+	chk( 'comments: 7.1: 404: DELETE on a reaction item', $jht_is_404( $jht_dispatch( 'DELETE', '/wp/v2/comments/16' ) ) );
+	chk( 'comments: 7.1: a note item still passes', null === $jht_dispatch( 'GET', '/wp/v2/comments/13' ) );
+	$GLOBALS['jht_wp_version'] = '7.2';
+
 	chk( 'comments: a note request keeps a result an earlier filter supplied', 'earlier' === $jht_dispatch( 'GET', '/wp/v2/comments/13', array(), 'earlier' ) );
 
 	// Source: comments "404: %s" (everything that is not a note request).

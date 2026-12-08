@@ -3,15 +3,15 @@
 Plugin Name: JPKCom Harden & Trim
 Plugin URI: https://github.com/JPKCom/jpkcom-harden-trim
 Description: Secure, private & lean WordPress: hardening, privacy and performance tweaks with safe defaults.
-Version: 1.2.0
+Version: 1.2.1
 Author: Jean Pierre Kolb <jpk@jpkc.com>
 Author URI: https://www.jpkc.com
 Contributors: JPKCom
 Tags: Security, Privacy, Performance, Hardening, Cleanup
 Requires at least: 7.1
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: jpkcom-harden-trim
@@ -32,7 +32,7 @@ if ( ! defined( constant_name: 'WPINC' ) ) {
  * @since 1.0.0
  */
 if ( ! defined( 'JPKCOM_HARDEN_TRIM_VERSION' ) ) {
-	define( 'JPKCOM_HARDEN_TRIM_VERSION', '1.2.0' );
+	define( 'JPKCOM_HARDEN_TRIM_VERSION', '1.2.1' );
 }
 
 if ( ! defined( 'JPKCOM_HARDEN_TRIM_FILE' ) ) {

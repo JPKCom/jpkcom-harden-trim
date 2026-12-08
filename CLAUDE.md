@@ -8,8 +8,8 @@ behind one settings page. Every switch can also be set by a PHP constant in
 
 - **Text Domain:** `jpkcom-harden-trim` (header, `Domain Path: /languages`,
   loaded via `load_plugin_textdomain()` on `init` priority 1)
-- **Min PHP:** 8.3 | **Min WP:** 7.1 | **Tested up to:** 7.1 (all core facts below
-  verified against 7.1.3)
+- **Min PHP:** 8.3 | **Min WP:** 7.1 | **Tested up to:** 7.2 (tested against 7.2-RC6;
+  the core facts below were verified against 7.1.3 unless a bullet names 7.2)
 - **Not network-only** (no `Network:` header); settings are per site
 - **Harmless defaults:** activating with defaults must not visibly change a
   site. Everything with a break path ships OFF. **One owner-decided exception:**
@@ -185,14 +185,14 @@ only for a switch that is on. Parity details in the next section.
 | Feature | Hooks |
 |---|---|
 | `xmlrpc` | `xmlrpc_enabled` false and `xmlrpc_methods` empty array, both @PHP_INT_MAX; `pings_open` false @PHP_INT_MAX (2 args; stops `X-Pingback` and `<link rel="pingback">`, also refuses trackbacks); `init` @0 `jpkcom_harden_trim_xmlrpc_refuse` (when `XMLRPC_REQUEST` is defined: `nocache_headers()`, 403, `text/xml`, an XML-RPC fault, `exit`); `wp_xmlrpc_server_class` last-resort `wp_die( 403 )` |
-| `comments` | `comments_open`, `pings_open` false and `comments_array` empty array, all @PHP_INT_MAX (2 args); `wp_count_comments` zeroed @PHP_INT_MAX; `comments_pre_query` short-circuit @PHP_INT_MAX (2 args; `[]`, or `0` for a count query, except queries whose types are exactly `note`, which run untouched: `jpkcom_harden_trim_comments_is_note_query()`); `get_comments_number` `__return_zero` @PHP_INT_MAX; `wp_loaded` removes `comments` and `trackbacks` support from every post type (independently); `rest_api_init` attaches `rest_prepare_{post_type}` @PHP_INT_MAX that rewrites `comment_status` and `ping_status` to `closed`; `rest_pre_dispatch` @PHP_INT_MAX (3 args) `jpkcom_harden_trim_comments_rest_gate`: on `/wp/v2/comments` and everything below it (case-insensitive) a non-note request gets `rest_no_route` / 404 / core's message as a `WP_REST_Response`, overriding any earlier result, a note request (`jpkcom_harden_trim_comments_is_note_request()`) gets the incoming value back; `template_redirect` @0 404 for comment feeds; `feed_links_show_comments_feed` false; `admin_menu` removes the Comments page; `admin_bar_menu` @999 removes the node; `admin_init` redirects `edit-comments.php` to the dashboard |
+| `comments` | `comments_open`, `pings_open` false and `comments_array` empty array, all @PHP_INT_MAX (2 args); `wp_count_comments` zeroed @PHP_INT_MAX; `comments_pre_query` short-circuit @PHP_INT_MAX (2 args; `[]`, or `0` for a count query, except queries whose types are all note types - `note`, from WordPress 7.2 on also `reaction` (`jpkcom_harden_trim_comments_note_types()`) - which run untouched: `jpkcom_harden_trim_comments_is_note_query()`); `get_comments_number` `__return_zero` @PHP_INT_MAX; `wp_loaded` removes `comments` and `trackbacks` support from every post type (independently); `rest_api_init` attaches `rest_prepare_{post_type}` @PHP_INT_MAX that rewrites `comment_status` and `ping_status` to `closed`; `rest_pre_dispatch` @PHP_INT_MAX (3 args) `jpkcom_harden_trim_comments_rest_gate`: on `/wp/v2/comments` and everything below it (case-insensitive) a non-note request gets `rest_no_route` / 404 / core's message as a `WP_REST_Response`, overriding any earlier result, a note request (`jpkcom_harden_trim_comments_is_note_request()`) gets the incoming value back; `template_redirect` @0 404 for comment feeds; `feed_links_show_comments_feed` false; `admin_menu` removes the Comments page; `admin_bar_menu` @999 removes the node; `admin_init` redirects `edit-comments.php` to the dashboard |
 
 ---
 
 ## Parity with the standalone plugins
 
 `xmlrpc` and `comments` mirror **JPKCom Disable XML-RPC 1.0.10** and **JPKCom
-Disable Comments 1.0.11**: same hooks, priorities, accepted arguments and return
+Disable Comments 1.0.14** (reactions to Notes since 1.2.1; 1.0.11 before): same hooks, priorities, accepted arguments and return
 values. Only the callback names (`jpkcom_harden_trim_…`, so both can be active
 together without a redeclare) and the text domain differ, plus two documented
 exceptions:
@@ -250,6 +250,32 @@ except where a bullet says otherwise; the code comments cite the 7.1.3 lines):
   `WP_Comment_Query` leaves notes out of every query that does not request
   `all` or `note` (`class-wp-comment-query.php:776-789`), so passing note-only
   queries through exposes nothing else.
+- **WordPress 7.2 adds reactions to notes, and they broke with 1.2.0** (measured
+  on 7.2-RC6, 2026-12-08, with the `comments` switch on; Disable Comments 1.0.13
+  the same). A reaction is a comment of type `reaction` whose parent is a note:
+  the editor adds one with POST `/wp/v2/comments` `type=reaction`, removes it
+  with DELETE on its item route (core trashes it), and lists them only as the
+  `reaction_summary` field of a note, computed by a direct SQL query. Core
+  treats them like notes: excluded from every comment query that does not ask
+  for them (7.2 `class-wp-comment-query.php:784-789`), from `comment_count` and
+  from the feeds, writable only by users who can edit the post
+  (`create_item_permissions_check()` treats `note` and `reaction` alike,
+  `class-wp-rest-comments-controller.php:546`). With 1.2.0 the gate answered
+  every reaction request with the 404, and `comments_pre_query` emptied core's
+  own reaction queries: the duplicate check (`:855`), and the cascades in
+  `wp_delete_comment()` (`comment.php:1612`) and `wp_trash_comment()` (`:1753`)
+  that remove a note's reactions with it - measured: a trashed note's reaction
+  stayed approved, a deleted note's reaction was reparented to the post
+  (`comment_parent` 0). Since 1.2.1 `jpkcom_harden_trim_comments_note_types()`
+  adds `reaction` from 7.2 on (`is_wp_version_compatible( '7.2' )`, which
+  ignores the `-RC` suffix), for the gate (collection `type` exactly
+  `reaction`, item route of a stored reaction) and for the query short-circuit
+  (types all among `note`/`reaction`); before 7.2 core has no such type, and a
+  `reaction` request or query is closed as before. Measured after the fix: add
+  201, duplicate 409, summary, remove (trash), cascade on trash and delete,
+  anonymous POST 401 from core, every non-note request still the 404. With
+  Disable Comments 1.0.13 active next to the switch its own gate still answers
+  reactions with the 404 - it needs 1.0.14.
 - **`rest_pre_dispatch` sees the request before routing.** `dispatch()` applies
   the filter (`class-wp-rest-server.php:1079`) and only then matches the route
   (`:1096`), so URL parameters such as `id` are not set yet; a batch sub-request
@@ -503,6 +529,11 @@ not folded into `acts`; `role_scoped` and `exempt_roles` say where it applies.
 - **Capability `manage_options`** (filter `jpkcom_harden_trim_ability_capability`): the answer
   describes how the site is hardened. Listing abilities over REST is still `read`-gated by core, so
   any logged-in user can read the label, description and schemas, not the answer.
+- **`required_capabilities` (WordPress 7.2, since 1.2.1).** The registration loop also declares the capability as `required_capabilities`: `jpkcom_harden_trim_ability_required_capabilities()` returns `[ jpkcom_harden_trim_ability_capability_name() ]`, the same filtered value the permission callback checks. Core checks each declared capability with `current_user_can()` before the permission callback, which stays; on a missing one `wp_ability_permission_result` receives `false`. The REST list and `wp_get_abilities()` accept `has_required_capabilities=true` and then return only what the current user may run, and every REST item carries a `required_capabilities` field.
+  - **Read once, at registration.** The registry initialises at the earliest during `init`, so a filter callback added in a plugin file or a theme's `functions.php` counts. One added later still reaches the permission callback and can narrow the capability there, but it cannot loosen it below the declared one, because core checks both.
+  - **Only on 7.2.** Gated on `method_exists( 'WP_Ability', 'get_required_capabilities' )`. On 7.1 `WP_Ability` reports the unknown property through `_doing_it_wrong()` (measured on 7.1.5 and 7.0.3: the notice comes, the ability still registers), so nothing is declared there.
+  - **A blank capability declares nothing.** Core throws on a list that holds an empty or whitespace-only string, and the whole registration would fail; the permission callback still refuses everyone in that case.
+  - Tests: `tests/test-required-capabilities.php` runs in three processes (no `WP_Ability`, the 7.1 shape, the 7.2 shape) and asserts, for every filter value, that the declared list is exactly the capability the permission check asks `current_user_can()` for. Red against 1.2.0. Measured on 7.2-RC6 with a subscriber, contributor, author and administrator: the `has_required_capabilities` list, the REST list and the set the plugin's own permission callback allows were identical for every role; on 7.1.5 (multisite) the plugin registers without `_doing_it_wrong()`.
 - **Input schema:** no `properties` key, `additionalProperties => false`, top-level
   `default => (object) array()`. An empty `stdClass` for `properties` is an anonymous fatal in core
   and `[]` is invalid JSON Schema; this shape is the only one that refuses every key cleanly.
@@ -614,11 +645,11 @@ command grep -E '^"(Plural-Forms|Language):' languages/jpkcom-harden-trim-de_DE.
 
 **Family updates (updater 1.5.0).** WordPress only runs the code of active plugins, so the updater copy inside an inactive JPKCom plugin never runs and that plugin was never offered an update. Since 1.5.0 every copy registers in a shared registry (`$GLOBALS['jpkcom_git_updater_registry']`); the copy with the highest `UPDATER_VERSION` is elected leader (ties: the first registered) and serves every installed JPKCom plugin, active or inactive. A plugin counts as JPKCom when its Plugin URI is `https://github.com/JPKCom/<slug>` and it sits in the canonical `<slug>/<slug>.php` layout. The leader provides the update rows with icons, "View details" and the SHA-256 gate (`upgrader_pre_download` at priority `PHP_INT_MAX - 100`, which also hashes a package an earlier filter supplied instead of trusting it). All other 1.5+ copies stay passive; a plugin whose pre-1.5 copy is loaded keeps serving itself and the leader leaves it alone.
 - Package URLs are removed before the update transient is stored (`pre_set_site_transient_update_plugins`) and re-injected on read. A request in which no 1.5+ copy is loaded therefore finds an empty package and core refuses the update ("Update package not available") instead of installing an unverified ZIP.
-- Version-control checkouts (`.git`, `.svn`, `.hg`, `.bzr`; core's `automatic_updates_is_vcs_checkout` filter applies) and renamed folders (e.g. `<slug>-main`) are told about a new release but never get a package (core shows "Automatic update is unavailable for this plugin", and the gate refuses an update through a stale row with core's `no_package` error): an update would wipe the working tree, or unpack into `<slug>/` and orphan the active plugin.
+- Version-control checkouts (`.git`, `.svn`, `.hg`, `.bzr` as a directory **or a file** - in a Git worktree or submodule `.git` is a file; since updater 1.5.1, like WordPress 7.2's automatic updater; only the plugin's own directory, not its parents; core's `automatic_updates_is_vcs_checkout` filter applies) and renamed folders (e.g. `<slug>-main`) are told about a new release but never get a package (core shows "Automatic update is unavailable for this plugin", and the gate refuses an update through a stale row with core's `no_package` error): an update would wipe the working tree, or unpack into `<slug>/` and orphan the active plugin.
 - Installs without a plugin name (`wp plugin install <url>`, the details modal) are claimed by the asset's file name `<slug>.zip`, as in 1.4, so every URL GitHub serves for a release asset (`releases/latest/download/`, any case, `www.`, `http`, a query string) must match the manifest checksum.
 - Manifests are fetched while rendering update data only for users with `update_plugins`, in cron and in WP-CLI; an interactive request fetches at most 5 uncached manifests, and a host breaker (`jpk_git_update_host_fail`, 15 min) stops further reads after a transport error, a 429/5xx or a fetch slower than 3 s. Installs, updates and the details modal always may fetch. The manifest cache (`jpk_git_update_<md5(slug)>`, shared with older copies) lives 24–30 h, spread per plugin.
 - Multisite: at least one JPKCom plugin with updater 1.5+ must be network-active or active on the main site. A plugin that is active only on a subsite cannot serve updates (nothing is offered; nothing unverified is installed).
-- Covered by `tests/test-updater-family.php`, identical in every JPKCom plugin (170 checks, red against 1.4.0). Measured live on WordPress 7.1.3, single site and multisite.
+- Covered by `tests/test-updater-family.php`, identical in every JPKCom plugin (173 checks, red against 1.4.0; the three Git-worktree checks are red against 1.5.0). Measured live on WordPress 7.1.3, single site and multisite.
 
 - **Namespace:** `JPKComHardenTrimGitUpdate\JPKComGitPluginUpdater`
 - **Manifest URL:** `https://jpkcom.github.io/jpkcom-harden-trim/plugin_jpkcom-harden-trim.json`
@@ -675,6 +706,7 @@ the module and asserts; a failure exits 1.
 - `test-updater-family.php` — the family updater 1.5.0 (identical file in every JPKCom plugin): leader election, discovery of inactive JPKCom plugins, update entries, package stripping before storage, the SHA-256 gate, `plugins_api`, fetch policy
 - `test-status.php` — `jpkcom_harden_trim_status()`: one row per key in schema order, every source (default, stored, filter, constant, core constant) and every reason (kill switch, core constant, block theme before/after `after_setup_theme`, unused role list, off)
 - `test-cli.php` — `wp harden-trim` against a recording `WP_CLI` stub (`tests/stubs-cli.php`, `tests/stubs-cli-utils.php`): every subcommand, every refusal writes nothing, locked keys per process
+- `test-required-capabilities.php` — `required_capabilities` only on 7.2 (three processes: no `WP_Ability`, the 7.1 shape, the 7.2 shape), and for every filter value exactly the capability the permission check asks for, or nothing for a blank one
 - `test-abilities.php` — the input-schema shape, annotations, permission, the answer equal to the status and valid against the declared output schema (validator with self-tests), the Throwable boundary, the registration gate per process
 - `test-debug-gate.php` — the updater is the unmodified family copy (normalised SHA256), the plugin's own code never references `error_log()` in any spelling (`error_log`, `\error_log`, `namespace\error_log`, `A\error_log`, `use function`, callable string); the detector is itself checked against `fixture-error-log.php`
 
