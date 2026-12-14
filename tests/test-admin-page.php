@@ -164,7 +164,7 @@ foreach ( array_keys( array: $schema ) as $jht_key ) {
 chk( 'every key has a label and a description', $jht_copy_ok );
 chk( 'unknown key: empty label', '' === jpkcom_harden_trim_field_label( 'nope' ) );
 chk( 'choice labels: default option, minutes, bool', 'WordPress default' === jpkcom_harden_trim_choice_label( 'post_revisions', null ) && '2 minutes' === jpkcom_harden_trim_choice_label( 'autosave_interval', 120 ) && 'Off' === jpkcom_harden_trim_choice_label( 'emoji', false ) );
-chk( 'notice codes are the five core ones plus the two authors codes', array( 'saved', 'preset_applied', 'imported', 'import_failed', 'nothing_changed', 'authors_saved', 'authors_paused' ) === array_keys( array: jpkcom_harden_trim_notice_messages() ) );
+chk( 'notice codes are the five core ones plus the four authors codes', array( 'saved', 'preset_applied', 'imported', 'import_failed', 'nothing_changed', 'authors_saved', 'authors_paused', 'slugs_protected', 'slugs_off' ) === array_keys( array: jpkcom_harden_trim_notice_messages() ) );
 
 $jht_warn_ok = true;
 foreach ( array( 'asset_version', 'post_embeds', 'comment_reply', 'dashicons', 'block_library_css', 'global_styles', 'heartbeat', 'post_revisions', 'head_feed_links', 'local_avatars', 'comment_ip', 'editor_remote', 'header_frame', 'header_permissions', 'header_hsts', 'file_edit', 'app_passwords' ) as $jht_key ) {

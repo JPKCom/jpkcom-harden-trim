@@ -264,6 +264,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_notice_messages' ) ) {
 			'nothing_changed' => __( 'Nothing changed.', 'jpkcom-harden-trim' ),
 			'authors_saved'   => __( 'Author settings saved.', 'jpkcom-harden-trim' ),
 			'authors_paused'  => __( 'Nothing was saved: the Authors section is paused because ActivityPub was found.', 'jpkcom-harden-trim' ),
+			'slugs_protected' => __( 'Author URLs protected.', 'jpkcom-harden-trim' ),
+			'slugs_off'       => __( 'Nothing was changed: author URL protection is not switched on.', 'jpkcom-harden-trim' ),
 		);
 	}
 
@@ -752,6 +754,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_notices' ) ) {
 			'import_failed'   => 'error',
 			'nothing_changed' => 'info',
 			'authors_paused'  => 'warning',
+			'slugs_off'       => 'warning',
 			default           => 'success',
 		};
 
@@ -778,6 +781,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_notices' ) ) {
 		if ( 'imported' === $code && ( isset( $lists['applied'] ) || isset( $lists['rejected'] ) ) ) {
 			/* translators: 1: number of imported values that were applied, 2: number of rejected entries. */
 			$lines[] = sprintf( __( '%1$d applied, %2$d rejected.', 'jpkcom-harden-trim' ), count( (array) ( $lists['applied'] ?? array() ) ) + ( $more['applied'] ?? 0 ), count( (array) ( $lists['rejected'] ?? array() ) ) + ( $more['rejected'] ?? 0 ) );
+		}
+
+		if ( 'slugs_protected' === $code && isset( $lists['protected'][0] ) && is_scalar( $lists['protected'][0] ) ) {
+			/* translators: %d: number of users who got a random author URL. */
+			$lines[] = sprintf( __( '%d users now have a random author URL.', 'jpkcom-harden-trim' ), (int) $lists['protected'][0] );
 		}
 
 		$headers = array(

@@ -196,6 +196,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_authors_users' ) ) 
 			return;
 		}
 
+		jpkcom_harden_trim_render_slug_bulk();
+
 		$placeholders = jpkcom_harden_trim_authors_placeholder_users();
 		$exclude      = array_map( static fn( WP_User $user ): int => (int) $user->ID, $placeholders );
 		$base         = array(
@@ -434,3 +436,161 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_authors_users' ) ) 
 }
 
 add_action( 'admin_post_jpkcom_harden_trim_authors_users', 'jpkcom_harden_trim_handle_authors_users' );
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_can_bulk_slugs' ) ) {
+
+	/**
+	 * Whether the current user may run the bulk slug action.
+	 *
+	 * Slugs are network-wide: `manage_network_users` on multisite (a super
+	 * admin, as for the profile field and the REST guard), `manage_options`
+	 * on a single site.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return bool
+	 */
+	function jpkcom_harden_trim_can_bulk_slugs(): bool {
+		return is_multisite() ? is_super_admin( (int) get_current_user_id() ) : current_user_can( 'manage_options' );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_revealing_slug_ids' ) ) {
+
+	/**
+	 * The users whose author URL reveals their login.
+	 *
+	 * One query over every user of the network (`blog_id` 0; on a single
+	 * site every user), limited to the three columns the test needs, so no
+	 * user meta is primed. Placeholders are skipped (a meta lookup, only for
+	 * the few users that reveal).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return int[]
+	 */
+	function jpkcom_harden_trim_revealing_slug_ids(): array {
+		$rows = get_users(
+			array(
+				'blog_id' => 0,
+				'fields'  => array( 'ID', 'user_login', 'user_nicename' ),
+			)
+		);
+		$ids  = array();
+
+		foreach ( $rows as $row ) {
+			$id = (int) ( $row->ID ?? 0 );
+
+			if ( $id > 0 && jpkcom_harden_trim_slug_reveals_login_text( (string) ( $row->user_nicename ?? '' ), (string) ( $row->user_login ?? '' ) ) && ! jpkcom_harden_trim_is_placeholder( $id ) ) {
+				$ids[] = $id;
+			}
+		}
+
+		return $ids;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_count_revealing_slugs' ) ) {
+
+	/**
+	 * How many users have an author URL that reveals their login.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return int
+	 */
+	function jpkcom_harden_trim_count_revealing_slugs(): int {
+		return count( jpkcom_harden_trim_revealing_slug_ids() );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_render_slug_bulk' ) ) {
+
+	/**
+	 * Print the bulk action: give every revealing user a random slug.
+	 *
+	 * Only while the slug mode is `protected`, the section is not paused, the
+	 * kill switch is off and the user may run it. Its own form (the main form
+	 * is closed by then), with the count first and a confirm.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return void
+	 */
+	function jpkcom_harden_trim_render_slug_bulk(): void {
+		if ( jpkcom_harden_trim_kill_switch() || jpkcom_harden_trim_authors_paused() || 'protected' !== jpkcom_harden_trim_author_slug_policy()['mode'] || ! jpkcom_harden_trim_can_bulk_slugs() ) {
+			return;
+		}
+
+		$count = jpkcom_harden_trim_count_revealing_slugs();
+
+		echo '<div class="jht-slug-bulk"><h3>' . esc_html__( 'Author URLs that reveal the login', 'jpkcom-harden-trim' ) . '</h3>';
+		echo '<p>' . esc_html__( 'Users whose author URL is, or contains, their login name:', 'jpkcom-harden-trim' ) . ' <span class="jht-revealing-count">' . (int) $count . '</span></p>';
+
+		if ( $count > 0 ) {
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+			wp_nonce_field( 'jpkcom_harden_trim_protect_slugs' );
+			echo '<input type="hidden" name="action" value="jpkcom_harden_trim_protect_slugs" />';
+			/* translators: %d: number of users. */
+			$confirm = sprintf( __( 'Give %d users a random author URL? Their old author URLs stop working.', 'jpkcom-harden-trim' ), $count );
+			echo '<button type="submit" class="button" data-jht-confirm="' . esc_attr( $confirm ) . '">' . esc_html__( 'Give every user whose author URL reveals the login a random one', 'jpkcom-harden-trim' ) . '</button>';
+			echo '</form>';
+		}
+
+		echo '</div>';
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_handle_protect_slugs' ) ) {
+
+	/**
+	 * Run the bulk action (admin_post_jpkcom_harden_trim_protect_slugs).
+	 *
+	 * Capability, nonce, then: the kill switch or a paused section redirects
+	 * `authors_paused`, a mode other than `protected` redirects `slugs_off`,
+	 * both without writing. Otherwise every revealing, non-placeholder user
+	 * gets a random slug through wp_update_user(); the notice carries the
+	 * count of changed users and the IDs that could not be changed.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return void
+	 */
+	function jpkcom_harden_trim_handle_protect_slugs(): void {
+		if ( ! jpkcom_harden_trim_can_bulk_slugs() ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to change these settings.', 'jpkcom-harden-trim' ), '', array( 'response' => 403 ) );
+		}
+
+		check_admin_referer( 'jpkcom_harden_trim_protect_slugs' );
+
+		if ( jpkcom_harden_trim_kill_switch() || jpkcom_harden_trim_authors_paused() ) {
+			jpkcom_harden_trim_redirect_with_notice( 'authors_paused' );
+		}
+
+		if ( 'protected' !== jpkcom_harden_trim_author_slug_policy()['mode'] ) {
+			jpkcom_harden_trim_redirect_with_notice( 'slugs_off' );
+		}
+
+		$done   = 0;
+		$failed = array();
+
+		foreach ( jpkcom_harden_trim_revealing_slug_ids() as $id ) {
+			$slug = jpkcom_harden_trim_random_slug();
+
+			if ( null !== $slug && ! is_wp_error( wp_update_user( array( 'ID' => $id, 'user_nicename' => $slug ) ) ) ) {
+				++$done;
+			} else {
+				$failed[] = 'user:' . $id;
+			}
+		}
+
+		jpkcom_harden_trim_redirect_with_notice( 'slugs_protected', array( 'protected' => array( (string) $done ), 'rejected' => $failed ) );
+	}
+
+}
+
+add_action( 'admin_post_jpkcom_harden_trim_protect_slugs', 'jpkcom_harden_trim_handle_protect_slugs' );

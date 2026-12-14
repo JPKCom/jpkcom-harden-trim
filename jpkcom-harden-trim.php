@@ -145,6 +145,7 @@ add_action( 'plugins_loaded', static function (): void {
 	if ( is_admin() ) {
 		$modules[] = 'includes/admin-page.php';
 		$modules[] = 'includes/admin-authors.php';
+		$modules[] = 'includes/admin-profile.php';
 		$modules[] = 'includes/import-export.php';
 	}
 
