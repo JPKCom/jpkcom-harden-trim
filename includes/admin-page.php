@@ -262,6 +262,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_notice_messages' ) ) {
 			'imported'        => __( 'Settings imported.', 'jpkcom-harden-trim' ),
 			'import_failed'   => __( 'The import failed. No settings were changed.', 'jpkcom-harden-trim' ),
 			'nothing_changed' => __( 'Nothing changed.', 'jpkcom-harden-trim' ),
+			'authors_saved'   => __( 'Author settings saved.', 'jpkcom-harden-trim' ),
+			'authors_paused'  => __( 'Nothing was saved: the Authors section is paused because ActivityPub was found.', 'jpkcom-harden-trim' ),
 		);
 	}
 
@@ -749,6 +751,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_notices' ) ) {
 		$type = match ( $code ) {
 			'import_failed'   => 'error',
 			'nothing_changed' => 'info',
+			'authors_paused'  => 'warning',
 			default           => 'success',
 		};
 
@@ -1217,6 +1220,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_page' ) ) {
 
 		submit_button( __( 'Save Changes', 'jpkcom-harden-trim' ) );
 		echo '</form>';
+
+		// The per-user table is a form of its own, so it cannot sit inside the main form above.
+		if ( function_exists( function: 'jpkcom_harden_trim_render_authors_users' ) ) {
+			jpkcom_harden_trim_render_authors_users( $effective );
+		}
 
 		jpkcom_harden_trim_render_presets();
 

@@ -29,6 +29,7 @@ foreach ( array( 'settings-schema', 'settings-store', 'authors', 'admin-page', '
 }
 
 chk( 'admin-authors API exists', function_exists( function: 'jpkcom_harden_trim_render_authors_extras' ) && function_exists( function: 'jpkcom_harden_trim_authors_warnings' ) );
+chk( 'user table API exists', function_exists( function: 'jpkcom_harden_trim_render_authors_users' ) && function_exists( function: 'jpkcom_harden_trim_handle_authors_users' ) );
 
 if ( ! function_exists( function: 'jpkcom_harden_trim_render_authors_extras' ) ) {
 	summary();
@@ -82,5 +83,187 @@ chk( 'fixture ran', is_array( $rep ) );
 chk( 'paused warning under ActivityPub', is_array( $rep ) && true === ( $rep['paused_warning'] ?? null ) );
 chk( 'warnings list holds the paused text first', is_array( $rep ) && true === ( $rep['paused_first'] ?? null ) );
 chk( 'note still shown under ActivityPub', is_array( $rep ) && true === ( $rep['note'] ?? null ) );
+
+// Per-site user table and its handler.
+
+/**
+ * Seed users: ids 201..203 authors, 204 a placeholder, 205 a subscriber.
+ *
+ * @return void
+ */
+function seed_users(): void {
+	jht_reset_users();
+	$GLOBALS['jht_state']['blog_id']   = 1;
+	$GLOBALS['jht_state']['multisite'] = false;
+	foreach ( array( 201 => 'anna', 202 => 'bernd', 203 => 'carla', 204 => 'ph-redaktion', 205 => 'sub' ) as $id => $login ) {
+		jht_add_user( array( 'ID' => $id, 'user_login' => $login, 'display_name' => ucfirst( $login ), 'roles' => 205 === $id ? array( 'subscriber' ) : array( 'author' ) ) );
+		$GLOBALS['jht_user_caps'][ $id ] = array( 'edit_posts' => 205 !== $id );
+	}
+	$GLOBALS['jht_usermeta'][204]['jpkcom_harden_trim_placeholder'] = '1';
+}
+
+/**
+ * Render the table.
+ *
+ * @param array<string, mixed> $overrides Settings.
+ * @param array<string, mixed> $get       $_GET.
+ * @return string
+ */
+function render_users( array $overrides = array(), array $get = array() ): string {
+	$GLOBALS['jht_options'][ jpkcom_harden_trim_option_name() ] = array(
+		'schema'   => 1,
+		'updated'  => '',
+		'settings' => array_merge( jpkcom_harden_trim_defaults(), $overrides ),
+	);
+	jpkcom_harden_trim_settings_reset_cache();
+	$_GET = $get;
+	ob_start();
+	jpkcom_harden_trim_render_authors_users( jpkcom_harden_trim_settings() );
+	$out = (string) ob_get_clean();
+	$_GET = array();
+	return $out;
+}
+
+/**
+ * Run the handler with a POST body; returns die status or redirect URL.
+ *
+ * @param array<string, mixed> $users  Posted rows.
+ * @param bool                 $nonce  Whether the nonce is valid.
+ * @return string
+ */
+function run_users_handler( array $users, bool $nonce = true ): string {
+	$_POST    = array( 'jht_users' => $users );
+	$_REQUEST = $nonce ? array( '_wpnonce' => 'nonce-jpkcom_harden_trim_authors_users' ) : array();
+	try {
+		jpkcom_harden_trim_handle_authors_users();
+	} catch ( JhtDie $e ) {
+		return 'die:' . $e->status;
+	} catch ( JhtRedirect $e ) {
+		return $e->url;
+	}
+	return 'returned';
+}
+
+seed_users();
+$html = render_users( array( 'author_archives' => 'restricted', 'author_archive_roles' => array( 'author' ) ) );
+chk( 'table is its own form to admin-post with the action', str_contains( $html, '<form' ) && str_contains( $html, 'admin-post.php' ) && str_contains( $html, 'value="jpkcom_harden_trim_authors_users"' ) );
+chk( 'nonce field present', str_contains( $html, 'nonce-jpkcom_harden_trim_authors_users' ) );
+chk( 'edit_posts users listed', str_contains( $html, 'name="jht_users[201][archive]"' ) && str_contains( $html, 'name="jht_users[203][archive]"' ) );
+chk( 'subscriber (no edit_posts) not listed', ! str_contains( $html, 'jht_users[205]' ) );
+chk( 'placeholder is not a row', ! str_contains( $html, 'jht_users[204]' ) );
+chk( 'display name shown, login only as title', str_contains( $html, 'Anna' ) && str_contains( $html, 'title="anna"' ) );
+chk( 'archive select has role/public/hidden', str_contains( $html, '<option value="role"' ) && str_contains( $html, '<option value="public"' ) && str_contains( $html, '<option value="hidden"' ) );
+chk( 'appears-as hidden while placeholders are off', ! str_contains( $html, '[byline]' ) );
+chk( 'restricted header counts public archives', str_contains( $html, 'jht-public-count' ) && 1 === preg_match( '/jht-public-count">3</', $html ) );
+
+$GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_author_archive'] = 'hidden';
+$html = render_users( array( 'author_archives' => 'restricted', 'author_archive_roles' => array( 'author' ) ) );
+chk( 'stored flag preselected', 1 === preg_match( '/name="jht_users\[201\]\[archive\]".*?<option value="hidden" selected/s', $html ) );
+chk( 'public count follows overrides', 1 === preg_match( '/jht-public-count">2</', $html ) );
+chk( 'no count outside restricted', ! str_contains( render_users(), 'jht-public-count' ) );
+
+$html = render_users( array( 'byline_placeholders' => true ) );
+chk( 'appears-as shown with placeholders on', str_contains( $html, 'name="jht_users[201][byline]"' ) && str_contains( $html, '<option value="self"' ) );
+chk( 'placeholder offered as target', str_contains( $html, '<option value="204"' ) && str_contains( $html, 'Ph-redaktion' ) );
+$GLOBALS['jht_usermeta'][202]['wp_jpkcom_harden_trim_byline'] = '204';
+$html = render_users( array( 'byline_placeholders' => true ) );
+chk( 'stored byline preselected', 1 === preg_match( '/name="jht_users\[202\]\[byline\]".*?<option value="204" selected/s', $html ) );
+
+seed_users();
+for ( $i = 0; $i < 25; $i++ ) {
+	$id = 300 + $i;
+	jht_add_user( array( 'ID' => $id, 'user_login' => 'u' . $i, 'display_name' => 'User' . $i, 'roles' => array( 'author' ) ) );
+	$GLOBALS['jht_user_caps'][ $id ] = array( 'edit_posts' => true );
+}
+$html = render_users();
+chk( '20 rows per page', 20 === substr_count( $html, '[archive]"' ) );
+$html2 = render_users( array(), array( 'jht_users_page' => '2' ) );
+chk( 'page 2 holds the rest (8 of 28)', 8 === substr_count( $html2, '[archive]"' ) );
+$html3 = render_users( array(), array( 'jht_users_s' => 'User7' ) );
+chk( 'search narrows the list', 1 === substr_count( $html3, '[archive]"' ) && str_contains( $html3, 'jht_users[307]' ) );
+chk( 'search term echoed escaped', str_contains( render_users( array(), array( 'jht_users_s' => '"x' ) ), 'value="&quot;x"' ) );
+
+// Handler.
+seed_users();
+$GLOBALS['jht_caps'] = array( 'manage_options' => false );
+chk( '403 without manage_options', 'die:403' === run_users_handler( array( '201' => array( 'archive' => 'hidden' ) ) ) );
+chk( 'no write without the cap', array() === ( $GLOBALS['jht_usermeta'][201] ?? array() ) );
+$GLOBALS['jht_caps'] = array( 'manage_options' => true );
+chk( 'nonce failure dies 403', 'die:403' === run_users_handler( array( '201' => array( 'archive' => 'hidden' ) ), false ) );
+chk( 'no write on nonce failure', ! isset( $GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_author_archive'] ) );
+
+$url = run_users_handler( array( '201' => array( 'archive' => 'hidden' ), '202' => array( 'archive' => 'public' ) ) );
+chk( 'redirects with authors_saved', str_contains( $url, 'jht_msg=authors_saved' ) );
+chk( 'flag written blog-prefixed', 'hidden' === ( $GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_author_archive'] ?? null ) && 'public' === ( $GLOBALS['jht_usermeta'][202]['wp_jpkcom_harden_trim_author_archive'] ?? null ) );
+chk( 'unprefixed key never written', ! isset( $GLOBALS['jht_usermeta'][201]['jpkcom_harden_trim_author_archive'] ) );
+
+run_users_handler( array( '201' => array( 'archive' => 'role' ) ) );
+chk( '"role" deletes the flag', ! isset( $GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_author_archive'] ) );
+
+jht_switch_site( 1 );
+$GLOBALS['jht_state']['blog_id'] = 3;
+run_users_handler( array( '203' => array( 'archive' => 'hidden' ) ) );
+chk( 'write goes to the current site prefix', 'hidden' === ( $GLOBALS['jht_usermeta'][203]['wp_3_jpkcom_harden_trim_author_archive'] ?? null ) && ! isset( $GLOBALS['jht_usermeta'][203]['wp_jpkcom_harden_trim_author_archive'] ) );
+$GLOBALS['jht_state']['blog_id'] = 1;
+
+// Rejections.
+seed_users();
+$GLOBALS['jht_nonmembers'] = array( 203 );
+$url = run_users_handler( array( '203' => array( 'archive' => 'hidden' ), '201' => array( 'archive' => 'bogus' ), '204' => array( 'archive' => 'hidden' ), '999' => array( 'archive' => 'hidden' ) ) );
+chk( 'non-member rejected', ! isset( $GLOBALS['jht_usermeta'][203]['wp_jpkcom_harden_trim_author_archive'] ) );
+chk( 'invalid value rejected', ! isset( $GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_author_archive'] ) );
+chk( 'placeholder as a row rejected', ! isset( $GLOBALS['jht_usermeta'][204]['wp_jpkcom_harden_trim_author_archive'] ) );
+chk( 'unknown user rejected', ! isset( $GLOBALS['jht_usermeta'][999] ) );
+$notice = $GLOBALS['jht_transients']['jpkcom_harden_trim_notice_7']['value'] ?? array();
+chk( 'rejected count reaches the notice', 4 === count( (array) ( $notice['rejected'] ?? array() ) ) );
+
+// Byline mapping.
+seed_users();
+$cfg = static function ( bool $on ): void {
+	$GLOBALS['jht_options'][ jpkcom_harden_trim_option_name() ] = array( 'schema' => 1, 'updated' => '', 'settings' => array_merge( jpkcom_harden_trim_defaults(), array( 'byline_placeholders' => $on ) ) );
+	jpkcom_harden_trim_settings_reset_cache();
+};
+$cfg( true );
+$url = run_users_handler( array( '201' => array( 'byline' => '204' ), '202' => array( 'byline' => '203' ), '203' => array( 'byline' => '999' ) ) );
+chk( 'byline written as string', '204' === ( $GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_byline'] ?? null ) );
+chk( 'mapping to a non-placeholder ignored', ! isset( $GLOBALS['jht_usermeta'][202]['wp_jpkcom_harden_trim_byline'] ) );
+chk( 'mapping to an unknown id ignored', ! isset( $GLOBALS['jht_usermeta'][203]['wp_jpkcom_harden_trim_byline'] ) );
+$notice = $GLOBALS['jht_transients']['jpkcom_harden_trim_notice_7']['value'] ?? array();
+chk( 'two byline rejections counted', 2 === count( (array) ( $notice['rejected'] ?? array() ) ) );
+run_users_handler( array( '201' => array( 'byline' => 'self' ) ) );
+chk( '"self" deletes the byline flag', ! isset( $GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_byline'] ) );
+
+$GLOBALS['jht_nonmembers'] = array( 204 );
+$GLOBALS['jht_state']['multisite'] = true;
+run_users_handler( array( '202' => array( 'byline' => '204' ) ) );
+chk( 'multisite: placeholder not yet a member is added with an empty role', array( array( 1, 204, '' ) ) === ( $GLOBALS['jht_added_to_blog'] ?? array() ) );
+chk( 'multisite: mapping stored after the add', '204' === ( $GLOBALS['jht_usermeta'][202]['wp_jpkcom_harden_trim_byline'] ?? null ) );
+$GLOBALS['jht_added_to_blog'] = array();
+run_users_handler( array( '203' => array( 'byline' => '204' ) ) );
+chk( 'multisite: member placeholder not added again', array() === $GLOBALS['jht_added_to_blog'] );
+$GLOBALS['jht_state']['multisite'] = false;
+$GLOBALS['jht_nonmembers']         = array();
+
+$cfg( false );
+run_users_handler( array( '201' => array( 'byline' => '204' ) ) );
+chk( 'byline ignored while placeholders are off', ! isset( $GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_byline'] ) );
+
+// Paused.
+seed_users();
+add_filter( 'jpkcom_harden_trim_authors_paused', static fn(): bool => true );
+$url = run_users_handler( array( '201' => array( 'archive' => 'hidden' ) ) );
+chk( 'paused: notice authors_paused', str_contains( $url, 'jht_msg=authors_paused' ) );
+chk( 'paused: nothing written', ! isset( $GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_author_archive'] ) );
+chk( 'paused: table not rendered', ! str_contains( render_users(), 'jht_users[' ) );
+chk( 'notice codes known', isset( jpkcom_harden_trim_notice_messages()['authors_saved'], jpkcom_harden_trim_notice_messages()['authors_paused'] ) );
+unset( $GLOBALS['jht_hooks']['jpkcom_harden_trim_authors_paused'] );
+
+// Placement: after the main form, never nested.
+seed_users();
+$html = render_with( array() );
+$end_main = strpos( $html, '</form>' );
+$pos_form = strpos( $html, 'jpkcom_harden_trim_authors_users' );
+chk( 'user table sits after the main form closes', false !== $end_main && false !== $pos_form && $pos_form > $end_main );
+chk( 'admin_post hook registered', isset( $GLOBALS['jht_hooks']['admin_post_jpkcom_harden_trim_authors_users'] ) );
 
 summary();

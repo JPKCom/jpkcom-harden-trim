@@ -67,6 +67,7 @@ function jht_reset_users(): void {
 	$GLOBALS['jht_cleaned_users']   = array();
 	$GLOBALS['jht_next_user_id']    = 100;
 	$GLOBALS['jht_nonmembers']      = array();
+	$GLOBALS['jht_added_to_blog']   = array();
 }
 
 /**
@@ -196,6 +197,16 @@ if ( ! function_exists( function: 'get_users' ) ) {
 			if ( ! empty( $args['has_published_posts'] ) && (int) ( $GLOBALS['jht_post_counts'][ $id ] ?? 0 ) < 1 ) {
 				continue;
 			}
+			if ( isset( $args['capability'] ) && ! user_can( $id, (string) $args['capability'] ) ) {
+				continue;
+			}
+			if ( isset( $args['search'] ) && '' !== trim( string: (string) $args['search'], characters: '*' ) ) {
+				$needle = strtolower( string: trim( string: (string) $args['search'], characters: '*' ) );
+				$row    = $GLOBALS['jht_users'][ $id ];
+				if ( ! str_contains( haystack: strtolower( string: $row['user_login'] . ' ' . $row['display_name'] ), needle: $needle ) ) {
+					continue;
+				}
+			}
 			if ( isset( $args['meta_key'] ) ) {
 				$meta = $GLOBALS['jht_usermeta'][ $id ] ?? array();
 				if ( ! array_key_exists( key: $args['meta_key'], array: $meta ) ) {
@@ -206,6 +217,10 @@ if ( ! function_exists( function: 'get_users' ) ) {
 				}
 			}
 			$out[] = $id;
+		}
+
+		if ( isset( $args['number'] ) && (int) $args['number'] > 0 ) {
+			$out = array_slice( array: $out, offset: ( max( 1, (int) ( $args['paged'] ?? 1 ) ) - 1 ) * (int) $args['number'], length: (int) $args['number'] );
 		}
 
 		if ( 'ids' === ( $args['fields'] ?? 'all' ) ) {
@@ -221,6 +236,14 @@ if ( ! function_exists( function: 'is_user_member_of_blog' ) ) {
 	function is_user_member_of_blog( $user_id = 0, $blog_id = 0 ): bool {
 		$user_id = (int) $user_id;
 		return isset( $GLOBALS['jht_users'][ $user_id ] ) && ! in_array( needle: $user_id, haystack: (array) ( $GLOBALS['jht_nonmembers'] ?? array() ), strict: true );
+	}
+}
+
+if ( ! function_exists( function: 'add_user_to_blog' ) ) {
+	function add_user_to_blog( $blog_id, $user_id, $role ) {
+		$GLOBALS['jht_added_to_blog'][] = array( (int) $blog_id, (int) $user_id, (string) $role );
+		$GLOBALS['jht_nonmembers']      = array_values( array: array_diff( (array) ( $GLOBALS['jht_nonmembers'] ?? array() ), array( (int) $user_id ) ) );
+		return true;
 	}
 }
 
