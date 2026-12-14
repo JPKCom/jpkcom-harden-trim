@@ -25,7 +25,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_features'
 	 *
 	 * With every Authors key of this site off it returns before the
 	 * ActivityPub pause is read (harmless defaults: no per-request cost). On
-	 * multisite the slug callbacks are added whatever this site's keys say,
+	 * multisite this site's own `author_slugs` does not count for that (the
+	 * main site's policy decides), and the slug callbacks are added whatever
+	 * this site's keys say,
 	 * because the main site's policy governs them; they check the policy and
 	 * the pause themselves (jpkcom_harden_trim_slug_protection_active()).
 	 *
@@ -36,7 +38,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_features'
 	 */
 	function jpkcom_harden_trim_register_authors_features( array $settings ): void {
 		$gate  = 'restricted' === ( $settings['author_archives'] ?? 'core' ) || true === ( $settings['byline_placeholders'] ?? false );
-		$slugs = 'protected' === ( $settings['author_slugs'] ?? 'core' );
+		// On multisite this site's own author_slugs is not the policy (the main site decides, lazily
+		// below), so it must not skip the early return and cost a pause read per request.
+		$slugs = ! is_multisite() && 'protected' === ( $settings['author_slugs'] ?? 'core' );
 
 		// Slug protection: on multisite the main site decides (the policy resolver). Resolving it here
 		// would switch to the main site and read the ActivityPub cache on every request of every site,
@@ -55,7 +59,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_features'
 			return;
 		}
 
-		if ( $slugs && ! is_multisite() ) {
+		if ( $slugs ) {
 			jpkcom_harden_trim_add_slug_hooks();
 		}
 

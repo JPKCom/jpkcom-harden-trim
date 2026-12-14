@@ -337,6 +337,12 @@ $GLOBALS['jht_caps']    = array();
 $sl_ms_setup( array(), array() );
 $sl_lazy = wp_insert_user( array( 'user_login' => 'core-user', 'user_pass' => 'x' ) );
 chk( 'multisite: main site in core mode, the lazy hook keeps core\'s slug', 'core-user' === get_userdata( $sl_lazy )->user_nicename );
+// Item 4 (open items): a sub-site's OWN stored author_slugs=protected is a value the policy ignores
+// on multisite (the main site decides), so it must not cost a pause read per request either.
+$sl_ms_setup( array( 'author_slugs' => 'protected' ), array() );
+chk( 'multisite, only the sub-site\'s own author_slugs protected: no pause check per request', 0 === $sl_pause_calls );
+chk( 'multisite, only the sub-site\'s own author_slugs protected: no site transient read, no switch, no scan', array() === $GLOBALS['jht_site_transient_reads'] && array() === $GLOBALS['jht_switch_log'] && array() === $GLOBALS['jht_blog_option_reads'] );
+chk( 'multisite, only the sub-site\'s own author_slugs protected: the slug hooks are still added (lazy), no gate', false !== has_filter( 'wp_pre_insert_user_data', 'jpkcom_harden_trim_enforce_slug_on_save' ) && false === has_action( 'template_redirect', 'jpkcom_harden_trim_author_archive_gate' ) );
 $sl_ms_setup( array( 'author_archives' => 'restricted' ), array() );
 chk( 'multisite, a key of this site on: the pause is checked and the gate added', $sl_pause_calls > 0 && false !== has_action( 'template_redirect', 'jpkcom_harden_trim_author_archive_gate' ) );
 $GLOBALS['jht_state']['multisite'] = false;
