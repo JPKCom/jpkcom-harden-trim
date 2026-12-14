@@ -87,6 +87,17 @@ if ( ! function_exists( function: 'wp_is_serving_rest_request' ) ) {
 		return ! empty( $GLOBALS['jht_rest'] );
 	}
 }
+if ( ! function_exists( function: 'wp_doing_cron' ) ) {
+	function wp_doing_cron(): bool {
+		return ! empty( $GLOBALS['jht_cron'] );
+	}
+}
+if ( ! function_exists( function: 'rest_get_avatar_urls' ) ) {
+	function rest_get_avatar_urls( $id_or_email ): array {
+		$id = $id_or_email instanceof WP_User ? $id_or_email->ID : (int) $id_or_email;
+		return array( '96' => 'https://gravatar.test/' . $id . '?s=96' );
+	}
+}
 if ( ! function_exists( function: 'is_singular' ) ) {
 	function is_singular(): bool {
 		return ! empty( $GLOBALS['jht_singular'] );
@@ -129,8 +140,9 @@ if ( ! function_exists( function: 'rest_url' ) ) {
 	}
 }
 if ( ! function_exists( function: 'sanitize_html_class' ) ) {
-	function sanitize_html_class( $c ): string {
-		return (string) preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $c );
+	function sanitize_html_class( $c, $fallback = '' ): string {
+		$out = (string) preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $c );
+		return '' === $out ? (string) $fallback : $out;
 	}
 }
 if ( ! function_exists( function: 'get_author_posts_url' ) ) {
@@ -185,10 +197,13 @@ function jht_bl_setup( array $settings = array( 'byline_placeholders' => true ) 
 
 /** Switch the request context. */
 function jht_bl_ctx( string $ctx ): void {
-	$GLOBALS['jht_state']['is_admin']  = in_array( $ctx, array( 'admin', 'ajax_anon', 'ajax_auth' ), true );
-	$GLOBALS['jht_state']['logged_in'] = in_array( $ctx, array( 'front_auth', 'admin', 'rest_auth', 'ajax_auth' ), true );
-	$GLOBALS['jht_rest']               = in_array( $ctx, array( 'rest_anon', 'rest_auth' ), true );
-	$GLOBALS['jht_ajax']               = in_array( $ctx, array( 'ajax_anon', 'ajax_auth' ), true );
+	$GLOBALS['jht_state']['is_admin']  = in_array( $ctx, array( 'admin', 'ajax_anon', 'ajax_sub', 'ajax_auth' ), true );
+	$GLOBALS['jht_state']['logged_in'] = in_array( $ctx, array( 'front_auth', 'front_editor', 'admin', 'rest_sub', 'rest_auth', 'ajax_sub', 'ajax_auth', 'cron' ), true );
+	$GLOBALS['jht_rest']               = in_array( $ctx, array( 'rest_anon', 'rest_sub', 'rest_auth' ), true );
+	$GLOBALS['jht_ajax']               = in_array( $ctx, array( 'ajax_anon', 'ajax_sub', 'ajax_auth' ), true );
+	$GLOBALS['jht_cron']               = 'cron' === $ctx;
+	// The *_auth contexts are users who can edit posts (the editor); *_sub is a subscriber.
+	$GLOBALS['jht_caps']['edit_posts'] = in_array( $ctx, array( 'front_editor', 'admin', 'rest_auth', 'ajax_auth' ), true );
 }
 
 /** Setup with the features registered, front end. */
@@ -235,7 +250,7 @@ chk( 'paused: no byline hook', false === has_filter( 'the_post' ) && false === h
 // Applies matrix.
 
 jht_bl_setup();
-$matrix = array( 'front' => true, 'front_auth' => true, 'admin' => false, 'rest_anon' => true, 'rest_auth' => false, 'ajax_anon' => true, 'ajax_auth' => false );
+$matrix = array( 'front' => true, 'front_auth' => true, 'front_editor' => true, 'admin' => false, 'rest_anon' => true, 'rest_sub' => true, 'rest_auth' => false, 'ajax_anon' => true, 'ajax_sub' => true, 'ajax_auth' => false, 'cron' => false );
 foreach ( $matrix as $ctx => $want ) {
 	jht_bl_ctx( $ctx );
 	chk( "applies in context $ctx is " . ( $want ? 'true' : 'false' ), $want === jpkcom_harden_trim_byline_applies() );
@@ -291,7 +306,7 @@ chk( 'author_link: placeholder URL unchanged', 'https://example.test/author/reda
 chk( 'author_link: re-entry guard releases', 'https://example.test/author/redaktion/' === get_author_posts_url( 5 ) && 'https://example.test/author/real-six/' === get_author_posts_url( 6 ) );
 
 // author_feed_link
-chk( 'feed link: plain ?feed=rss2&author=5 -> &author=9', 'http://example.test/?feed=rss2&author=9' === apply_filters( 'author_feed_link', 'http://example.test/?feed=rss2&author=5', 'rss2' ) || 'https://example.test/?feed=rss2&amp;author=9' === apply_filters( 'author_feed_link', 'http://example.test/?feed=rss2&author=5', 'rss2' ) );
+chk( 'feed link: plain ?feed=rss2&author=5 -> core feed link of author 9', 'https://example.test/?feed=rss2&amp;author=9' === apply_filters( 'author_feed_link', 'http://example.test/?feed=rss2&author=5', 'rss2' ) );
 chk( 'feed link: the amp spelling is mapped', str_ends_with( haystack: (string) apply_filters( 'author_feed_link', 'http://example.test/?feed=rss2&amp;author=5', 'rss2' ), needle: 'author=9' ) );
 chk( 'feed link: unmapped author unchanged', 'http://example.test/?feed=rss2&author=6' === apply_filters( 'author_feed_link', 'http://example.test/?feed=rss2&author=6', 'rss2' ) );
 chk( 'feed link: pretty link without author= unchanged', 'https://example.test/author/real-six/feed/' === apply_filters( 'author_feed_link', 'https://example.test/author/real-six/feed/', 'rss2' ) );
@@ -299,6 +314,7 @@ chk( 'feed link: author=55 is not author=5', 'http://example.test/?feed=rss2&aut
 
 // post_author
 chk( 'post_author display: mapped -> placeholder ID as string', '9' === apply_filters( 'post_author', '5', 50, 'display' ) );
+chk( 'post_author attribute and js contexts: mapped too', '9' === apply_filters( 'post_author', '5', 50, 'attribute' ) && '9' === apply_filters( 'post_author', '5', 50, 'js' ) );
 chk( 'post_author raw/edit contexts unchanged', '5' === apply_filters( 'post_author', '5', 50, 'raw' ) && '5' === apply_filters( 'post_author', '5', 50, 'edit' ) && '5' === apply_filters( 'post_author', '5', 50, 'db' ) );
 chk( 'post_author display: unmapped unchanged', '6' === apply_filters( 'post_author', '6', 60, 'display' ) );
 
@@ -318,7 +334,9 @@ chk( 'avatar: comment of an unmapped user unchanged', ! isset( apply_filters( 'p
 chk( 'avatar: unmapped int unchanged', ! isset( apply_filters( 'pre_get_avatar_data', array( 'size' => 96 ), 6 )['url'] ) );
 chk( 'avatar: e-mail string unchanged', ! isset( apply_filters( 'pre_get_avatar_data', array( 'size' => 96 ), 'a@b.test' )['url'] ) );
 $a = apply_filters( 'pre_get_avatar_data', array( 'size' => 96, 'url' => 'https://preset.test/a.png' ), 5 );
-chk( 'avatar: a preset URL is left alone', 'https://preset.test/a.png' === $a['url'] );
+chk( 'avatar: a third-party preset URL of a mapped user is replaced by the placeholder avatar', 'https://gravatar.test/9' === $a['url'] );
+$a = apply_filters( 'pre_get_avatar_data', array( 'size' => 96, 'url' => 'https://preset.test/a.png' ), 6 );
+chk( 'avatar: the preset URL of an unmapped user stays', 'https://preset.test/a.png' === $a['url'] );
 
 // oEmbed, with oembed_author @20 winning (site name)
 jht_bl_setup( array( 'byline_placeholders' => true, 'oembed_author' => true ) );
@@ -365,33 +383,74 @@ $q = apply_filters( 'rest_post_query', array( 'author__in' => array( 6 ) ), new 
 chk( 'rest query (anon): unmapped list unchanged', array( 6 ) === $q['author__in'] );
 $q = apply_filters( 'rest_post_query', array( 'orderby' => 'date' ), new WP_REST_Request() );
 chk( 'rest query (anon): no author__in unchanged', array( 'orderby' => 'date' ) === $q );
-jht_bl_ctx( 'rest_auth' );
+$q = apply_filters( 'rest_post_query', array( 'author__not_in' => array( 5, 6 ) ), new WP_REST_Request() );
+chk( 'rest query: a mapped ID leaves author__not_in, so excluding it changes nothing', array( 6 ) === array_values( $q['author__not_in'] ) );
+jht_bl_ctx( 'rest_sub' );
 $q = apply_filters( 'rest_post_query', array( 'author__in' => array( 5 ) ), new WP_REST_Request() );
-chk( 'rest query (authenticated): untouched', array( 5 ) === $q['author__in'] );
+chk( 'rest query (subscriber): mapped', array( 0 ) === array_values( $q['author__in'] ) );
+jht_bl_ctx( 'rest_auth' );
+$q = apply_filters( 'rest_post_query', array( 'author__in' => array( 5 ), 'author__not_in' => array( 5 ) ), new WP_REST_Request() );
+chk( 'rest query (editor): untouched', array( 5 ) === $q['author__in'] && array( 5 ) === $q['author__not_in'] );
+
+// REST users query, comments, usernumposts of a mapped user.
+jht_bl_ctx( 'rest_anon' );
+$u = apply_filters( 'rest_user_query', array( 'orderby' => 'name', 'exclude' => array( 6 ) ), new WP_REST_Request() );
+chk( 'rest users (anon): mapped IDs added to exclude, the caller exclusion kept', in_array( 5, $u['exclude'], true ) && in_array( 6, $u['exclude'], true ) );
+$u = apply_filters( 'rest_user_query', array( 'include' => array( 5, 6 ) ), new WP_REST_Request() );
+chk( 'rest users (anon): mapped ID leaves an include list', array( 6 ) === array_values( $u['include'] ) );
+jht_bl_ctx( 'rest_sub' );
+chk( 'rest users (subscriber): mapped', in_array( 5, apply_filters( 'rest_user_query', array(), new WP_REST_Request() )['exclude'], true ) );
+jht_bl_ctx( 'rest_auth' );
+chk( 'rest users (editor): untouched', array() === apply_filters( 'rest_user_query', array(), new WP_REST_Request() ) );
+jht_bl_ctx( 'rest_anon' );
+chk( 'usernumposts: a mapped real user has 0 posts for visitors', '0' === apply_filters( 'get_usernumposts', '4', 5, 'post', true ) );
+jht_bl_ctx( 'rest_auth' );
+chk( 'usernumposts: a mapped real user unchanged for an editor', '4' === apply_filters( 'get_usernumposts', '4', 5, 'post', true ) );
+
+jht_bl_ctx( 'rest_anon' );
+$cm = new JhtBlComment();
+$cm->user_id = 5;
+$resp = new WP_REST_Response();
+$resp->set_data( array( 'id' => 1, 'author' => 5, 'author_name' => 'Real Five', 'author_avatar_urls' => array( '96' => 'https://real.test/a.png' ) ) );
+$resp->add_link( 'author', 'https://example.test/wp-json/wp/v2/users/5', array( 'embeddable' => true ) );
+$out = apply_filters( 'rest_prepare_comment', $resp, $cm, new WP_REST_Request() );
+chk( 'rest comment: author -> placeholder ID, avatar urls -> placeholder, author_name stays (documented leak)', 9 === $out->get_data()['author'] && 'https://gravatar.test/9?s=96' === $out->get_data()['author_avatar_urls']['96'] && 'Real Five' === $out->get_data()['author_name'] );
+chk( 'rest comment: author link -> placeholder', 'https://example.test/wp-json/wp/v2/users/9' === $out->get_links()['author'][0]['href'] );
+$cm->user_id = 6;
+$resp = new WP_REST_Response();
+$resp->set_data( array( 'id' => 2, 'author' => 6 ) );
+chk( 'rest comment: unmapped untouched', 6 === apply_filters( 'rest_prepare_comment', $resp, $cm, new WP_REST_Request() )->get_data()['author'] );
+$cm->user_id = 5;
+jht_bl_ctx( 'rest_auth' );
+$resp = new WP_REST_Response();
+$resp->set_data( array( 'id' => 1, 'author' => 5 ) );
+chk( 'rest comment (editor): untouched', 5 === apply_filters( 'rest_prepare_comment', $resp, $cm, new WP_REST_Request() )->get_data()['author'] );
 
 // usernumposts
 jht_bl_ctx( 'front' );
 chk( 'usernumposts: placeholder -> own plus mapped users count', '5' === apply_filters( 'get_usernumposts', '1', 9, 'post', true ) );
-chk( 'usernumposts: a mapped real user unchanged', '4' === apply_filters( 'get_usernumposts', '4', 5, 'post', true ) );
+chk( 'usernumposts: a mapped real user counts 0 (R21)', '0' === apply_filters( 'get_usernumposts', '4', 5, 'post', true ) );
 chk( 'usernumposts: unmapped real user unchanged', '2' === apply_filters( 'get_usernumposts', '2', 6, 'post', true ) );
 jht_bl_ctx( 'admin' );
 chk( 'usernumposts: admin untouched', '1' === apply_filters( 'get_usernumposts', '1', 9, 'post', true ) );
 jht_bl_ctx( 'front' );
 
-// modified author
-$GLOBALS['jht_cur_post']              = $post5;
-$GLOBALS['jht_postmeta'][50]['_edit_last'] = '5';
-chk( 'modified author: _edit_last mapped -> placeholder name', 'Redaktion' === apply_filters( 'the_modified_author', 'Real Five' ) );
-$GLOBALS['jht_postmeta'][50]['_edit_last'] = '6';
-chk( 'modified author: unmapped unchanged', 'Real Six' === apply_filters( 'the_modified_author', 'Real Six' ) );
-$GLOBALS['jht_cur_post'] = null;
-chk( 'modified author: no post unchanged', 'x' === apply_filters( 'the_modified_author', 'x' ) );
+// modified author: by the incoming display name, not by the global post
+$GLOBALS['jht_cur_post'] = $post6;
+chk( 'modified author: the name of a mapped user -> placeholder name (global post is another one)', 'Redaktion' === apply_filters( 'the_modified_author', 'Real Five' ) );
+chk( 'modified author: the name of an unmapped user unchanged', 'Real Six' === apply_filters( 'the_modified_author', 'Real Six' ) );
+chk( 'modified author: empty name unchanged', '' === apply_filters( 'the_modified_author', '' ) );
+jht_bl_ctx( 'admin' );
+chk( 'modified author: admin unchanged', 'Real Five' === apply_filters( 'the_modified_author', 'Real Five' ) );
+jht_bl_ctx( 'front' );
 
 // comment_class
 $c          = new JhtBlComment();
 $c->user_id = 5;
 $cls        = apply_filters( 'comment_class', array( 'comment', 'byuser', 'comment-author-real-five', 'bypostauthor', 'even' ), array(), '1', $c, $post5 );
 chk( 'comment_class: mapped drops bypostauthor and comment-author-<nicename>', array( 'comment', 'byuser', 'even' ) === array_values( $cls ) );
+$cls = apply_filters( 'comment_class', array( 'comment', 'byuser', 'comment-author-5', 'bypostauthor' ), array(), '1', $c, $post5 );
+chk( 'comment_class: mapped also drops the comment-author-<user_id> fallback class', array( 'comment', 'byuser' ) === array_values( $cls ) );
 $c->user_id = 6;
 $in         = array( 'comment', 'byuser', 'comment-author-real-six', 'bypostauthor' );
 chk( 'comment_class: unmapped unchanged', $in === apply_filters( 'comment_class', $in, array(), '1', $c, $post6 ) );
@@ -408,6 +467,16 @@ chk( 'list authors: mapped ID leaves an include list', array( 6 ) === array_valu
 $args = apply_filters( 'wp_list_authors_args', array( 'include' => array( 5 ) ), array( 'hide_empty' => true ) );
 chk( 'list authors: an include that ends up empty never lists everybody', array( 0 ) === array_values( $args['include'] ) );
 
+// The byline callback on its own: Task 5's callback sees a public archive, ours still excludes the mapped user.
+add_filter( 'jpkcom_harden_trim_author_archive_public', static fn() => true );
+jpkcom_harden_trim_hidden_author_ids( true );
+$args = apply_filters( 'wp_list_authors_args', array(), array( 'hide_empty' => true ) );
+chk( 'list authors: with a public archive the byline callback alone still excludes the mapped user', array( 5 ) === array_values( $args['exclude'] ?? array() ) );
+jht_bl_ctx( 'admin' );
+chk( 'list authors: not in the admin', array() === apply_filters( 'wp_list_authors_args', array(), array( 'hide_empty' => true ) ) );
+jht_bl_ctx( 'front' );
+remove_filter( 'jpkcom_harden_trim_author_archive_public', $GLOBALS['jht_hooks']['jpkcom_harden_trim_author_archive_public'][10][0] );
+
 // Contexts: nothing changes where the rewrite does not apply.
 foreach ( array( 'admin', 'rest_auth', 'ajax_auth' ) as $ctx ) {
 	jht_bl_ctx( $ctx );
@@ -419,6 +488,14 @@ foreach ( array( 'admin', 'rest_auth', 'ajax_auth' ) as $ctx ) {
 	chk( "context $ctx: post_author unchanged", '5' === apply_filters( 'post_author', '5', 50, 'display' ) );
 	chk( "context $ctx: avatar unchanged", ! isset( apply_filters( 'pre_get_avatar_data', array(), 5 )['url'] ) );
 }
+jht_bl_ctx( 'cron' );
+chk( 'cron: author field unchanged', 'Real Five' === apply_filters( 'get_the_author_display_name', 'Real Five', 5, false ) );
+jht_bl_ctx( 'rest_sub' );
+chk( 'subscriber REST: author field mapped', 'Redaktion' === apply_filters( 'get_the_author_display_name', 'Real Five', 5, false ) );
+jht_bl_ctx( 'ajax_sub' );
+chk( 'subscriber AJAX: author field mapped', 'Redaktion' === apply_filters( 'get_the_author_display_name', 'Real Five', 5, false ) );
+jht_bl_ctx( 'front_editor' );
+chk( 'internal REST during a front-end render for a logged-in editor: mapped', 'Redaktion' === apply_filters( 'get_the_author_display_name', 'Real Five', 5, false ) );
 jht_bl_ctx( 'ajax_anon' );
 chk( 'logged-out AJAX: author field mapped', 'Redaktion' === apply_filters( 'get_the_author_display_name', 'Real Five', 5, false ) );
 jht_bl_ctx( 'rest_anon' );

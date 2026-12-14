@@ -145,14 +145,17 @@ if ( ! function_exists( function: 'apply_filters' ) ) {
 		$hooks = $GLOBALS['jht_hooks'][ $hook_name ] ?? array();
 		ksort( array: $hooks );
 		$GLOBALS['jht_filter_stack'][] = $hook_name;
-		foreach ( $hooks as $list ) {
-			foreach ( $list as $callback ) {
-				if ( is_callable( $callback ) ) {
-					$value = $callback( $value, ...$args );
+		try {
+			foreach ( $hooks as $list ) {
+				foreach ( $list as $callback ) {
+					if ( is_callable( $callback ) ) {
+						$value = $callback( $value, ...$args );
+					}
 				}
 			}
+		} finally {
+			array_pop( array: $GLOBALS['jht_filter_stack'] );
 		}
-		array_pop( array: $GLOBALS['jht_filter_stack'] );
 		return $value;
 	}
 }
@@ -168,12 +171,17 @@ if ( ! function_exists( function: 'do_action' ) ) {
 	function do_action( string $hook_name, ...$args ): void {
 		$hooks = $GLOBALS['jht_hooks'][ $hook_name ] ?? array();
 		ksort( array: $hooks );
-		foreach ( $hooks as $list ) {
-			foreach ( $list as $callback ) {
-				if ( is_callable( $callback ) ) {
-					$callback( ...$args );
+		$GLOBALS['jht_filter_stack'][] = $hook_name;
+		try {
+			foreach ( $hooks as $list ) {
+				foreach ( $list as $callback ) {
+					if ( is_callable( $callback ) ) {
+						$callback( ...$args );
+					}
 				}
 			}
+		} finally {
+			array_pop( array: $GLOBALS['jht_filter_stack'] );
 		}
 	}
 }
