@@ -276,3 +276,90 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_can_preview_author' ) ) {
 	}
 
 }
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_user_table_eligible' ) ) {
+
+	/**
+	 * Whether a user may carry a per-site byline mapping or archive override.
+	 *
+	 * Not a placeholder, and a member of the current site. Shared by the
+	 * settings page's user table and WP-CLI.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int $id User ID.
+	 * @return bool
+	 */
+	function jpkcom_harden_trim_user_table_eligible( int $id ): bool {
+		return $id > 0 && ! jpkcom_harden_trim_is_placeholder( $id ) && is_user_member_of_blog( $id, get_current_blog_id() );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_apply_archive_override' ) ) {
+
+	/**
+	 * Store the per-site archive override of one user.
+	 *
+	 * `role` deletes the flag (follow the role list), `public` and `hidden`
+	 * store it. The caller checks eligibility first.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int    $id    User ID.
+	 * @param string $value `role`, `public` or `hidden`.
+	 * @return bool False (nothing written) for any other value.
+	 */
+	function jpkcom_harden_trim_apply_archive_override( int $id, string $value ): bool {
+		if ( ! in_array( needle: $value, haystack: array( 'role', 'public', 'hidden' ), strict: true ) ) {
+			return false;
+		}
+
+		jpkcom_harden_trim_set_user_flag( $id, 'jpkcom_harden_trim_author_archive', 'role' === $value ? '' : $value );
+
+		return true;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_apply_byline' ) ) {
+
+	/**
+	 * Store the per-site byline mapping of one user.
+	 *
+	 * `self` deletes the mapping; a placeholder ID maps (on multisite the
+	 * placeholder joins this site first: an empty dummy archive needs
+	 * membership, class-wp.php:1045). The row's own stale mapping posted back
+	 * unchanged is kept. The caller checks eligibility and the governing
+	 * switch first.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int    $id    User ID.
+	 * @param string $value `self` or a placeholder ID.
+	 * @return string `changed`, `kept` (stale mapping posted back, nothing written) or `rejected`.
+	 */
+	function jpkcom_harden_trim_apply_byline( int $id, string $value ): string {
+		if ( 'self' === $value ) {
+			jpkcom_harden_trim_set_user_flag( $id, 'jpkcom_harden_trim_byline', '' );
+
+			return 'changed';
+		}
+
+		if ( 1 !== preg_match( '/^[1-9][0-9]{0,9}$/', $value ) ) {
+			return 'rejected';
+		}
+
+		$placeholder_id = (int) $value;
+
+		if ( jpkcom_harden_trim_is_placeholder( $placeholder_id ) && false !== get_userdata( $placeholder_id ) ) {
+			jpkcom_harden_trim_placeholder_join_site( $placeholder_id );
+			jpkcom_harden_trim_set_user_flag( $id, 'jpkcom_harden_trim_byline', (string) $placeholder_id );
+
+			return 'changed';
+		}
+
+		return jpkcom_harden_trim_get_user_flag( $id, 'jpkcom_harden_trim_byline' ) === $value ? 'kept' : 'rejected';
+	}
+
+}

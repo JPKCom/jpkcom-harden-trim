@@ -175,6 +175,7 @@ add_action( 'plugins_loaded', static function (): void {
 	if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		$modules[] = 'includes/import-export.php';
 		$modules[] = 'includes/cli.php';
+		$modules[] = 'includes/cli-authors.php';
 	}
 
 	foreach ( $modules as $module ) {

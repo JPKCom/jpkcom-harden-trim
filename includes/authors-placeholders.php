@@ -380,6 +380,115 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_delete_placeholder' ) ) {
 
 }
 
+if ( ! function_exists( function: 'jpkcom_harden_trim_placeholder_join_site' ) ) {
+
+	/**
+	 * Make a placeholder a member of this site (empty role), on multisite.
+	 *
+	 * The empty author archive answers 200 only for a member of the site
+	 * (class-wp.php:1045). `add_user_to_blog()` directly: the capability
+	 * checks of core's user screens say `do_not_allow` for a placeholder.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int $id Placeholder ID.
+	 * @return void
+	 */
+	function jpkcom_harden_trim_placeholder_join_site( int $id ): void {
+		$blog_id = (int) get_current_blog_id();
+
+		if ( is_multisite() && $id > 0 && ! is_user_member_of_blog( $id, $blog_id ) ) {
+			add_user_to_blog( $blog_id, $id, '' );
+		}
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_placeholder_mapped_counts' ) ) {
+
+	/**
+	 * How many users of this site are mapped to each placeholder.
+	 *
+	 * One query for every user carrying a mapping on this site, then one
+	 * option read per mapped user (the meta cache is primed first).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return array<int, int> Placeholder ID => count.
+	 */
+	function jpkcom_harden_trim_placeholder_mapped_counts(): array {
+		global $wpdb;
+
+		$ids = get_users(
+			array(
+				'blog_id'      => 0,
+				'fields'       => 'ids',
+				'meta_key'     => $wpdb->get_blog_prefix() . 'jpkcom_harden_trim_byline', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_compare' => 'EXISTS',
+			)
+		);
+		$ids = array_map( 'intval', (array) $ids );
+
+		if ( array() !== $ids && function_exists( function: 'update_meta_cache' ) ) {
+			update_meta_cache( 'user', $ids );
+		}
+
+		$counts = array();
+
+		foreach ( $ids as $id ) {
+			$target = (int) jpkcom_harden_trim_get_user_flag( $id, 'jpkcom_harden_trim_byline' );
+
+			if ( $target > 0 ) {
+				$counts[ $target ] = ( $counts[ $target ] ?? 0 ) + 1;
+			}
+		}
+
+		return $counts;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_save_placeholder' ) ) {
+
+	/**
+	 * Create or edit a placeholder and give it membership of this site when it gets the page flag.
+	 *
+	 * The one write path of the settings page and `wp harden-trim placeholder`.
+	 * `$id` 0 creates (unless `$page_only`); `$page_only` changes the per-site
+	 * page flag alone. Setting the page flag adds the placeholder to the current
+	 * site on multisite (jpkcom_harden_trim_placeholder_join_site()). The
+	 * caller checks rights, pause and switches.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int                  $id        Placeholder ID, 0 to create.
+	 * @param array<string, mixed> $fields    Fields, as for jpkcom_harden_trim_create_placeholder().
+	 * @param bool                 $page_only Only the page flag of this site.
+	 * @return int|WP_Error The placeholder ID.
+	 */
+	function jpkcom_harden_trim_save_placeholder( int $id, array $fields, bool $page_only = false ): int|WP_Error {
+		if ( $page_only ) {
+			$result = $id > 0 ? jpkcom_harden_trim_update_placeholder( $id, array( 'author_page' => ! empty( $fields['author_page'] ) ) ) : new WP_Error( 'jht_not_placeholder', __( 'This account is not a placeholder.', 'jpkcom-harden-trim' ) );
+		} elseif ( $id > 0 ) {
+			$result = jpkcom_harden_trim_update_placeholder( $id, $fields );
+		} else {
+			$result = jpkcom_harden_trim_create_placeholder( $fields );
+			$id     = is_int( $result ) ? $result : 0;
+		}
+
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		if ( ! empty( $fields['author_page'] ) && $id > 0 ) {
+			jpkcom_harden_trim_placeholder_join_site( $id );
+		}
+
+		return $id;
+	}
+
+}
+
 // ---------------------------------------------------------------------------
 // Login guards. Each decides only by the global marker.
 // ---------------------------------------------------------------------------

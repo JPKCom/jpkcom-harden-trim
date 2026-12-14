@@ -403,3 +403,105 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) ) {
 	}
 
 }
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_revealing_slug_ids' ) ) {
+
+	/**
+	 * The users whose author URL reveals their login.
+	 *
+	 * Queries over every user of the network (`blog_id` 0; on a single site
+	 * every user), limited to the three columns the test needs, so no user
+	 * meta is primed, in pages of 200 (a large site is never loaded at once).
+	 * Placeholders are skipped (one meta query, only when something reveals).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return int[]
+	 */
+	function jpkcom_harden_trim_revealing_slug_ids(): array {
+		$per_page = 200;
+		$ids      = array();
+
+		for ( $page = 1; ; $page++ ) {
+			$rows = get_users(
+				array(
+					'blog_id' => 0,
+					'fields'  => array( 'ID', 'user_login', 'user_nicename' ),
+					'number'  => $per_page,
+					'paged'   => $page,
+					'orderby' => 'ID',
+				)
+			);
+
+			foreach ( $rows as $row ) {
+				$id = (int) ( $row->ID ?? 0 );
+
+				if ( $id > 0 && jpkcom_harden_trim_slug_reveals_login_text( (string) ( $row->user_nicename ?? '' ), (string) ( $row->user_login ?? '' ) ) ) {
+					$ids[] = $id;
+				}
+			}
+
+			if ( count( $rows ) < $per_page ) {
+				break;
+			}
+		}
+
+		if ( array() === $ids ) {
+			return array();
+		}
+
+		// One meta query for every placeholder of the network, not one read per revealing user.
+		$placeholders = jpkcom_harden_trim_placeholder_ids();
+
+		return array_values( array_diff( $ids, $placeholders ) );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_count_revealing_slugs' ) ) {
+
+	/**
+	 * How many users have an author URL that reveals their login.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return int
+	 */
+	function jpkcom_harden_trim_count_revealing_slugs(): int {
+		return count( jpkcom_harden_trim_revealing_slug_ids() );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_protect_all_slugs' ) ) {
+
+	/**
+	 * Give every user whose author URL reveals the login a random one.
+	 *
+	 * The bulk action of the settings page and `wp harden-trim slug
+	 * protect-all`. The caller checks the policy, the pause and the kill
+	 * switch first. Every revealing, non-placeholder user gets a random slug
+	 * through wp_update_user().
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return array{done: int, failed: list<string>} Changed count and `user:<id>` of those that could not be changed.
+	 */
+	function jpkcom_harden_trim_protect_all_slugs(): array {
+		$done   = 0;
+		$failed = array();
+
+		foreach ( jpkcom_harden_trim_revealing_slug_ids() as $id ) {
+			$slug = jpkcom_harden_trim_random_slug();
+
+			if ( null !== $slug && ! is_wp_error( wp_update_user( array( 'ID' => $id, 'user_nicename' => $slug ) ) ) ) {
+				++$done;
+			} else {
+				$failed[] = 'user:' . $id;
+			}
+		}
+
+		return array( 'done' => $done, 'failed' => $failed );
+	}
+
+}

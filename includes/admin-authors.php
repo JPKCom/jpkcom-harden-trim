@@ -358,23 +358,19 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_authors_users' ) ) 
 
 		$input    = isset( $_POST['jht_users'] ) && is_array( $_POST['jht_users'] ) ? wp_unslash( $_POST['jht_users'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- every value is compared with a fixed list or an ID.
 		$byline   = true === ( jpkcom_harden_trim_settings()['byline_placeholders'] ?? false );
-		$blog_id  = get_current_blog_id();
 		$rejected = array();
 		$changed  = array();
 
 		foreach ( $input as $raw_id => $row ) {
 			$id = absint( $raw_id );
 
-			if ( $id <= 0 || ! is_array( $row ) || jpkcom_harden_trim_is_placeholder( $id ) || ! is_user_member_of_blog( $id, $blog_id ) ) {
+			if ( $id <= 0 || ! is_array( $row ) || ! jpkcom_harden_trim_user_table_eligible( $id ) ) {
 				$rejected[] = 'user:' . $id;
 				continue;
 			}
 
 			if ( isset( $row['archive'] ) ) {
-				$value = is_string( $row['archive'] ) ? $row['archive'] : '';
-
-				if ( in_array( needle: $value, haystack: array( 'role', 'public', 'hidden' ), strict: true ) ) {
-					jpkcom_harden_trim_set_user_flag( $id, 'jpkcom_harden_trim_author_archive', 'role' === $value ? '' : $value );
+				if ( jpkcom_harden_trim_apply_archive_override( $id, is_string( $row['archive'] ) ? $row['archive'] : '' ) ) {
 					$changed[] = 'user:' . $id;
 				} else {
 					$rejected[] = 'user:' . $id;
@@ -382,25 +378,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_authors_users' ) ) 
 			}
 
 			if ( $byline && isset( $row['byline'] ) ) {
-				$value = is_string( $row['byline'] ) ? $row['byline'] : '';
+				$outcome = jpkcom_harden_trim_apply_byline( $id, is_string( $row['byline'] ) ? $row['byline'] : '' );
 
-				if ( 'self' === $value ) {
-					jpkcom_harden_trim_set_user_flag( $id, 'jpkcom_harden_trim_byline', '' );
+				if ( 'changed' === $outcome ) {
 					$changed[] = 'user:' . $id;
-				} elseif ( 1 === preg_match( '/^[1-9][0-9]{0,9}$/', $value ) && jpkcom_harden_trim_is_placeholder( (int) $value ) && false !== get_userdata( (int) $value ) ) {
-					$placeholder_id = (int) $value;
-
-					// An empty dummy archive needs membership of this site (class-wp.php:1045).
-					if ( is_multisite() && ! is_user_member_of_blog( $placeholder_id, $blog_id ) ) {
-						add_user_to_blog( $blog_id, $placeholder_id, '' );
-					}
-
-					jpkcom_harden_trim_set_user_flag( $id, 'jpkcom_harden_trim_byline', (string) $placeholder_id );
-					$changed[] = 'user:' . $id;
-				} elseif ( 1 === preg_match( '/^[1-9][0-9]{0,9}$/', $value ) && jpkcom_harden_trim_get_user_flag( $id, 'jpkcom_harden_trim_byline' ) === $value ) {
-					// The row's own stale mapping posted back unchanged (see the table): keep it, write nothing.
-					continue;
-				} else {
+				} elseif ( 'rejected' === $outcome ) {
 					$rejected[] = 'user:' . $id;
 				}
 			}
@@ -428,64 +410,6 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_can_bulk_slugs' ) ) {
 	 */
 	function jpkcom_harden_trim_can_bulk_slugs(): bool {
 		return is_multisite() ? is_super_admin( (int) get_current_user_id() ) : current_user_can( 'manage_options' );
-	}
-
-}
-
-if ( ! function_exists( function: 'jpkcom_harden_trim_revealing_slug_ids' ) ) {
-
-	/**
-	 * The users whose author URL reveals their login.
-	 *
-	 * One query over every user of the network (`blog_id` 0; on a single
-	 * site every user), limited to the three columns the test needs, so no
-	 * user meta is primed. Placeholders are skipped (a meta lookup, only for
-	 * the few users that reveal).
-	 *
-	 * @since 1.3.0
-	 *
-	 * @return int[]
-	 */
-	function jpkcom_harden_trim_revealing_slug_ids(): array {
-		$rows = get_users(
-			array(
-				'blog_id' => 0,
-				'fields'  => array( 'ID', 'user_login', 'user_nicename' ),
-			)
-		);
-		$ids  = array();
-
-		foreach ( $rows as $row ) {
-			$id = (int) ( $row->ID ?? 0 );
-
-			if ( $id > 0 && jpkcom_harden_trim_slug_reveals_login_text( (string) ( $row->user_nicename ?? '' ), (string) ( $row->user_login ?? '' ) ) ) {
-				$ids[] = $id;
-			}
-		}
-
-		if ( array() === $ids ) {
-			return array();
-		}
-
-		// One meta query for every placeholder of the network, not one read per revealing user.
-		$placeholders = jpkcom_harden_trim_placeholder_ids();
-
-		return array_values( array_diff( $ids, $placeholders ) );
-	}
-
-}
-
-if ( ! function_exists( function: 'jpkcom_harden_trim_count_revealing_slugs' ) ) {
-
-	/**
-	 * How many users have an author URL that reveals their login.
-	 *
-	 * @since 1.3.0
-	 *
-	 * @return int
-	 */
-	function jpkcom_harden_trim_count_revealing_slugs(): int {
-		return count( jpkcom_harden_trim_revealing_slug_ids() );
 	}
 
 }
@@ -562,69 +486,14 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_protect_slugs' ) ) 
 			jpkcom_harden_trim_redirect_with_notice( 'slugs_off' );
 		}
 
-		$done   = 0;
-		$failed = array();
+		$result = jpkcom_harden_trim_protect_all_slugs();
 
-		foreach ( jpkcom_harden_trim_revealing_slug_ids() as $id ) {
-			$slug = jpkcom_harden_trim_random_slug();
-
-			if ( null !== $slug && ! is_wp_error( wp_update_user( array( 'ID' => $id, 'user_nicename' => $slug ) ) ) ) {
-				++$done;
-			} else {
-				$failed[] = 'user:' . $id;
-			}
-		}
-
-		jpkcom_harden_trim_redirect_with_notice( 'slugs_protected', array( 'protected' => array( (string) $done ), 'rejected' => $failed ) );
+		jpkcom_harden_trim_redirect_with_notice( 'slugs_protected', array( 'protected' => array( (string) $result['done'] ), 'rejected' => $result['failed'] ) );
 	}
 
 }
 
 add_action( 'admin_post_jpkcom_harden_trim_protect_slugs', 'jpkcom_harden_trim_handle_protect_slugs' );
-
-if ( ! function_exists( function: 'jpkcom_harden_trim_placeholder_mapped_counts' ) ) {
-
-	/**
-	 * How many users of this site are mapped to each placeholder.
-	 *
-	 * One query for every user carrying a mapping on this site, then one
-	 * option read per mapped user (the meta cache is primed first).
-	 *
-	 * @since 1.3.0
-	 *
-	 * @return array<int, int> Placeholder ID => count.
-	 */
-	function jpkcom_harden_trim_placeholder_mapped_counts(): array {
-		global $wpdb;
-
-		$ids = get_users(
-			array(
-				'blog_id'      => 0,
-				'fields'       => 'ids',
-				'meta_key'     => $wpdb->get_blog_prefix() . 'jpkcom_harden_trim_byline', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'meta_compare' => 'EXISTS',
-			)
-		);
-		$ids = array_map( 'intval', (array) $ids );
-
-		if ( array() !== $ids && function_exists( function: 'update_meta_cache' ) ) {
-			update_meta_cache( 'user', $ids );
-		}
-
-		$counts = array();
-
-		foreach ( $ids as $id ) {
-			$target = (int) jpkcom_harden_trim_get_user_flag( $id, 'jpkcom_harden_trim_byline' );
-
-			if ( $target > 0 ) {
-				$counts[ $target ] = ( $counts[ $target ] ?? 0 ) + 1;
-			}
-		}
-
-		return $counts;
-	}
-
-}
 
 if ( ! function_exists( function: 'jpkcom_harden_trim_render_placeholders' ) ) {
 
@@ -756,30 +625,6 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_placeholders' ) ) {
 
 }
 
-if ( ! function_exists( function: 'jpkcom_harden_trim_placeholder_join_site' ) ) {
-
-	/**
-	 * Make a placeholder a member of this site (empty role), on multisite.
-	 *
-	 * The empty author archive answers 200 only for a member of the site
-	 * (class-wp.php:1045). `add_user_to_blog()` directly: the capability
-	 * checks of core's user screens say `do_not_allow` for a placeholder.
-	 *
-	 * @since 1.3.0
-	 *
-	 * @param int $id Placeholder ID.
-	 * @return void
-	 */
-	function jpkcom_harden_trim_placeholder_join_site( int $id ): void {
-		$blog_id = (int) get_current_blog_id();
-
-		if ( is_multisite() && $id > 0 && ! is_user_member_of_blog( $id, $blog_id ) ) {
-			add_user_to_blog( $blog_id, $id, '' );
-		}
-	}
-
-}
-
 if ( ! function_exists( function: 'jpkcom_harden_trim_handle_placeholder_save' ) ) {
 
 	/**
@@ -815,7 +660,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_placeholder_save' )
 		$page  = ! empty( $input['author_page'] );
 
 		if ( $page_only ) {
-			$result = $id > 0 ? jpkcom_harden_trim_update_placeholder( $id, array( 'author_page' => $page ) ) : new WP_Error( 'jht_not_placeholder', __( 'This account is not a placeholder.', 'jpkcom-harden-trim' ) );
+			$fields = array( 'author_page' => $page );
 		} else {
 			$fields = array(
 				'display_name' => isset( $input['display_name'] ) && is_scalar( $input['display_name'] ) ? (string) $input['display_name'] : '',
@@ -823,23 +668,12 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_placeholder_save' )
 				'bio'          => isset( $input['bio'] ) && is_scalar( $input['bio'] ) ? (string) $input['bio'] : '',
 				'author_page'  => $page,
 			);
-
-			if ( $id > 0 ) {
-				$result = jpkcom_harden_trim_update_placeholder( $id, $fields );
-			} else {
-				$result = jpkcom_harden_trim_create_placeholder( $fields );
-				$new    = is_int( $result ) ? $result : 0;
-				$result = is_wp_error( $result ) ? $result : true;
-				$id     = $new;
-			}
 		}
+
+		$result = jpkcom_harden_trim_save_placeholder( $id, $fields, $page_only );
 
 		if ( is_wp_error( $result ) ) {
 			jpkcom_harden_trim_redirect_with_notice( 'placeholder_refused', array( 'reason' => array( $result->get_error_message() ) ) );
-		}
-
-		if ( $page && $id > 0 ) {
-			jpkcom_harden_trim_placeholder_join_site( $id );
 		}
 
 		$created = ! $page_only && ! isset( $input['id'] );
