@@ -156,9 +156,13 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_seo_bylin
 			add_filter( 'wpseo_enhanced_slack_data', 'jpkcom_harden_trim_yoast_slack', 10, 2 );
 			add_filter( 'wpseo_opengraph_author_facebook', 'jpkcom_harden_trim_seo_blank_author', 10, 2 );
 			add_filter( 'wpseo_twitter_creator_account', 'jpkcom_harden_trim_seo_blank_author' );
+			// Yoast reads the handles by user ID (indexable-post-type-presentation.php:237, :385), also in REST get_head where no global post exists.
+			add_filter( 'get_the_author_twitter', 'jpkcom_harden_trim_seo_blank_author_meta', 10, 3 );
+			add_filter( 'get_the_author_facebook', 'jpkcom_harden_trim_seo_blank_author_meta', 10, 3 );
+			add_filter( 'wpseo_replacements', 'jpkcom_harden_trim_yoast_replacements', 10, 2 );
 		}
 
-		if ( class_exists( class: '\The_SEO_Framework\Load' ) || function_exists( function: 'tsf' ) ) {
+		if ( function_exists( function: 'tsf' ) || class_exists( class: '\The_SEO_Framework\Load' ) ) {
 			add_filter( 'the_seo_framework_schema_graph_data', 'jpkcom_harden_trim_tsf_graph', 10, 2 );
 			add_filter( 'the_seo_framework_meta_render_data', 'jpkcom_harden_trim_tsf_render_data' );
 		}
@@ -310,7 +314,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_slack' ) ) {
 if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_replacements' ) ) {
 
 	/**
-	 * `rank_math/replacements`: `%name%` and `%post_author%` are the placeholder's name.
+	 * `rank_math/replacements`: `%name%` and `%post_author%` are the placeholder's name, `%userid%` its ID.
 	 *
 	 * Rank Math takes the user from `$args->post_author` (class-author-variables.php:93),
 	 * so the mapping looks at the same object and falls back to the global post.
@@ -322,7 +326,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_replacements' ) 
 	 * @return mixed
 	 */
 	function jpkcom_harden_trim_rank_math_replacements( mixed $replacements, mixed $args = null ): mixed {
-		if ( ! is_array( $replacements ) || ( ! isset( $replacements['%name%'] ) && ! isset( $replacements['%post_author%'] ) ) ) {
+		if ( ! is_array( $replacements ) || ( ! isset( $replacements['%name%'] ) && ! isset( $replacements['%post_author%'] ) && ! isset( $replacements['%userid%'] ) ) ) {
 			return $replacements;
 		}
 
@@ -336,6 +340,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_replacements' ) 
 			if ( isset( $replacements[ $variable ] ) ) {
 				$replacements[ $variable ] = (string) $mapped['user']->display_name;
 			}
+		}
+
+		if ( isset( $replacements['%userid%'] ) ) {
+			$replacements['%userid%'] = (string) $mapped['placeholder'];
 		}
 
 		return $replacements;
@@ -365,6 +373,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_json_ld' ) ) {
 	 */
 	function jpkcom_harden_trim_rank_math_json_ld( mixed $data, mixed $jsonld = null ): mixed {
 		if ( ! is_array( $data ) ) {
+			return $data;
+		}
+
+		// Off singular views the ProfilePage is the queried author's own (a placeholder's archive): nothing of a real user in it (class-author.php:32).
+		if ( function_exists( function: 'is_singular' ) && ! is_singular() ) {
 			return $data;
 		}
 
@@ -425,7 +438,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_walk' ) ) {
 	function jpkcom_harden_trim_rank_math_walk( array $node, array $ctx, bool $in_author ): array {
 		foreach ( $node as $key => $value ) {
 			if ( is_array( $value ) ) {
-				$node[ $key ] = jpkcom_harden_trim_rank_math_walk( $value, $ctx, 'author' === $key || 'ProfilePage' === $key );
+				$node[ $key ] = jpkcom_harden_trim_rank_math_walk( $value, $ctx, 'author' === $key || 'ProfilePage' === $key || ( is_int( $key ) && $in_author ) );
 			}
 		}
 
@@ -472,11 +485,15 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_walk' ) ) {
 if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_person_user_id' ) ) {
 
 	/**
-	 * `wpseo_schema_person_user_id`: a mapped user is the placeholder in the Person piece.
+	 * `wpseo_schema_person_user_id`: the Author piece of a mapped post shows the placeholder.
 	 *
-	 * The filter's value is the post's author (author.php:70-87), the user
-	 * archive's object, or the represented site user (person.php:77); every
-	 * mapped ID is swapped.
+	 * Yoast's Author piece (generators/schema/author.php:50-87) and its site
+	 * Person piece (person.php:77, `site_user_id`) share this one filter and
+	 * pass no context. The site-representation Person is never rewritten
+	 * (WebSite, publisher and `about` reference its real `@id`), so the swap
+	 * happens only for the ID that is the global post's mapped real author and
+	 * not the site user. When the site Person is that user, Yoast's graph keeps
+	 * the real user (documented leak).
 	 *
 	 * @since 1.3.0
 	 *
@@ -488,9 +505,66 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_person_user_id' ) ) 
 			return $user_id;
 		}
 
-		$placeholder = jpkcom_harden_trim_byline_target( $user_id );
+		$mapped = jpkcom_harden_trim_seo_mapped();
 
-		return $placeholder > 0 ? $placeholder : $user_id;
+		if ( array() === $mapped || $user_id !== $mapped['real'] ) {
+			return $user_id;
+		}
+
+		$site_user = method_exists( object_or_class: '\WPSEO_Options', method: 'get' ) ? (int) \WPSEO_Options::get( 'company_or_person_user_id', 0 ) : 0;
+
+		return $site_user === $user_id ? $user_id : $mapped['placeholder'];
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_seo_blank_author_meta' ) ) {
+
+	/**
+	 * `get_the_author_twitter` and `get_the_author_facebook`: no handle for a mapped user.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $value    The handle.
+	 * @param mixed $user_id  The user it belongs to.
+	 * @param mixed $original The ID as passed to get_the_author_meta().
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_seo_blank_author_meta( mixed $value, mixed $user_id = 0, mixed $original = false ): mixed {
+		if ( ! is_string( $value ) || '' === $value || ! is_scalar( $user_id ) ) {
+			return $value;
+		}
+
+		return jpkcom_harden_trim_byline_target( (int) $user_id ) > 0 ? '' : $value;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_replacements' ) ) {
+
+	/**
+	 * `wpseo_replacements`: `%%userid%%` is the placeholder's ID.
+	 *
+	 * Yoast reads the user from `$args->post_author` (class-wpseo-replace-vars.php:1131).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $replacements Variable => value (class-wpseo-replace-vars.php:176).
+	 * @param mixed $args         The object the variables come from.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_yoast_replacements( mixed $replacements, mixed $args = null ): mixed {
+		if ( ! is_array( $replacements ) || ! isset( $replacements['%%userid%%'] ) ) {
+			return $replacements;
+		}
+
+		$mapped = jpkcom_harden_trim_seo_mapped( $args );
+
+		if ( array() !== $mapped ) {
+			$replacements['%%userid%%'] = (string) $mapped['placeholder'];
+		}
+
+		return $replacements;
 	}
 
 }

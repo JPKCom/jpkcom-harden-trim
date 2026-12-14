@@ -108,7 +108,12 @@ if ( ! function_exists( function: 'YoastSEO' ) ) {
 }
 
 eval( 'namespace RankMath; class Helper {}' );
-eval( 'class WPSEO_Options {}' );
+eval( 'class WPSEO_Options { public static function get( $key, $default = null ) { return $GLOBALS["jht_site_user"] ?? $default; } }' );
+if ( ! function_exists( function: 'is_singular' ) ) {
+	function is_singular(): bool {
+		return $GLOBALS['jht_singular'] ?? true;
+	}
+}
 eval( 'namespace The_SEO_Framework; class Load {}' );
 
 /** @return array<string,mixed> */
@@ -189,6 +194,7 @@ foreach ( $seo_hooks as $h ) {
 	$all = $all && false !== has_filter( $h );
 }
 chk( 'registration: byline on registers every SEO byline hook', $all );
+chk( 'registration: yoast author handles and replacements', false !== has_filter( 'get_the_author_twitter' ) && false !== has_filter( 'get_the_author_facebook' ) && false !== has_filter( 'wpseo_replacements' ) );
 chk( 'registration: json_ld at 15, below the theme at 20', 15 === has_filter( 'rank_math/json_ld', 'jpkcom_harden_trim_rank_math_json_ld' ) );
 
 // Rank Math.
@@ -282,8 +288,18 @@ chk( 'rank math replacements: a set without the keys is identical', array( '%sep
 
 // Yoast.
 
-chk( 'yoast person id: a mapped id becomes the placeholder', 9 === jpkcom_harden_trim_yoast_person_user_id( 5 ) );
-chk( 'yoast person id: an unmapped id stays', 6 === jpkcom_harden_trim_yoast_person_user_id( 6 ) );
+// Author piece on a mapped post: the incoming id is the post's mapped author, not the site user.
+$GLOBALS['jht_site_user'] = 6;
+chk( 'yoast person id: the Author piece of a mapped post becomes the placeholder', 9 === jpkcom_harden_trim_yoast_person_user_id( 5 ) );
+chk( 'yoast person id: the site Person (another user) on a mapped post stays', 6 === jpkcom_harden_trim_yoast_person_user_id( 6 ) );
+$GLOBALS['jht_site_user'] = 5;
+chk( 'yoast person id: the site Person being the mapped user is never rewritten', 5 === jpkcom_harden_trim_yoast_person_user_id( 5 ) );
+unset( $GLOBALS['jht_site_user'] );
+$GLOBALS['post']->post_author = 6;
+chk( 'yoast person id: an unmapped post leaves a mapped id alone (home page, site Person)', 5 === jpkcom_harden_trim_yoast_person_user_id( 5 ) && 6 === jpkcom_harden_trim_yoast_person_user_id( 6 ) );
+unset( $GLOBALS['post'] );
+chk( 'yoast person id: no global post (home page) leaves a mapped id alone', 5 === jpkcom_harden_trim_yoast_person_user_id( 5 ) );
+$GLOBALS['post'] = (object) array( 'ID' => 100, 'post_author' => 5 );
 chk( 'yoast person id: false and 0 pass through', false === jpkcom_harden_trim_yoast_person_user_id( false ) && 0 === jpkcom_harden_trim_yoast_person_user_id( 0 ) );
 jht_sx_ctx( 'cron' );
 chk( 'yoast person id: not applied in cron', 5 === jpkcom_harden_trim_yoast_person_user_id( 5 ) );
@@ -363,6 +379,42 @@ $GLOBALS['post']->post_author = 6;
 chk( 'tsf render data: an unmapped author gives the identical array', $tags === jpkcom_harden_trim_tsf_render_data( $tags ) );
 $GLOBALS['post']->post_author = 5;
 chk( 'tsf render data: a non-array passes through', 'x' === jpkcom_harden_trim_tsf_render_data( 'x' ) );
+
+
+// Fix round 1.
+
+// get_the_author_{twitter,facebook} (Yoast reads the handle by user id; REST get_head has no global post).
+unset( $GLOBALS['post'] );
+chk( 'yoast author meta: a mapped user has no twitter handle, no global post needed', '' === jpkcom_harden_trim_seo_blank_author_meta( 'real', 5 ) );
+chk( 'yoast author meta: facebook too', '' === jpkcom_harden_trim_seo_blank_author_meta( 'https://facebook.com/real', 5, 5 ) );
+chk( 'yoast author meta: an unmapped user keeps it', 'six' === jpkcom_harden_trim_seo_blank_author_meta( 'six', 6 ) );
+chk( 'yoast author meta: a placeholder keeps its own', 'team' === jpkcom_harden_trim_seo_blank_author_meta( 'team', 9 ) );
+jht_sx_ctx( 'cron' );
+chk( 'yoast author meta: not applied in cron', 'real' === jpkcom_harden_trim_seo_blank_author_meta( 'real', 5 ) );
+jht_sx_ctx( 'front' );
+chk( 'yoast author meta: a non-string passes through', array( 'x' ) === jpkcom_harden_trim_seo_blank_author_meta( array( 'x' ), 5 ) );
+$GLOBALS['post'] = (object) array( 'ID' => 100, 'post_author' => 5 );
+
+// %userid% / %%userid%%.
+$out = jpkcom_harden_trim_rank_math_replacements( array( '%userid%' => '5', '%name%' => 'Real Five' ), (object) array( 'post_author' => 5 ) );
+chk( 'rank math replacements: %userid% is the placeholder id', '9' === $out['%userid%'] && 'Redaktion' === $out['%name%'] );
+chk( 'rank math replacements: %userid% of an unmapped author stays', array( '%userid%' => '6' ) === jpkcom_harden_trim_rank_math_replacements( array( '%userid%' => '6' ), (object) array( 'post_author' => 6 ) ) );
+$out = jpkcom_harden_trim_yoast_replacements( array( '%%userid%%' => '5', '%%title%%' => 'T' ), (object) array( 'post_author' => 5 ) );
+chk( 'yoast replacements: %%userid%% is the placeholder id, the rest untouched', array( '%%userid%%' => '9', '%%title%%' => 'T' ) === $out );
+$r6 = array( '%%userid%%' => '6' );
+chk( 'yoast replacements: unmapped identical', $r6 === jpkcom_harden_trim_yoast_replacements( $r6, (object) array( 'post_author' => 6 ) ) );
+chk( 'yoast replacements: no userid key identical', array( '%%title%%' => 'T' ) === jpkcom_harden_trim_yoast_replacements( array( '%%title%%' => 'T' ), null ) );
+
+// Rank Math: the placeholder's own ProfilePage (archive) is not touched; author lists.
+$GLOBALS['jht_singular'] = false;
+$in = jht_sx_rm_data( $RM_URL_PH, 'Redaktion' );
+$in['ProfilePage']['description'] = 'team bio';
+$in['ProfilePage']['sameAs']      = array( 'https://ph.test' );
+chk( 'rank math: the placeholder archive\'s own ProfilePage keeps description and sameAs', $in === jpkcom_harden_trim_rank_math_json_ld( $in, new stdClass() ) );
+$GLOBALS['jht_singular'] = true;
+$in = array( 'richSnippet' => array( '@type' => 'Article', 'author' => array( array( '@type' => 'Person', 'name' => 'Real Five' ), array( '@type' => 'Person', 'name' => 'Real Six' ) ) ) );
+$out = jpkcom_harden_trim_rank_math_json_ld( $in, new stdClass() );
+chk( 'rank math: names inside an author list are matched', 'Redaktion' === $out['richSnippet']['author'][0]['name'] && 'Real Six' === $out['richSnippet']['author'][1]['name'] );
 
 chk( 'no PHP notice, warning or deprecation', array() === $sx_php_errors );
 if ( array() !== $sx_php_errors ) {
