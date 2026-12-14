@@ -356,6 +356,8 @@ chk( 'remove_user_from_blog: no reassign (null, 0) and a normal target pass', nu
 // The multisite reassign dropdown passes include (ms.php:929-935); exclude is ignored then.
 $pl_args = jpkcom_harden_trim_guard_dropdown( array( 'include' => array( 5, $pl_ph, 9 ) ) );
 chk( 'wp_dropdown_users_args: placeholders are removed from a non-empty include', array( 5, 9 ) === array_values( $pl_args['include'] ) );
+$pl_args = jpkcom_harden_trim_guard_dropdown( array( 'include' => '5, ' . $pl_ph . ',9' ) );
+chk( 'wp_dropdown_users_args: a comma-separated string include keeps every ID but the placeholders', array( 5, 9 ) === array_values( $pl_args['include'] ) );
 $pl_args = jpkcom_harden_trim_guard_dropdown( array( 'include' => array( $pl_ph ) ) );
 chk( 'wp_dropdown_users_args: an include that becomes empty is array( 0 ) (never "everybody")', array( 0 ) === $pl_args['include'] );
 $pl_args = jpkcom_harden_trim_guard_dropdown( array( 'include' => array( 5 ) ) );

@@ -597,6 +597,21 @@ if ( ! function_exists( function: 'clean_user_cache' ) ) {
 
 // Sanitising.
 
+if ( ! function_exists( function: 'wp_parse_id_list' ) ) {
+	/** Core: a list or a comma/whitespace separated string to unique absint IDs. */
+	function wp_parse_id_list( $input_list ): array {
+		$list = is_array( $input_list ) ? $input_list : preg_split( '/[\s,]+/', (string) $input_list, -1, PREG_SPLIT_NO_EMPTY );
+
+		return array_values( array_unique( array_map( 'absint', $list ) ) );
+	}
+}
+
+if ( ! function_exists( function: 'absint' ) ) {
+	function absint( $maybeint ): int {
+		return abs( (int) $maybeint );
+	}
+}
+
 if ( ! function_exists( function: 'sanitize_textarea_field' ) ) {
 	function sanitize_textarea_field( $str ): string {
 		return trim( string: strip_tags( string: (string) $str ) );

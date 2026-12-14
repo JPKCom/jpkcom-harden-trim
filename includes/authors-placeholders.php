@@ -7,7 +7,8 @@
  * the global marker meta `jpkcom_harden_trim_placeholder` alone, are added at
  * plugin load outside the kill switch and do not depend on any switch.
  *
- * Loaded on every request, right after authors-slugs.php.
+ * Required at plugin file load (before features.php), on every request: only
+ * function definitions here, so nothing runs until a guard is called.
  *
  * @package JPKCom_Harden_Trim
  * @since   1.3.0
@@ -647,18 +648,12 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_guard_dropdown' ) ) {
 
 		// The multisite reassign dropdown passes `include` (ms.php:929-935); WP_User_Query ignores `exclude` then.
 		if ( ! empty( $query_args['include'] ) ) {
-			$include = array_values( array: array_diff( array_map( 'intval', (array) $query_args['include'] ), $placeholders ) );
+			$include = array_values( array: array_diff( wp_parse_id_list( $query_args['include'] ), $placeholders ) );
 
 			$query_args['include'] = array() === $include ? array( 0 ) : $include;
 		}
 
-		$exclude = $query_args['exclude'] ?? array();
-
-		if ( is_string( $exclude ) ) {
-			$exclude = '' === trim( string: $exclude ) ? array() : explode( ',', $exclude );
-		}
-
-		$query_args['exclude'] = array_values( array: array_unique( array: array_merge( array_map( 'intval', (array) $exclude ), $placeholders ) ) );
+		$query_args['exclude'] = array_values( array: array_unique( array: array_merge( wp_parse_id_list( $query_args['exclude'] ?? array() ), $placeholders ) ) );
 
 		return $query_args;
 	}
