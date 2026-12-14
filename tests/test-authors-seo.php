@@ -102,7 +102,19 @@ if ( ! function_exists( function: 'YoastSEO' ) ) {
 					}
 				};
 				$this->helpers = (object) array( 'schema' => (object) array( 'id' => $id ) );
+				// The container (Classes_Surface::get()): the indexable repository and the head action.
+				$this->classes = new class() {
+					public function get( string $class_name ): object {
+						$class_name = ltrim( $class_name, '\\' );
+						if ( ! empty( $GLOBALS['yh_yoast_throw'] ) || ! isset( $GLOBALS['yh_yoast_classes'][ $class_name ] ) ) {
+							throw new RuntimeException( 'no service ' . $class_name );
+						}
+						return $GLOBALS['yh_yoast_classes'][ $class_name ];
+					}
+				};
 			}
+
+			public object $classes;
 		};
 	}
 }
@@ -422,6 +434,111 @@ $GLOBALS['jht_singular'] = true;
 $in = array( 'richSnippet' => array( '@type' => 'Article', 'author' => array( array( '@type' => 'Person', 'name' => 'Real Five' ), array( '@type' => 'Person', 'name' => 'Real Six' ) ) ) );
 $out = jpkcom_harden_trim_rank_math_json_ld( $in, new stdClass() );
 chk( 'rank math: names inside an author list are matched', 'Redaktion' === $out['richSnippet']['author'][0]['name'] && 'Real Six' === $out['richSnippet']['author'][1]['name'] );
+
+// Yoast's public REST route /yoast/v1/get_head?url=<author archive> (Indexables_Head_Route; read in Yoast 28.8, the leak measured live on 29.1):
+// a hidden author's archive answers exactly what Yoast answers for a nonexistent URL.
+if ( ! function_exists( function: 'get_current_user_id' ) ) {
+	function get_current_user_id(): int {
+		return (int) ( $GLOBALS['jht_user_id'] ?? 0 );
+	}
+}
+if ( ! function_exists( function: 'esc_url_raw' ) ) {
+	function esc_url_raw( $url ): string {
+		return trim( string: (string) $url );
+	}
+}
+if ( ! function_exists( function: 'utf8_uri_encode' ) ) {
+	function utf8_uri_encode( $utf8_string, $length = 0, $encode_ascii_characters = false ): string {
+		return (string) $utf8_string;
+	}
+}
+if ( ! class_exists( class: 'WP_REST_Response' ) ) {
+	class WP_REST_Response {
+		public function __construct( public mixed $data = null, public int $status = 200 ) {
+		}
+
+		public function get_data(): mixed {
+			return $this->data;
+		}
+
+		public function get_status(): int {
+			return $this->status;
+		}
+	}
+}
+
+$GLOBALS['yh_yoast_404']     = (object) array( 'html' => '<title>Page not found - Site</title>', 'json' => array( 'title' => 'Page not found - Site' ), 'status' => 404 );
+$GLOBALS['yh_yoast_classes'] = array(
+	'Yoast\WP\SEO\Repositories\Indexable_Repository'        => new class() {
+		public function find_by_permalink( $permalink ) {
+			$GLOBALS['yh_yoast_lookups'][] = $permalink;
+			return $GLOBALS['yh_yoast_indexables'][ $permalink ] ?? false;
+		}
+	},
+	'Yoast\WP\SEO\Actions\Indexables\Indexable_Head_Action' => new class() {
+		public function for_404() {
+			return $GLOBALS['yh_yoast_404'];
+		}
+	},
+);
+$GLOBALS['yh_yoast_indexables'] = array(
+	'https://example.test/author/real-five/' => (object) array( 'object_type' => 'user', 'object_id' => 5 ),
+	'https://example.test/author/real-six/'  => (object) array( 'object_type' => 'user', 'object_id' => 6 ),
+	'https://example.test/author/redaktion/' => (object) array( 'object_type' => 'user', 'object_id' => 9 ),
+	'https://example.test/a-post/'           => (object) array( 'object_type' => 'post', 'object_id' => 100 ),
+);
+$yh_route = '/yoast/v1/get_head';
+$yh       = static function ( string $url, mixed $earlier = null, string $route = '/yoast/v1/get_head' ): mixed {
+	return jpkcom_harden_trim_yoast_head_gate( $earlier, new WP_REST_Request( 'GET', $route, array( 'url' => $url ) ), $route, array() );
+};
+$yh_is404 = static fn( mixed $r ): bool => $r instanceof WP_REST_Response && 404 === $r->get_status() && $GLOBALS['yh_yoast_404'] === $r->get_data();
+
+$s = jht_sx_setup( array() );
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'yoast head: default settings do not hook the REST route', false === has_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_yoast_head_gate' ) );
+
+// Restricted: 5 (subscriber) hidden, 6 (author) public.
+$s = jht_sx_setup( array( 'author_archives' => 'restricted', 'author_archive_roles' => array( 'author' ) ) );
+$GLOBALS['jht_users'][6]['roles'] = array( 'author' );
+jht_sx_ctx( 'front' );
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'yoast head: restricted hooks rest_dispatch_request (after routing and permission, so the matched route stays)', 10 === has_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_yoast_head_gate' ) );
+$GLOBALS['yh_yoast_lookups'] = array();
+chk( 'yoast head: a hidden author archive gets Yoast\'s own 404 answer (status and body of for_404())', $yh_is404( $yh( 'https://example.test/author/real-five/' ) ) );
+chk( 'yoast head: looked up the way Yoast does (scheme of site_url, host, path)', array( 'https://example.test/author/real-five/' ) === $GLOBALS['yh_yoast_lookups'] );
+$GLOBALS['yh_yoast_lookups'] = array();
+chk( 'yoast head: query string and http scheme are dropped as Yoast drops them', $yh_is404( $yh( 'http://example.test/author/real-five/?x=1#y' ) ) && array( 'https://example.test/author/real-five/' ) === $GLOBALS['yh_yoast_lookups'] );
+chk( 'yoast head: a public author is Yoast\'s business (null)', null === $yh( 'https://example.test/author/real-six/' ) );
+chk( 'yoast head: an unknown URL is Yoast\'s business (it answers the 404 itself)', null === $yh( 'https://example.test/author/nobody/' ) );
+chk( 'yoast head: a post indexable is not touched', null === $yh( 'https://example.test/a-post/' ) );
+$GLOBALS['yh_yoast_lookups'] = array();
+chk( 'yoast head: another host is not looked up (Yoast answers 404)', null === $yh( 'https://other.test/author/real-five/' ) && array() === $GLOBALS['yh_yoast_lookups'] );
+chk( 'yoast head: another route is untouched', null === $yh( 'https://example.test/author/real-five/', null, '/yoast/v1/indexing' ) );
+chk( 'yoast head: the route is compared case-insensitively', $yh_is404( $yh( 'https://example.test/author/real-five/', null, '/Yoast/V1/Get_Head' ) ) );
+$yh_earlier = new WP_REST_Response( array( 'x' ), 418 );
+chk( 'yoast head: an earlier dispatch result is kept', $yh_earlier === $yh( 'https://example.test/author/real-five/', $yh_earlier ) );
+chk( 'yoast head: a non-string url is untouched', null === jpkcom_harden_trim_yoast_head_gate( null, new WP_REST_Request( 'GET', $yh_route, array( 'url' => array( 'x' ) ) ), $yh_route, array() ) );
+$GLOBALS['yh_yoast_throw'] = true;
+chk( 'yoast head: a failing Yoast container leaves the response to Yoast', null === $yh( 'https://example.test/author/real-five/' ) );
+$GLOBALS['yh_yoast_throw'] = false;
+// The archive gate's audience: the author themself and manage_options still see it.
+$GLOBALS['jht_user_id'] = 5;
+chk( 'yoast head: the hidden author themself gets Yoast\'s answer', null === $yh( 'https://example.test/author/real-five/' ) );
+$GLOBALS['jht_user_id'] = 0;
+$GLOBALS['jht_caps']['manage_options'] = true;
+chk( 'yoast head: an administrator gets Yoast\'s answer', null === $yh( 'https://example.test/author/real-five/' ) );
+$GLOBALS['jht_caps']['manage_options'] = false;
+
+// Byline placeholders only: a mapped user and a placeholder without page flag are hidden.
+$s = jht_sx_setup( array( 'byline_placeholders' => true ) );
+jht_sx_ctx( 'front' );
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'yoast head: placeholders on, a mapped user\'s archive gets the 404', $yh_is404( $yh( 'https://example.test/author/real-five/' ) ) );
+chk( 'yoast head: placeholders on, a placeholder without its page gets the 404', $yh_is404( $yh( 'https://example.test/author/redaktion/' ) ) );
+chk( 'yoast head: placeholders on, an unmapped user is untouched', null === $yh( 'https://example.test/author/real-six/' ) );
+jpkcom_harden_trim_set_user_flag( 9, 'jpkcom_harden_trim_placeholder_page', '1' );
+jpkcom_harden_trim_hidden_author_ids( true );
+chk( 'yoast head: a placeholder with its page is untouched', null === $yh( 'https://example.test/author/redaktion/' ) );
 
 chk( 'no PHP notice, warning or deprecation', array() === $sx_php_errors );
 if ( array() !== $sx_php_errors ) {

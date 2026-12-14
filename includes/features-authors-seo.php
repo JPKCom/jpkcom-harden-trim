@@ -4,7 +4,9 @@
  *
  * Part 1: hidden authors leave the Rank Math and Yoast author sitemaps.
  * (The core provider is handled in features-authors.php; The SEO Framework
- * has no author sitemap of its own and uses core's.)
+ * has no author sitemap of its own and uses core's.) Yoast's public REST
+ * route `yoast/v1/get_head` answers a hidden author's archive URL as it
+ * answers a nonexistent URL.
  *
  * Part 2: while the byline rewrite is on, Rank Math, Yoast SEO and The SEO
  * Framework show a mapped author's placeholder instead. All three read
@@ -44,6 +46,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_seo' ) ) 
 		if ( class_exists( class: '\WPSEO_Options' ) ) {
 			add_filter( 'wpseo_sitemap_exclude_author', 'jpkcom_harden_trim_filter_yoast_exclude_author' );
 			add_filter( 'wpseo_sitemap_entry', 'jpkcom_harden_trim_filter_sitemap_entry', 10, 3 );
+			// Yoast's public head route answers for any URL without running template_redirect.
+			add_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_yoast_head_gate', 10, 4 );
 		}
 
 		if ( true === ( $settings['byline_placeholders'] ?? false ) ) {
@@ -123,6 +127,110 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_yoast_exclude_autho
 				static fn( $user ): bool => jpkcom_harden_trim_author_public_for( (int) ( is_object( $user ) ? ( $user->ID ?? 0 ) : $user ) )
 			)
 		);
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_url_author' ) ) {
+
+	/**
+	 * The user whose author archive Yoast's head route would answer for a URL, or 0.
+	 *
+	 * Normalised as Yoast does before its lookup: Indexables_Head_Route::get_head()
+	 * runs esc_url_raw( utf8_uri_encode() ) (src/routes/indexables-head-route.php:84),
+	 * Meta_Surface::for_url() requires the host of site_url() and looks up
+	 * `<site scheme>://<host><path>`, without query and fragment
+	 * (src/surfaces/meta-surface.php:310-329), by exact permalink in the
+	 * indexable repository (src/repositories/indexable-repository.php:181-188).
+	 * The same repository is asked here, so the answer is Yoast's own
+	 * resolution; only a `user` indexable counts.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $url The route's `url` parameter.
+	 * @return int User ID, or 0 (no author archive, or Yoast's container is unavailable).
+	 */
+	function jpkcom_harden_trim_yoast_url_author( mixed $url ): int {
+		if ( ! is_string( $url ) || '' === $url || ! function_exists( function: 'YoastSEO' ) ) {
+			return 0;
+		}
+
+		$url   = esc_url_raw( utf8_uri_encode( $url ) );
+		$parts = wp_parse_url( $url );
+		$site  = wp_parse_url( site_url() );
+
+		if ( ! is_array( $parts ) || ! is_array( $site ) || ! isset( $parts['host'], $parts['path'], $site['host'], $site['scheme'] ) || $parts['host'] !== $site['host'] ) {
+			return 0;
+		}
+
+		try {
+			$yoast     = YoastSEO();
+			$indexable = is_object( $yoast ) && isset( $yoast->classes ) ? $yoast->classes->get( 'Yoast\WP\SEO\Repositories\Indexable_Repository' )->find_by_permalink( $site['scheme'] . '://' . $parts['host'] . $parts['path'] ) : null;
+		} catch ( Throwable ) {
+			return 0;
+		}
+
+		if ( ! is_object( $indexable ) || 'user' !== ( $indexable->object_type ?? '' ) ) {
+			return 0;
+		}
+
+		return max( 0, (int) ( $indexable->object_id ?? 0 ) );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_head_gate' ) ) {
+
+	/**
+	 * `rest_dispatch_request` (4 args): Yoast's head route answers a hidden author like a nonexistent URL.
+	 *
+	 * `GET /wp-json/yoast/v1/get_head?url=` is public (`permission_callback`
+	 * `__return_true`) and builds the head of any URL of the site without
+	 * running `template_redirect`, so the archive gate never sees it: for a
+	 * hidden author it named the display name, canonical and Person. For an
+	 * author archive the archive gate would 404 (the same decision:
+	 * jpkcom_harden_trim_author_archive_public(), unless the visitor may
+	 * preview it), the result is Yoast's own answer for an unknown URL:
+	 * Indexable_Head_Action::for_404() wrapped as the route does,
+	 * `new WP_REST_Response( $data, $data->status )`
+	 * (src/routes/indexables-head-route.php:87; both services are public in Yoast's
+	 * compiled container, src/generated/container.php:84, :487). This filter runs after
+	 * routing, validation and the permission check
+	 * (class-wp-rest-server.php:1489), so the matched route and with it the
+	 * response headers stay those of the route. Anything else, an earlier
+	 * result, or a Yoast container that cannot answer, returns `$result`.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $result  Null, or an earlier dispatch result.
+	 * @param mixed $request The request.
+	 * @param mixed $route   The matched route.
+	 * @param mixed $handler The route handler (unused).
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_yoast_head_gate( mixed $result, mixed $request = null, mixed $route = '', mixed $handler = array() ): mixed {
+		if ( null !== $result || ! $request instanceof WP_REST_Request || ! is_string( $route ) || '/yoast/v1/get_head' !== strtolower( $route ) ) {
+			return $result;
+		}
+
+		$user_id = jpkcom_harden_trim_yoast_url_author( $request->get_param( 'url' ) );
+		$user    = $user_id > 0 ? get_userdata( $user_id ) : false;
+
+		if ( ! $user instanceof WP_User || jpkcom_harden_trim_author_archive_public( $user, jpkcom_harden_trim_settings() ) || jpkcom_harden_trim_can_preview_author( $user_id ) ) {
+			return $result;
+		}
+
+		try {
+			$data = YoastSEO()->classes->get( 'Yoast\WP\SEO\Actions\Indexables\Indexable_Head_Action' )->for_404();
+		} catch ( Throwable ) {
+			return $result;
+		}
+
+		if ( ! is_object( $data ) || ! isset( $data->status ) ) {
+			return $result;
+		}
+
+		return new WP_REST_Response( $data, (int) $data->status );
 	}
 
 }
