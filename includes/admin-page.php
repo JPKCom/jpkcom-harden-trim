@@ -426,6 +426,13 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_save' ) ) {
 			}
 		}
 
+		// On a sub-site the main site decides the slug settings; the page shows them disabled.
+		foreach ( array( 'author_slugs', 'author_slug_self_service' ) as $key ) {
+			if ( 'main_site' === jpkcom_harden_trim_slug_policy_reason( $key ) ) {
+				$input[ $key ] = $before[ $key ];
+			}
+		}
+
 		$result = jpkcom_harden_trim_save_settings( $input );
 
 		jpkcom_harden_trim_redirect_with_notice(
@@ -865,6 +872,35 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_notices' ) ) {
 
 }
 
+if ( ! function_exists( function: 'jpkcom_harden_trim_slug_policy_reason' ) ) {
+
+	/**
+	 * Why the slug policy, not this site's value, governs a slug setting.
+	 *
+	 * Users and their slugs are network-wide, so on multisite
+	 * jpkcom_harden_trim_author_slug_policy() takes `author_slugs` and
+	 * `author_slug_self_service` from the main site (`main_site`) or answers
+	 * `core` while the plugin is not network-active (`network`). Null for
+	 * every other key, on a single site and on the main site of a network
+	 * where the plugin is network-active.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param string $key Setting key.
+	 * @return string|null `main_site`, `network` or null.
+	 */
+	function jpkcom_harden_trim_slug_policy_reason( string $key ): ?string {
+		if ( ! in_array( needle: $key, haystack: array( 'author_slugs', 'author_slug_self_service' ), strict: true ) || ! is_multisite() || ! function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) ) {
+			return null;
+		}
+
+		$reason = jpkcom_harden_trim_author_slug_policy()['reason'];
+
+		return is_string( $reason ) ? $reason : null;
+	}
+
+}
+
 if ( ! function_exists( function: 'jpkcom_harden_trim_render_field' ) ) {
 
 	/**
@@ -895,10 +931,17 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_field' ) ) {
 		$label       = jpkcom_harden_trim_field_label( $key );
 		$lock        = $locked[ $key ] ?? null;
 		$block_theme = $entry['block_theme_unavailable'] && wp_is_block_theme();
-		$disabled    = null !== $lock || $block_theme ? ' disabled="disabled"' : '';
-		$filtered    = null === $lock && array_key_exists( $key, $effective ) && $effective[ $key ] !== $value;
+		// On a sub-site the main site decides the slug settings: shown, not editable (a constant lock comes first).
+		$main_site   = null === $lock && 'main_site' === jpkcom_harden_trim_slug_policy_reason( $key );
+		$disabled    = null !== $lock || $block_theme || $main_site ? ' disabled="disabled"' : '';
+		$filtered    = null === $lock && ! $main_site && array_key_exists( $key, $effective ) && $effective[ $key ] !== $value;
 		$core_lock   = null !== $lock ? jpkcom_harden_trim_core_lock( $key ) : null;
 		$other       = null;
+
+		if ( $main_site ) {
+			$policy = jpkcom_harden_trim_author_slug_policy();
+			$value  = 'author_slugs' === $key ? $policy['mode'] : $policy['self_service'];
+		}
 
 		// A core constant wins in behaviour: the disabled control shows its value.
 		if ( null !== $core_lock ) {
@@ -986,6 +1029,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_field' ) ) {
 			$badges['filtered'] = __( 'Changed by a filter', 'jpkcom-harden-trim' );
 		}
 
+		if ( $main_site ) {
+			$badges['main-site'] = __( 'Set by the main site', 'jpkcom-harden-trim' );
+		}
+
 		if ( array() !== $badges ) {
 			echo '<p class="jht-badges">';
 
@@ -1033,6 +1080,14 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_field' ) ) {
 
 		if ( $block_theme ) {
 			echo '<p class="jht-lock">' . esc_html__( 'The active theme is a block theme, so this setting has no effect and cannot be changed.', 'jpkcom-harden-trim' ) . '</p>';
+		}
+
+		if ( $main_site ) {
+			echo '<p class="jht-lock">' . sprintf(
+				/* translators: %s: the value in effect, such as On, Off or the name of a choice. */
+				esc_html__( 'Users and their author URLs are shared by every site of the network, so the main site decides this setting; in effect: %s. Change it in the main site\'s settings.', 'jpkcom-harden-trim' ),
+				'<code>' . esc_html( jpkcom_harden_trim_display_value( $key, $value ) ) . '</code>'
+			) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- translation escaped, placeholder escaped.
 		}
 
 		echo '</div></td></tr>';

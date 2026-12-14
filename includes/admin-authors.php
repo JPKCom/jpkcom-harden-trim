@@ -79,7 +79,14 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_authors_warnings' ) ) {
 			$warnings[] = __( 'No role is selected, so every author archive without a "public" override answers 404.', 'jpkcom-harden-trim' );
 		}
 
-		if ( 'protected' === ( $effective['author_slugs'] ?? 'core' ) && empty( $effective['hide_rest_users'] ) ) {
+		// The slug mode that governs this site: on multisite the main site's (or `core` while not network-active).
+		$slug_mode = function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) ? jpkcom_harden_trim_author_slug_policy()['mode'] : ( $effective['author_slugs'] ?? 'core' );
+
+		if ( function_exists( function: 'jpkcom_harden_trim_slug_policy_reason' ) && 'network' === jpkcom_harden_trim_slug_policy_reason( 'author_slugs' ) ) {
+			$warnings[] = __( 'Users and their author URLs are shared by every site of the network, so the author URL settings only take effect while this plugin is network-activated. Until then WordPress decides the author URLs.', 'jpkcom-harden-trim' );
+		}
+
+		if ( 'protected' === $slug_mode && empty( $effective['hide_rest_users'] ) ) {
 			$warnings[] = sprintf(
 				/* translators: %s: label of the Privacy setting. */
 				__( 'Protected slugs keep the login name out of author URLs, but the REST API user list still names every author. Switch on "%s" in the Privacy section as well.', 'jpkcom-harden-trim' ),

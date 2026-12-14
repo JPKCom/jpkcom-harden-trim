@@ -53,6 +53,8 @@ function render_with( array $overrides, string $permalink = '/%postname%/' ): st
 		'settings' => array_merge( jpkcom_harden_trim_defaults(), $overrides ),
 	);
 	jpkcom_harden_trim_settings_reset_cache();
+	// Each render is its own request: the slug policy is memoised per request.
+	jpkcom_harden_trim_author_slug_policy_reset();
 	ob_start();
 	jpkcom_harden_trim_render_page();
 	return (string) ob_get_clean();
@@ -962,5 +964,78 @@ jpkcom_harden_trim_render_page();
 $page = (string) ob_get_clean();
 $_GET = array();
 chk( 'refused notice: an error notice naming the reason, escaped', str_contains( $page, 'notice-error' ) && str_contains( $page, 'Slug &lt;b&gt;bad&lt;/b&gt;' ) );
+
+// FR-1: on a multisite sub-site the main site decides the two slug settings (users are network-wide).
+$fr_net  = 'jpkcom-harden-trim/jpkcom-harden-trim.php';
+$fr_site = static function ( array $sub, array $main, bool $network = true, int $blog = 2 ) use ( $fr_net ): string {
+	$GLOBALS['jht_state']['multisite']    = true;
+	$GLOBALS['jht_state']['main_site']    = 1;
+	$GLOBALS['jht_state']['blog_id']      = $blog;
+	$GLOBALS['jht_state']['super_admins'] = array();
+	$GLOBALS['jht_network']               = array( 'sitewide' => $network ? array( $fr_net ) : array(), 'sites' => array() );
+	$GLOBALS['jht_sites'][1]              = array( jpkcom_harden_trim_option_name() => array( 'schema' => 1, 'updated' => '', 'settings' => array_merge( jpkcom_harden_trim_defaults(), $main ) ) );
+	$GLOBALS['jht_caps']                  = array( 'manage_options' => true );
+	return 1 === $blog ? render_with( $main ) : render_with( $sub );
+};
+$fr_field = static function ( string $html, string $key ): string {
+	return preg_match( '/<tr class="jht-field jht-field-' . $key . '">.*?<\/tr>/s', $html, $m ) ? $m[0] : '';
+};
+$fr_on = static fn( string $row, string $id ): bool => 1 === preg_match( '/<input[^>]*id="' . $id . '"[^>]*checked="checked"/', $row );
+$fr_dis = static fn( string $row ): bool => str_contains( $row, 'disabled="disabled"' );
+
+$html = $fr_site( array( 'author_slugs' => 'core', 'author_slug_self_service' => false, 'hide_rest_users' => false ), array( 'author_slugs' => 'protected', 'author_slug_self_service' => true ) );
+$row  = $fr_field( $html, 'author_slugs' );
+$self = $fr_field( $html, 'author_slug_self_service' );
+chk( 'sub-site: author_slugs disabled', $fr_dis( $row ) );
+chk( 'sub-site: author_slugs shows the main site\'s value (protected), not its own (core)', $fr_on( $row, 'jpkcom-harden-trim-author-slugs-protected' ) && ! $fr_on( $row, 'jpkcom-harden-trim-author-slugs-core' ) );
+chk( 'sub-site: self-service disabled and shows the main site\'s value', $fr_dis( $self ) && $fr_on( $self, 'jpkcom-harden-trim-author-slug-self-service' ) );
+chk( 'sub-site: both carry the main-site badge and note', str_contains( $row, 'jht-badge-main-site' ) && str_contains( $self, 'jht-badge-main-site' ) && str_contains( $row, 'main site decides' ) && str_contains( $self, 'main site decides' ) );
+chk( 'sub-site: no "changed by a filter" note for a policy value', ! str_contains( $row, 'jht-filtered-note' ) && ! str_contains( $self, 'jht-filtered-note' ) );
+chk( 'sub-site: other authors fields stay editable', ! $fr_dis( $fr_field( $html, 'author_archives' ) ) && ! $fr_dis( $fr_field( $html, 'byline_placeholders' ) ) );
+chk( 'sub-site: hide_rest_users warning follows the policy (main protected, own core)', 1 === preg_match( WHIDE, $html ) );
+$html = $fr_site( array( 'author_slugs' => 'protected', 'hide_rest_users' => false ), array( 'author_slugs' => 'core' ) );
+chk( 'sub-site: no hide_rest_users warning while the main site is in core mode (own protected)', 1 !== preg_match( WHIDE, $html ) && $fr_on( $fr_field( $html, 'author_slugs' ), 'jpkcom-harden-trim-author-slugs-core' ) );
+chk( 'sub-site: no network warning when network-active', ! str_contains( $html, 'network-activated' ) );
+
+$html = $fr_site( array(), array( 'author_slugs' => 'protected' ), true, 1 );
+chk( 'main site: both editable, no main-site badge', ! $fr_dis( $fr_field( $html, 'author_slugs' ) ) && ! $fr_dis( $fr_field( $html, 'author_slug_self_service' ) ) && ! str_contains( $html, 'jht-badge-main-site' ) );
+
+$html = $fr_site( array( 'author_slugs' => 'protected', 'hide_rest_users' => false ), array( 'author_slugs' => 'protected' ), false );
+chk( 'not network-active: a warning that author URLs need network activation', 1 === preg_match( '/<p class="jht-warning">[^<]*network-activated/', $html ) );
+chk( 'not network-active: fields stay editable (the setting takes effect once network-activated)', ! $fr_dis( $fr_field( $html, 'author_slugs' ) ) );
+chk( 'not network-active: no hide_rest_users warning (the policy is core)', 1 !== preg_match( WHIDE, $html ) );
+$html = $fr_site( array(), array(), false, 1 );
+chk( 'not network-active, main site too: the warning', 1 === preg_match( '/<p class="jht-warning">[^<]*network-activated/', $html ) );
+
+// Save on the sub-site keeps the stored values of both keys, the rest is saved.
+$fr_site( array( 'author_slugs' => 'core', 'author_slug_self_service' => false ), array( 'author_slugs' => 'protected', 'author_slug_self_service' => true ) );
+jpkcom_harden_trim_author_slug_policy_reset();
+$_REQUEST = array( 'jpkcom_harden_trim_nonce' => 'nonce-jpkcom_harden_trim_save' );
+$_POST    = array( 'jpkcom_harden_trim' => array( 'author_slugs' => 'protected', 'author_slug_self_service' => '1', 'emoji' => '1' ) );
+try {
+	jpkcom_harden_trim_handle_save();
+	$fr_url = 'returned';
+} catch ( JhtDie $e ) {
+	$fr_url = 'die:' . $e->status;
+} catch ( JhtRedirect $e ) {
+	$fr_url = $e->url;
+}
+$fr_stored = $GLOBALS['jht_options'][ jpkcom_harden_trim_option_name() ]['settings'] ?? array();
+chk( 'sub-site save: redirected with saved', str_contains( $fr_url, 'jht_msg=saved' ) );
+chk( 'sub-site save: author_slugs and self-service keep the stored value', 'core' === ( $fr_stored['author_slugs'] ?? null ) && false === ( $fr_stored['author_slug_self_service'] ?? null ) );
+chk( 'sub-site save: the other keys are saved', true === ( $fr_stored['emoji'] ?? null ) );
+$fr_site( array( 'author_slugs' => 'core' ), array(), true, 1 );
+jpkcom_harden_trim_author_slug_policy_reset();
+$_POST = array( 'jpkcom_harden_trim' => array( 'author_slugs' => 'protected' ) );
+try {
+	jpkcom_harden_trim_handle_save();
+} catch ( JhtRedirect $e ) {
+	unset( $e );
+}
+chk( 'main site save: author_slugs is saved', 'protected' === ( $GLOBALS['jht_options'][ jpkcom_harden_trim_option_name() ]['settings']['author_slugs'] ?? null ) );
+$GLOBALS['jht_state']['multisite'] = false;
+$GLOBALS['jht_state']['blog_id']   = 1;
+$_POST    = array();
+$_REQUEST = array();
 
 summary();

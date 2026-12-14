@@ -182,6 +182,17 @@ msgstr ""
 "Es ist keine Rolle ausgewählt, daher antwortet jede Autorenseite ohne "
 "Überschreibung „Öffentlich“ mit 404."
 
+#: includes/admin-authors.php:86
+msgid ""
+"Users and their author URLs are shared by every site of the network, so the "
+"author URL settings only take effect while this plugin is "
+"network-activated. Until then WordPress decides the author URLs."
+msgstr ""
+"Benutzer und ihre Autoren-URLs gelten für alle Websites des Netzwerks, "
+"daher wirken die Einstellungen für Autoren-URLs nur, solange dieses Plugin "
+"im Netzwerk aktiviert ist. Bis dahin entscheidet WordPress über die "
+"Autoren-URLs."
+
 #. translators: %s: label of the Privacy setting.
 #: includes/admin-authors.php:85
 #, php-format
@@ -1409,6 +1420,10 @@ msgstr "Durch wp-config.php gesperrt"
 msgid "Changed by a filter"
 msgstr "Durch einen Filter geändert"
 
+#: includes/admin-page.php:1033
+msgid "Set by the main site"
+msgstr "Von der Hauptwebsite festgelegt"
+
 #: includes/admin-page.php:1008
 msgid "Set in wp-config.php:"
 msgstr "In der wp-config.php gesetzt:"
@@ -1430,6 +1445,18 @@ msgid ""
 msgstr ""
 "Der Filter jpkcom_harden_trim_settings ändert diese Einstellung; wirksam "
 "ist: %s. Das Formular zeigt und speichert den gespeicherten Wert."
+
+#. translators: %s: the value in effect, such as On, Off or the name of a choice.
+#: includes/admin-page.php:1088
+#, php-format
+msgid ""
+"Users and their author URLs are shared by every site of the network, so the "
+"main site decides this setting; in effect: %s. Change it in the main site's "
+"settings."
+msgstr ""
+"Benutzer und ihre Autoren-URLs gelten für alle Websites des Netzwerks, "
+"daher entscheidet die Hauptwebsite über diese Einstellung; wirksam ist: %s. "
+"Ändern Sie sie in den Einstellungen der Hauptwebsite."
 
 #: includes/admin-page.php:1029
 msgid ""
