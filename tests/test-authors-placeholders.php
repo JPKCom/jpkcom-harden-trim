@@ -38,6 +38,15 @@ if ( ! function_exists( function: 'get_post' ) ) {
 	}
 }
 
+if ( ! function_exists( function: 'wp_set_current_user' ) ) {
+	/** Core's wp_set_current_user() in miniature: sets the global and fires set_current_user. */
+	function wp_set_current_user( $id ) {
+		$GLOBALS['current_user'] = (int) $id > 0 ? get_userdata( (int) $id ) : new WP_User( 0 );
+		do_action( 'set_current_user' );
+		return $GLOBALS['current_user'];
+	}
+}
+
 /**
  * Fresh state: users, hooks, settings, a single site.
  *
@@ -229,6 +238,9 @@ $pl_table = array(
 	array( 'wp_insert_post_data', 'jpkcom_harden_trim_guard_post_author', PHP_INT_MAX, 4 ),
 	array( 'deleted_user', 'jpkcom_harden_trim_cleanup_mappings', 10, 1 ),
 	array( 'remove_user_from_blog', 'jpkcom_harden_trim_cleanup_mappings', 10, 2 ),
+	array( 'remove_user_from_blog', 'jpkcom_harden_trim_guard_remove_reassign', 1, 3 ),
+	array( 'wp_set_password', 'jpkcom_harden_trim_guard_set_password', PHP_INT_MAX, 3 ),
+	array( 'set_current_user', 'jpkcom_harden_trim_guard_set_current_user', PHP_INT_MAX, 0 ),
 );
 
 foreach ( $pl_table as $pl_row_def ) {
@@ -331,6 +343,52 @@ chk( 'wp_insert_post_data: a normal author is untouched', $pl_real === (int) $pl
 chk( 'wp_insert_post_data: data without post_author is untouched', array( 'post_title' => 'x' ) === jpkcom_harden_trim_guard_post_author( array( 'post_title' => 'x' ), array(), array(), false ) );
 $GLOBALS['jht_user_id'] = 0;
 
+// Multisite reassignment: remove_user_from_blog( $user_id, $blog_id, $reassign ) (ms-functions.php:258).
+$pl_die = null;
+try {
+	jpkcom_harden_trim_guard_remove_reassign( $pl_real, 2, $pl_ph );
+} catch ( JhtDie $e ) {
+	$pl_die = $e->status;
+}
+chk( 'remove_user_from_blog: a placeholder as reassign target stops with wp_die 403', 403 === $pl_die );
+chk( 'remove_user_from_blog: no reassign (null, 0) and a normal target pass', null === jpkcom_harden_trim_guard_remove_reassign( $pl_real, 2, null ) && null === jpkcom_harden_trim_guard_remove_reassign( $pl_real, 2, 0 ) && null === jpkcom_harden_trim_guard_remove_reassign( $pl_ph, 2, $pl_real ) );
+
+// The multisite reassign dropdown passes include (ms.php:929-935); exclude is ignored then.
+$pl_args = jpkcom_harden_trim_guard_dropdown( array( 'include' => array( 5, $pl_ph, 9 ) ) );
+chk( 'wp_dropdown_users_args: placeholders are removed from a non-empty include', array( 5, 9 ) === array_values( $pl_args['include'] ) );
+$pl_args = jpkcom_harden_trim_guard_dropdown( array( 'include' => array( $pl_ph ) ) );
+chk( 'wp_dropdown_users_args: an include that becomes empty is array( 0 ) (never "everybody")', array( 0 ) === $pl_args['include'] );
+$pl_args = jpkcom_harden_trim_guard_dropdown( array( 'include' => array( 5 ) ) );
+chk( 'wp_dropdown_users_args: an include without placeholders keeps its members', array( 5 ) === array_values( $pl_args['include'] ) );
+
+// wp_set_password backstop: whatever sets a password, a placeholder ends at the asterisk.
+$GLOBALS['jht_users'][ $pl_ph ]['user_pass'] = 'hashed:evil';
+$GLOBALS['jht_cleaned_users']               = array();
+jpkcom_harden_trim_guard_set_password( 'evil', $pl_ph, $pl_ph_user );
+chk( 'wp_set_password: a placeholder\'s password is rewritten to * and the cache cleaned', '*' === $GLOBALS['jht_users'][ $pl_ph ]['user_pass'] && in_array( needle: $pl_ph, haystack: $GLOBALS['jht_cleaned_users'], strict: true ) );
+$GLOBALS['jht_users'][ $pl_real ]['user_pass'] = 'hashed:fine';
+jpkcom_harden_trim_guard_set_password( 'fine', $pl_real, $pl_real_user );
+chk( 'wp_set_password: a normal user keeps the new password', 'hashed:fine' === $GLOBALS['jht_users'][ $pl_real ]['user_pass'] );
+
+// set_current_user backstop: a direct wp_set_current_user( placeholder ) ends at user 0.
+wp_set_current_user( $pl_ph );
+chk( 'set_current_user: wp_set_current_user( placeholder ) is reset to user 0 by the hook', 0 === (int) $GLOBALS['current_user']->ID );
+wp_set_current_user( $pl_real );
+chk( 'set_current_user: a normal user stays current', $pl_real === (int) $GLOBALS['current_user']->ID );
+
+// Early window: a placeholder already cached as current user when the guards are registered.
+$GLOBALS['current_user'] = $pl_ph_user;
+jpkcom_harden_trim_reset_placeholder_session();
+chk( 'registration: an already-set placeholder current user is reset to 0', 0 === (int) $GLOBALS['current_user']->ID );
+$GLOBALS['current_user'] = $pl_real_user;
+jpkcom_harden_trim_reset_placeholder_session();
+chk( 'registration: a normal current user is left alone', $pl_real === (int) $GLOBALS['current_user']->ID );
+$GLOBALS['current_user'] = $pl_ph_user;
+$GLOBALS['jht_hooks']    = array();
+jpkcom_harden_trim_register_placeholder_guards();
+chk( 'register_placeholder_guards() itself performs that reset', 0 === (int) $GLOBALS['current_user']->ID );
+unset( $GLOBALS['current_user'] );
+
 // An unmarked user is untouched by every guard, even with a placeholder-like login.
 $pl_fake = jht_add_user( array( 'user_login' => 'jht-byline-zzzzzzzzzzzz', 'user_nicename' => 'fake', 'user_pass' => 'hash' ) );
 $pl_fake_user = get_userdata( $pl_fake );
@@ -364,12 +422,18 @@ $GLOBALS['jht_usermeta'][ $pl_b ] = array( 'wp_jpkcom_harden_trim_byline' => (st
 $GLOBALS['jht_usermeta'][ $pl_c ] = array( 'wp_2_jpkcom_harden_trim_byline' => (string) $pl_pq, 'wp_2_jpkcom_harden_trim_author_archive' => 'hidden' );
 $GLOBALS['jht_state']['multisite'] = true;
 
+// Multisite wp_delete_user() only removes the user from the current site yet fires deleted_user:
+// the account survives, so nothing is wiped (wp-admin/includes/user.php:441-469).
+jpkcom_harden_trim_cleanup_mappings( $pl_pp );
+chk( 'deleted_user on multisite while the account still exists: no option and no mapping is touched', (string) $pl_pp === $GLOBALS['jht_usermeta'][ $pl_a ]['wp_jpkcom_harden_trim_byline'] && (string) $pl_pp === $GLOBALS['jht_usermeta'][ $pl_a ]['wp_2_jpkcom_harden_trim_byline'] && (string) $pl_pp === $GLOBALS['jht_usermeta'][ $pl_b ]['wp_2_jpkcom_harden_trim_byline'] );
+unset( $GLOBALS['jht_users'][ $pl_pp ] );
 jpkcom_harden_trim_cleanup_mappings( $pl_pp );
 chk( 'deleted_user: every site\'s mapping pointing to that ID is deleted', ! isset( $GLOBALS['jht_usermeta'][ $pl_a ]['wp_jpkcom_harden_trim_byline'], $GLOBALS['jht_usermeta'][ $pl_a ]['wp_2_jpkcom_harden_trim_byline'], $GLOBALS['jht_usermeta'][ $pl_b ]['wp_2_jpkcom_harden_trim_byline'] ) );
 chk( 'deleted_user: mappings to another ID and other flags stay', (string) $pl_pq === $GLOBALS['jht_usermeta'][ $pl_b ]['wp_jpkcom_harden_trim_byline'] && (string) $pl_pq === $GLOBALS['jht_usermeta'][ $pl_c ]['wp_2_jpkcom_harden_trim_byline'] && 'public' === $GLOBALS['jht_usermeta'][ $pl_a ]['wp_jpkcom_harden_trim_author_archive'] );
 
 // A user that is deleted: its own options on every site go too.
 $GLOBALS['jht_usermeta'][ $pl_c ]['wp_jpkcom_harden_trim_byline'] = (string) $pl_pq;
+unset( $GLOBALS['jht_users'][ $pl_c ] );
 jpkcom_harden_trim_cleanup_mappings( $pl_c );
 chk( 'deleted_user: the deleted user\'s own mappings on every site are removed', ! isset( $GLOBALS['jht_usermeta'][ $pl_c ]['wp_jpkcom_harden_trim_byline'], $GLOBALS['jht_usermeta'][ $pl_c ]['wp_2_jpkcom_harden_trim_byline'] ) );
 
@@ -380,7 +444,25 @@ jpkcom_harden_trim_cleanup_mappings( $pl_a, 2 );
 chk( 'remove_user_from_blog: that site\'s byline and archive options of the user are deleted', ! isset( $GLOBALS['jht_usermeta'][ $pl_a ]['wp_2_jpkcom_harden_trim_byline'], $GLOBALS['jht_usermeta'][ $pl_a ]['wp_2_jpkcom_harden_trim_author_archive'] ) );
 chk( 'remove_user_from_blog: the user\'s options on the other site stay', (string) $pl_pq === $GLOBALS['jht_usermeta'][ $pl_a ]['wp_jpkcom_harden_trim_byline'] && 'hidden' === $GLOBALS['jht_usermeta'][ $pl_a ]['wp_jpkcom_harden_trim_author_archive'] );
 chk( 'remove_user_from_blog: mappings on that site pointing to the user go, those on other sites stay', ! isset( $GLOBALS['jht_usermeta'][ $pl_b ]['wp_2_jpkcom_harden_trim_byline'] ) && (string) $pl_a === $GLOBALS['jht_usermeta'][ $pl_b ]['wp_jpkcom_harden_trim_byline'] );
+// remove_user_from_blog fires with blog 0 for the current site (ms-functions.php): map 0 to the current blog.
+$GLOBALS['jht_usermeta'][ $pl_a ] = array( 'wp_jpkcom_harden_trim_byline' => (string) $pl_pq, 'wp_2_jpkcom_harden_trim_byline' => (string) $pl_pq );
+jpkcom_harden_trim_cleanup_mappings( $pl_a, 0 );
+chk( 'remove_user_from_blog with blog 0: acts on the current site only', ! isset( $GLOBALS['jht_usermeta'][ $pl_a ]['wp_jpkcom_harden_trim_byline'] ) && isset( $GLOBALS['jht_usermeta'][ $pl_a ]['wp_2_jpkcom_harden_trim_byline'] ) );
 $GLOBALS['jht_state']['multisite'] = false;
+
+// create: failure paths.
+pl_setup();
+$pl_taken = jht_add_user( array( 'user_login' => 'taken-user', 'user_nicename' => 'collide-slug' ) );
+add_filter( 'jpkcom_harden_trim_random_slug_candidate', static fn( $slug ) => 'collide-slug' );
+$pl_count = count( $GLOBALS['jht_users'] );
+$pl_err   = jpkcom_harden_trim_create_placeholder( array( 'display_name' => 'No slug' ) );
+chk( 'create: when no random slug can be drawn it is a WP_Error and nothing is written (core never derives one from the login)', $pl_err instanceof WP_Error && 'jht_slug' === $pl_err->get_error_code() && count( $GLOBALS['jht_users'] ) === $pl_count );
+$GLOBALS['jht_hooks']['jpkcom_harden_trim_random_slug_candidate'] = array();
+$GLOBALS['jht_wpdb_fail'] = true;
+$pl_err = jpkcom_harden_trim_create_placeholder( array( 'display_name' => 'Store fails', 'slug' => 'store-fails' ) );
+chk( 'create: a failed $wpdb->update of the asterisk is a WP_Error (jht_store)', $pl_err instanceof WP_Error && 'jht_store' === $pl_err->get_error_code() );
+chk( 'create: the half-created account is deleted again, never left with a hashed password', count( $GLOBALS['jht_users'] ) === $pl_count && 1 === count( $GLOBALS['jht_deleted_users'] ) );
+unset( $GLOBALS['jht_wpdb_fail'] );
 
 chk( 'no PHP notice, warning or deprecation in any case', array() === $pl_php_errors );
 if ( array() !== $pl_php_errors ) {

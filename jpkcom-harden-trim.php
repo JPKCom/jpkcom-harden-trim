@@ -71,6 +71,29 @@ if ( ! defined( 'JPKCOM_HARDEN_TRIM_CORE_CONSTANTS_AT_LOAD' ) ) {
 
 
 /**
+ * Placeholder login guards, registered at plugin file load.
+ *
+ * pluggable.php loads before plugins_loaded and the first wp_get_current_user()
+ * caches the user, so a guard added on plugins_loaded would come too late for
+ * a placeholder session read earlier. Only pure function definitions are loaded
+ * here (authors.php, authors-placeholders.php) and nothing but the guards is
+ * hooked. They decide by the global marker alone and sit outside the kill switch.
+ *
+ * @since 1.3.0
+ */
+foreach ( array( 'includes/authors.php', 'includes/authors-placeholders.php' ) as $jpkcom_harden_trim_early ) {
+	if ( file_exists( JPKCOM_HARDEN_TRIM_PATH . $jpkcom_harden_trim_early ) ) {
+		require_once JPKCOM_HARDEN_TRIM_PATH . $jpkcom_harden_trim_early;
+	}
+}
+unset( $jpkcom_harden_trim_early );
+
+if ( function_exists( 'jpkcom_harden_trim_register_placeholder_guards' ) ) {
+	jpkcom_harden_trim_register_placeholder_guards();
+}
+
+
+/**
  * Load the plugin's translations.
  *
  * @since 1.0.0
@@ -123,18 +146,15 @@ add_action( 'plugins_loaded', static function (): void {
 
 	// features.php holds the helpers the feature modules share, so it comes
 	// first; glob() alone would sort "features-*.php" before it ('-' < '.').
-	// authors.php (shared author-protection helpers) follows it and must load on
-	// every request, not only in wp-admin; authors-slugs.php (slug rules and policy) right after it,
-	// then authors-placeholders.php (placeholder accounts and their login guards).
+	// authors.php and authors-placeholders.php are already required at file load (see above);
+	// authors-slugs.php (slug rules and policy) follows features.php on every request.
 	$modules = array(
 		'includes/settings-schema.php',
 		'includes/settings-store.php',
 		'includes/status.php',
 		'includes/abilities.php',
 		'includes/features.php',
-		'includes/authors.php',
 		'includes/authors-slugs.php',
-		'includes/authors-placeholders.php',
 	);
 
 	$feature_files = glob( JPKCOM_HARDEN_TRIM_PATH . 'includes/features-*.php' ) ?: array();
@@ -163,13 +183,6 @@ add_action( 'plugins_loaded', static function (): void {
 		if ( file_exists( $file ) ) {
 			require_once $file;
 		}
-	}
-
-	// The placeholder login guards act whatever the kill switch says: they decide only by the
-	// global marker meta, and a placeholder must stay unusable for authentication on every
-	// request. Registered here, after the modules and before the kill switch is honoured.
-	if ( function_exists( 'jpkcom_harden_trim_register_placeholder_guards' ) ) {
-		jpkcom_harden_trim_register_placeholder_guards();
 	}
 
 	// Kill switch, parsed like every boolean constant ('false' / 'off' do not kill).

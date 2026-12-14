@@ -307,6 +307,10 @@ if ( ! class_exists( class: 'JhtWpdbPrefix' ) ) {
 		 * @return int|false Rows changed.
 		 */
 		public function update( string $table, array $data, array $where ): int|false {
+			if ( ! empty( $GLOBALS['jht_wpdb_fail'] ) ) {
+				return false;
+			}
+
 			$GLOBALS['jht_wpdb_updates'][] = array( $table, $data, $where );
 			$id                            = (int) ( $where['ID'] ?? 0 );
 

@@ -21,9 +21,9 @@ require_once __DIR__ . '/bootstrap.php';
 $jht_tmp = sys_get_temp_dir() . '/jht-load-order-' . getmypid();
 @mkdir( $jht_tmp . '/includes', 0777, true );
 file_put_contents( $jht_tmp . '/includes/features.php', "<?php\nfunction jht_shared_helper(): string { return 'shared'; }\nfunction jpkcom_harden_trim_register_features( array \$s ): void {}\n" );
-file_put_contents( $jht_tmp . '/includes/authors.php', "<?php\n\$GLOBALS['jht_order_authors'] = jht_shared_helper();\n" );
+file_put_contents( $jht_tmp . '/includes/authors.php', "<?php\n\$GLOBALS['jht_order_authors'] = empty( \$GLOBALS['jht_hooks']['plugins_loaded'] ) && ! function_exists( 'jht_shared_helper' ) ? 'file-load' : 'late';\n" );
 file_put_contents( $jht_tmp . '/includes/authors-slugs.php', "<?php\n\$GLOBALS['jht_order_slugs'] = isset( \$GLOBALS['jht_order_authors'] );\n" );
-file_put_contents( $jht_tmp . '/includes/authors-placeholders.php', "<?php\n\$GLOBALS['jht_order_placeholders'] = isset( \$GLOBALS['jht_order_slugs'] );\nfunction jpkcom_harden_trim_register_placeholder_guards(): void { \$GLOBALS['jht_order_guards'] = isset( \$GLOBALS['jht_order_zzz'] ) ? 'after-features' : 'before-features'; }\n" );
+file_put_contents( $jht_tmp . '/includes/authors-placeholders.php', "<?php\n\$GLOBALS['jht_order_placeholders'] = empty( \$GLOBALS['jht_hooks']['plugins_loaded'] ) && ! function_exists( 'jht_shared_helper' ) ? 'file-load' : 'late';\nfunction jpkcom_harden_trim_register_placeholder_guards(): void { \$GLOBALS['jht_order_guards'] = empty( \$GLOBALS['jht_hooks']['plugins_loaded'] ) && ! function_exists( 'jht_shared_helper' ) ? 'file-load' : 'late'; \$GLOBALS['jht_order_guard_calls'] = ( \$GLOBALS['jht_order_guard_calls'] ?? 0 ) + 1; }\n" );
 file_put_contents( $jht_tmp . '/includes/features-aaa.php', "<?php\n\$GLOBALS['jht_order_result'] = jht_shared_helper();\n\$GLOBALS['jht_order_authors_first'] = isset( \$GLOBALS['jht_order_authors'] );\n" );
 file_put_contents( $jht_tmp . '/includes/features-zzz.php', "<?php\n\$GLOBALS['jht_order_list'][] = 'zzz';\n\$GLOBALS['jht_order_zzz'] = true;\n" );
 
@@ -70,7 +70,8 @@ echo json_encode(
 		'authors'       => $GLOBALS['jht_order_authors'] ?? null,
 		'authors_first' => $GLOBALS['jht_order_authors_first'] ?? null,
 		'slugs_after_authors' => $GLOBALS['jht_order_slugs'] ?? null,
-		'placeholders_after_slugs' => $GLOBALS['jht_order_placeholders'] ?? null,
+		'placeholders' => $GLOBALS['jht_order_placeholders'] ?? null,
+		'guard_calls' => $GLOBALS['jht_order_guard_calls'] ?? 0,
 		'guards_registered' => $GLOBALS['jht_order_guards'] ?? null,
 	)
 );

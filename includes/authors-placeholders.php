@@ -112,6 +112,35 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_random_placeholder_login' 
 
 }
 
+if ( ! function_exists( function: 'jpkcom_harden_trim_remove_account' ) ) {
+
+	/**
+	 * Delete the account itself: `wpmu_delete_user()` on multisite (the account
+	 * is network-wide), `wp_delete_user()` on a single site. No checks.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int $id User ID.
+	 * @return bool
+	 */
+	function jpkcom_harden_trim_remove_account( int $id ): bool {
+		if ( is_multisite() ) {
+			if ( ! function_exists( function: 'wpmu_delete_user' ) && defined( constant_name: 'ABSPATH' ) && is_file( ABSPATH . 'wp-admin/includes/ms.php' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/ms.php';
+			}
+
+			return (bool) wpmu_delete_user( $id );
+		}
+
+		if ( ! function_exists( function: 'wp_delete_user' ) && defined( constant_name: 'ABSPATH' ) && is_file( ABSPATH . 'wp-admin/includes/user.php' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+		}
+
+		return (bool) wp_delete_user( $id );
+	}
+
+}
+
 if ( ! function_exists( function: 'jpkcom_harden_trim_create_placeholder' ) ) {
 
 	/**
@@ -154,7 +183,12 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_create_placeholder' ) ) {
 				return new WP_Error( 'jht_slug', jpkcom_harden_trim_slug_rule_message( $violation ) );
 			}
 		} else {
-			$slug = (string) jpkcom_harden_trim_random_slug();
+			$slug = jpkcom_harden_trim_random_slug();
+
+			// Without a slug core would derive one from the jht-byline login: refuse instead.
+			if ( null === $slug ) {
+				return new WP_Error( 'jht_slug', __( 'No free author URL could be drawn. Please try again.', 'jpkcom-harden-trim' ) );
+			}
 		}
 
 		$login = jpkcom_harden_trim_random_placeholder_login();
@@ -173,9 +207,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_create_placeholder' ) ) {
 			'role'         => '',
 		);
 
-		if ( '' !== $slug ) {
-			$userdata['user_nicename'] = $slug;
-		}
+		$userdata['user_nicename'] = $slug;
 
 		$id = wp_insert_user( $userdata );
 
@@ -189,8 +221,15 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_create_placeholder' ) ) {
 
 		// '*' is no hash a password check can ever match; stored raw, past every filter.
 		global $wpdb;
-		$wpdb->update( $wpdb->users, array( 'user_pass' => '*' ), array( 'ID' => $id ) );
+		$stored = $wpdb->update( $wpdb->users, array( 'user_pass' => '*' ), array( 'ID' => $id ) );
 		clean_user_cache( $id );
+
+		if ( false === $stored ) {
+			// Never leave an account that still carries a hashed random password: remove it again.
+			jpkcom_harden_trim_remove_account( $id );
+
+			return new WP_Error( 'jht_store', __( 'The placeholder could not be stored safely and was not created.', 'jpkcom-harden-trim' ) );
+		}
 
 		jpkcom_harden_trim_set_user_flag( $id, 'jpkcom_harden_trim_placeholder_page', ! empty( $fields['author_page'] ) ? '1' : '' );
 
@@ -335,21 +374,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_delete_placeholder' ) ) {
 			return new WP_Error( 'jht_mapped', __( 'This placeholder is still in use: users are mapped to it. Map them to "Themself" or another placeholder first.', 'jpkcom-harden-trim' ) );
 		}
 
-		if ( is_multisite() ) {
-			if ( ! function_exists( function: 'wpmu_delete_user' ) && defined( constant_name: 'ABSPATH' ) && is_file( ABSPATH . 'wp-admin/includes/ms.php' ) ) {
-				require_once ABSPATH . 'wp-admin/includes/ms.php';
-			}
-
-			$deleted = wpmu_delete_user( $id );
-		} else {
-			if ( ! function_exists( function: 'wp_delete_user' ) && defined( constant_name: 'ABSPATH' ) && is_file( ABSPATH . 'wp-admin/includes/user.php' ) ) {
-				require_once ABSPATH . 'wp-admin/includes/user.php';
-			}
-
-			$deleted = wp_delete_user( $id );
-		}
-
-		return $deleted ? true : new WP_Error( 'jht_delete_failed', __( 'The placeholder could not be deleted.', 'jpkcom-harden-trim' ) );
+		return jpkcom_harden_trim_remove_account( $id ) ? true : new WP_Error( 'jht_delete_failed', __( 'The placeholder could not be deleted.', 'jpkcom-harden-trim' ) );
 	}
 
 }
@@ -620,6 +645,13 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_guard_dropdown' ) ) {
 			return $query_args;
 		}
 
+		// The multisite reassign dropdown passes `include` (ms.php:929-935); WP_User_Query ignores `exclude` then.
+		if ( ! empty( $query_args['include'] ) ) {
+			$include = array_values( array: array_diff( array_map( 'intval', (array) $query_args['include'] ), $placeholders ) );
+
+			$query_args['include'] = array() === $include ? array( 0 ) : $include;
+		}
+
 		$exclude = $query_args['exclude'] ?? array();
 
 		if ( is_string( $exclude ) ) {
@@ -657,6 +689,104 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_guard_reassign' ) ) {
 				'',
 				array( 'response' => 403 )
 			);
+		}
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_guard_remove_reassign' ) ) {
+
+	/**
+	 * `remove_user_from_blog` 1 (3 args): refuse a placeholder as reassign target.
+	 *
+	 * The network-admin delete flow reassigns through
+	 * `remove_user_from_blog( $id, $blog_id, $reassign )` (`ms-functions.php:258`,
+	 * the raw UPDATE follows at `:302`); `delete_user` never fires there.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $user_id  ID of the user being removed.
+	 * @param mixed $blog_id  Blog ID.
+	 * @param mixed $reassign ID to reassign posts to.
+	 * @return void
+	 */
+	function jpkcom_harden_trim_guard_remove_reassign( mixed $user_id, mixed $blog_id = 0, mixed $reassign = null ): void {
+		jpkcom_harden_trim_guard_reassign( $user_id, $reassign );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_guard_set_password' ) ) {
+
+	/**
+	 * `wp_set_password` @PHP_INT_MAX (3 args: password, user ID, user data):
+	 * whatever sets a placeholder's password, the stored value ends at `'*'`.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $password Plaintext password just set.
+	 * @param mixed $user_id  User ID.
+	 * @param mixed $user     User data.
+	 * @return void
+	 */
+	function jpkcom_harden_trim_guard_set_password( mixed $password, mixed $user_id = 0, mixed $user = null ): void {
+		if ( ! is_numeric( $user_id ) || ! jpkcom_harden_trim_is_placeholder( (int) $user_id ) ) {
+			return;
+		}
+
+		global $wpdb;
+		$wpdb->update( $wpdb->users, array( 'user_pass' => '*' ), array( 'ID' => (int) $user_id ) );
+		clean_user_cache( (int) $user_id );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_guard_set_current_user' ) ) {
+
+	/**
+	 * `set_current_user` @PHP_INT_MAX (no args): a placeholder never stays the
+	 * current user, whoever called `wp_set_current_user()`.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return void
+	 */
+	function jpkcom_harden_trim_guard_set_current_user(): void {
+		$user = $GLOBALS['current_user'] ?? null;
+
+		if ( $user instanceof WP_User && (int) $user->ID > 0 && jpkcom_harden_trim_is_placeholder( (int) $user->ID ) ) {
+			wp_set_current_user( 0 );
+		}
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_reset_placeholder_session' ) ) {
+
+	/**
+	 * Forget a placeholder that is already cached as the current user.
+	 *
+	 * `pluggable.php` loads before `plugins_loaded`, and the first
+	 * `wp_get_current_user()` caches the user (`user.php:3839-3842`). When
+	 * something read it before the guards existed, that cache is dropped here.
+	 * `wp_set_current_user()` may not be defined yet at plugin file load; then
+	 * the global is emptied, which makes core determine the user again.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return void
+	 */
+	function jpkcom_harden_trim_reset_placeholder_session(): void {
+		$user = $GLOBALS['current_user'] ?? null;
+
+		if ( ! $user instanceof WP_User || (int) $user->ID <= 0 || ! jpkcom_harden_trim_is_placeholder( (int) $user->ID ) ) {
+			return;
+		}
+
+		if ( function_exists( function: 'wp_set_current_user' ) ) {
+			wp_set_current_user( 0 );
+		} else {
+			$GLOBALS['current_user'] = null;
 		}
 	}
 
@@ -728,8 +858,18 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_cleanup_mappings' ) ) {
 			return;
 		}
 
+		// On multisite wp_delete_user() only removes the user from the current site yet fires
+		// deleted_user (wp-admin/includes/user.php:441-469); wpmu_delete_user() deletes the row first
+		// (ms.php:211). While the account lives on, its options and mappings on other sites stay.
+		if ( null === $blog_id && is_multisite() && false !== get_userdata( $user_id ) ) {
+			return;
+		}
+
+		// remove_user_from_blog passes 0 for the current site; deleted_user passes no blog at all.
 		if ( is_numeric( $blog_id ) && (int) $blog_id > 0 ) {
 			$sites = array( (int) $blog_id );
+		} elseif ( is_numeric( $blog_id ) ) {
+			$sites = array( get_current_blog_id() );
 		} elseif ( is_multisite() && function_exists( function: 'get_sites' ) ) {
 			$sites = array_map( 'intval', get_sites( array( 'fields' => 'ids', 'number' => 0 ) ) );
 		} else {
@@ -791,6 +931,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_placeholder_guard
 		add_filter( 'wp_insert_post_data', 'jpkcom_harden_trim_guard_post_author', PHP_INT_MAX, 4 );
 		add_action( 'deleted_user', 'jpkcom_harden_trim_cleanup_mappings', 10, 1 );
 		add_action( 'remove_user_from_blog', 'jpkcom_harden_trim_cleanup_mappings', 10, 2 );
+		add_action( 'remove_user_from_blog', 'jpkcom_harden_trim_guard_remove_reassign', 1, 3 );
+		add_action( 'wp_set_password', 'jpkcom_harden_trim_guard_set_password', PHP_INT_MAX, 3 );
+		add_action( 'set_current_user', 'jpkcom_harden_trim_guard_set_current_user', PHP_INT_MAX, 0 );
+
+		jpkcom_harden_trim_reset_placeholder_session();
 	}
 
 }

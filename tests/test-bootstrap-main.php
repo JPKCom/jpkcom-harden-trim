@@ -118,10 +118,12 @@ if ( is_file( filename: $main ) ) {
 $run = jht_run_fixture( __DIR__ . '/fixture-load-order.php' );
 $out = json_decode( json: $run['out'], associative: true );
 chk( 'load order: features.php is loaded before features-*.php (' . trim( string: $run['out'] ) . ')', 0 === $run['exit'] && 'shared' === ( $out['result'] ?? null ) );
-chk( 'load order: authors.php loads after features.php (its helper exists) and before every features-*.php', 'shared' === ( $out['authors'] ?? null ) && true === ( $out['authors_first'] ?? null ) );
-chk( 'load order: authors-slugs.php loads right after authors.php, on every request', true === ( $out['slugs_after_authors'] ?? null ) );
-chk( 'load order: authors-placeholders.php loads after authors-slugs.php, on every request', true === ( $out['placeholders_after_slugs'] ?? null ) );
-chk( 'load order: the placeholder guards are registered after the whole module loop (every features-*.php is loaded)', 'after-features' === ( $out['guards_registered'] ?? null ) );
+// Ruling R18: pluggable.php (the current user) loads before plugins_loaded, so the placeholder
+// guards must exist at plugin FILE LOAD: authors.php and authors-placeholders.php are required there.
+chk( 'load order: authors.php is required at plugin file load (before plugins_loaded and before features.php)', 'file-load' === ( $out['authors'] ?? null ) );
+chk( 'load order: authors-slugs.php still loads after authors.php in the loader, on every request', true === ( $out['slugs_after_authors'] ?? null ) );
+chk( 'load order: authors-placeholders.php is required at plugin file load', 'file-load' === ( $out['placeholders'] ?? null ) );
+chk( 'load order: the placeholder guards are registered at file load, exactly once (the loader does not register them again)', 'file-load' === ( $out['guards_registered'] ?? null ) && 1 === ( $out['guard_calls'] ?? null ) );
 chk( 'load order: every features-*.php still loaded', array( 'zzz' ) === ( $out['zzz'] ?? null ) );
 
 // Kill switch: parsed like every other boolean constant (filter_var), an unparseable value is ignored and named.
@@ -157,17 +159,20 @@ $bm_guards_expected = array(
 	'lostpassword_user_data:jpkcom_harden_trim_guard_lostpassword_user',
 	'map_meta_cap:jpkcom_harden_trim_guard_meta_cap',
 	'remove_user_from_blog:jpkcom_harden_trim_cleanup_mappings',
+	'remove_user_from_blog:jpkcom_harden_trim_guard_remove_reassign',
 	'send_auth_cookies:jpkcom_harden_trim_guard_auth_cookies',
+	'set_current_user:jpkcom_harden_trim_guard_set_current_user',
 	'wp_authenticate_user:jpkcom_harden_trim_guard_authenticate_user',
 	'wp_dropdown_users_args:jpkcom_harden_trim_guard_dropdown',
 	'wp_insert_post_data:jpkcom_harden_trim_guard_post_author',
 	'wp_is_application_passwords_available_for_user:jpkcom_harden_trim_guard_app_passwords',
 	'wp_pre_insert_user_data:jpkcom_harden_trim_guard_user_data',
+	'wp_set_password:jpkcom_harden_trim_guard_set_password',
 );
 foreach ( array( 'killed' => array( 'JHT_KILL' => '1' ), 'not killed' => array( 'JHT_KILL' => '0' ) ) as $bm_label => $bm_env ) {
 	$run = jht_run_fixture( __DIR__ . '/fixture-kill-switch.php', $bm_env );
 	$out = json_decode( json: $run['out'], associative: true );
-	chk( "placeholder guards, {$bm_label}: all 14 callbacks registered (" . trim( string: $run['out'] ) . ')', is_array( $out ) && $bm_guards_expected === ( $out['guards'] ?? null ) );
+	chk( "placeholder guards, {$bm_label}: all 17 callbacks registered (" . trim( string: $run['out'] ) . ')', is_array( $out ) && $bm_guards_expected === ( $out['guards'] ?? null ) );
 	chk( "placeholder guards, {$bm_label}: not counted as feature hooks", is_array( $out ) && ( 'killed' === $bm_label ? 0 === $out['new_hooks'] : 1 === $out['new_hooks'] ) );
 }
 
