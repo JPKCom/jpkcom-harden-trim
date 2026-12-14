@@ -131,7 +131,7 @@ placeholder accounts stays. See the FAQ entry "Is this for ActivityPub sites?".
 
 | Setting | Default | Constant | What it does |
 |---|---|---|---|
-| Author archives | `core` (`core`, `restricted`) | `JPKCOM_HARDEN_TRIM_AUTHOR_ARCHIVES` | `core` leaves WordPress alone. `restricted` makes an archive public only for users whose role is in the list below, or whose per-user override says *public*. Every other author archive answers 404, for anonymous and logged-in visitors alike; only the user themself and administrators (`manage_options` on this site) can still open it. The 404 covers `/author/<slug>/` (with paging, `/feed/` and `/embed/`), `?author_name=`, `?author=N`, `/random/author/<slug>/`, and any other request that is limited to a hidden author, under any permalink structure. Hidden authors also leave the core users sitemap, the Rank Math and Yoast author sitemaps and `wp_list_authors()`, and the "posts by" link of the author template tag and of the Post Author, Post Author Name and Avatar blocks loses its anchor (the name stays). The URL returned by `get_author_posts_url()` is not changed, so a theme that prints it itself links to a 404. Global. |
+| Author archives | `core` (`core`, `restricted`) | `JPKCOM_HARDEN_TRIM_AUTHOR_ARCHIVES` | `core` leaves WordPress alone. `restricted` makes an archive public only for users whose role is in the list below, or whose per-user override says *public*. Every other author archive answers 404, for anonymous and logged-in visitors alike; only the user themself and administrators (`manage_options` on this site) can still open it. The 404 covers `/author/<slug>/` (with paging, `/feed/` and `/embed/`), `?author_name=`, `?author=N`, `/random/author/<slug>/`, and any other request that is limited to a hidden author, under any permalink structure. The 404 page names nobody, also in the head an SEO plugin writes: Rank Math's title, Open Graph, Twitter and JSON-LD are those of a nonexistent URL, and Yoast SEO's public REST route `yoast/v1/get_head?url=` answers a hidden author's archive URL with its own 404, as for a URL that does not exist (same audience as the archive). Hidden authors also leave the core users sitemap, the Rank Math and Yoast author sitemaps and `wp_list_authors()`, and the "posts by" link of the author template tag and of the Post Author, Post Author Name and Avatar blocks loses its anchor (the name stays). The URL returned by `get_author_posts_url()` is not changed, so a theme that prints it itself links to a 404. Global. |
 | Roles with a public archive | none | `JPKCOM_HARDEN_TRIM_AUTHOR_ARCHIVE_ROLES` | Read only in `restricted` mode. **An empty list acts**: every archive without a *public* override answers 404, and the settings page warns about it. On multisite a super admin counts as `administrator`. |
 | Author URL slugs | `core` (`core`, `protected`) | `JPKCOM_HARDEN_TRIM_AUTHOR_SLUGS` | `protected` keeps the login out of author URLs and keeps it out when users are created, edited, imported or changed over REST, WP-CLI or by other plugins. See "Author URL slugs" below. **This rewrites stored data and switching it off does not restore the old slugs.** Old author URLs answer 404 afterwards. Global. |
 | Let users change their own slug | off | `JPKCOM_HARDEN_TRIM_AUTHOR_SLUG_SELF_SERVICE` | Read only with protected slugs. Users may change their own slug on their profile within the same rules. Single site only; on multisite only super admins change slugs. Residual risk: see "Why was my author URL refused?" in the FAQ. Global. |
@@ -199,10 +199,15 @@ rebuilds them from the new slug).
 **Multisite.** Users and slugs are network-wide, so the **main site's** values
 of the two slug switches (or a `wp-config.php` constant) decide for the whole
 network, and only while the plugin is network-active; otherwise protection is
-off and the status says `network`. On a sub-site both switches show the main
-site's value and `wp harden-trim status` reports the reason `main_site`, which
-means "decided by the main site". Changing a slug needs a super admin there;
-self-service is not offered.
+off, the status says `network` and the Authors section warns about it. On a
+sub-site both switches are shown disabled with the main site's value (saving
+there keeps the site's own stored value), and `wp harden-trim status` reports
+the reason `main_site`, which means "decided by the main site". Changing a slug
+needs a super admin there; self-service is not offered. A request on a site
+whose Authors switches are all off costs nothing extra: the main site's values
+are read only when a user is saved or searched, and the network-wide
+ActivityPub check runs at most once an hour, in one request at a time
+(activating or deactivating ActivityPub updates it at once).
 
 #### Byline placeholders
 
@@ -246,7 +251,9 @@ itself, but a super admin could set a password through core screens there.
 Who may manage placeholders: `manage_options` on a single site; on multisite
 only super admins, because the accounts are network-wide. Site administrators
 only map users and switch the per-site author page of a placeholder on or off.
-A placeholder in use cannot be deleted.
+Creating or editing a placeholder, on the settings page and in WP-CLI, needs
+"Byline placeholders" switched on; deleting one also works with it off. A
+placeholder in use cannot be deleted.
 
 **Limits, stated plainly.** The rewrite changes what the site prints, not what
 the database holds, so some leaks remain:
@@ -262,7 +269,11 @@ the database holds, so some leaks remain:
   authors.
 - The stored comment author name of a mapped user stays as it was written, also
   in the REST `author_name` of comments. Everything else of the comment
-  (author ID, link, avatars, CSS classes) is rewritten.
+  (author ID, the author's website link on the front end and in REST, avatars,
+  CSS classes) is rewritten. So where a comment list, the Latest Comments block
+  or the REST comments show that stored name next to the placeholder's link and
+  avatar, the mapping is visible for every mapped user who comments. Accepted:
+  the name is what the commenter wrote.
 - Yoast SEO caches the sitemap XML: a newly hidden author stays in it until the
   cache expires. Its schema aggregator cache and the dynamic-permalinks option
   are documented leaks of the same kind.
@@ -277,6 +288,9 @@ the database holds, so some leaks remain:
 - A theme that enriches Rank Math's `ProfilePage` node itself, by matching
   `get_author_posts_url()`, can add real profile data back to the placeholder's
   node.
+- Rank Math's headless REST route `rankmath/v1/getHead` (off unless "Headless
+  CMS Support" is switched on in Rank Math) builds the head without the request
+  steps the archive gate uses, so it is not covered.
 
 ### Security
 
@@ -393,8 +407,9 @@ while the kill switch is on, and while the switch that governs it is off; the
 message names the switch. Reads (`list`, `get`, `audit`) always work, and
 `placeholder delete` is a clean-up that follows the ActivityPub pause only.
 Slugs are network-wide, so on multisite `slug set` runs only on the main site
-(`--url`), the commands need the plugin to be network-active, and `placeholder
-delete` is refused while any site maps users to the placeholder. The CLI has no
+(`--url`), the slug commands need the plugin to be network-active, and
+`placeholder delete` is refused while any site maps users to the placeholder.
+`slug protect-all` is a network-wide operation and runs from any site. The CLI has no
 current user, so capability checks do not apply. Where the settings page and
 the profile field give a user without `list_users` one generic message for a
 refused slug, the CLI names the exact rule.
@@ -529,10 +544,13 @@ enumeration" still lets ActivityPub answer actor requests.
 
 ### Can a placeholder account log in?
 
-No, by no path: not with a password or e-mail address, not with a cookie or an
-application password, not by password reset, not through User Switching, and
-not under the kill switch or with every Authors switch off. See "Byline
-placeholders" in the description for the list.
+No, by no path, while the plugin runs: not with a password or e-mail address,
+not with a cookie or an application password, not by password reset, not
+through User Switching, and not under the kill switch or with every Authors
+switch off. After deactivation, or on a network site where the plugin is not
+active, the account still cannot log in by itself, but a super admin could set
+a password through core screens there. See "Byline placeholders" in the
+description for the list and this limit.
 
 ### Why was my author URL refused?
 
@@ -569,7 +587,7 @@ rewrite rules back to WordPress, so `/random/` works again on WordPress 7.2.
 
 ### 1.3.0
 * Added: **Authors** section (Settings → Harden & Trim), entirely opt-in: nothing changes on activation or update, no preset touches it, and it is paused while the ActivityPub plugin is active (such sites are not its target group). Five new switches, each also settable by constant: `author_archives` and `author_archive_roles`, `author_slugs`, `author_slug_self_service` and `byline_placeholders`
-* Added: author archive visibility. In `restricted` mode an archive is public only for the selected roles or a per-user override; every other author URL (`/author/<slug>/`, `?author_name=`, `?author=N`, `/random/author/<slug>/`, feeds, paging, embeds) answers 404, except for the user themself and administrators. Hidden authors leave the users sitemap, the Rank Math and Yoast author sitemaps, `wp_list_authors()` and the author links of the author template tag and blocks
+* Added: author archive visibility. In `restricted` mode an archive is public only for the selected roles or a per-user override; every other author URL (`/author/<slug>/`, `?author_name=`, `?author=N`, `/random/author/<slug>/`, feeds, paging, embeds) answers 404, except for the user themself and administrators. Hidden authors leave the users sitemap, the Rank Math and Yoast author sitemaps, `wp_list_authors()` and the author links of the author template tag and blocks. The 404 names nobody, also in Rank Math's head and in Yoast SEO's public `yoast/v1/get_head` REST route
 * Added: author URL slug protection. Slugs may not be, or contain, a login. The rules are enforced on the REST API, in WP-CLI and for every other code path that saves a user; new users get a random slug; the profile gets an "Author URL" field (self-service optional); a confirmed bulk action fixes existing users. Rewritten slugs are not restored when the switch is turned off. Closes the REST user search that found logins by substring. On multisite the main site's values decide, and only while the plugin is network-active
 * Added: byline placeholders. Accounts that can never log in appear on the public site instead of mapped real authors: in the loop, feeds, author links, avatars, oEmbed, REST, `wp_list_authors()` and in Rank Math, Yoast SEO and The SEO Framework output. Display only; the stored author, wp-admin and the editor are untouched. Documented limits are listed in the description
 * Added: the login lock of placeholder accounts (no password, e-mail, cookie, application password, reset, user switching, post ownership or reassignment), always on, also with every switch off and under the kill switch
