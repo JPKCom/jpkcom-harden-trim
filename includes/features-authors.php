@@ -484,7 +484,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_author_block_link' 
 			html_entity_decode( (string) get_author_posts_url( $visible ), ENT_QUOTES ),
 		);
 
-		return (string) preg_replace_callback(
+		// A PCRE failure returns null: keep the block as rendered instead of blanking it.
+		return preg_replace_callback(
 			'#(<a\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>)(.*?)</a>#is',
 			static function ( array $m ) use ( $urls ): string {
 				$href = jpkcom_harden_trim_tag_attribute( $m[1], 'href' );
@@ -492,7 +493,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_author_block_link' 
 				return null !== $href && in_array( html_entity_decode( $href, ENT_QUOTES ), $urls, true ) ? $m[2] : $m[0];
 			},
 			$content
-		);
+		) ?? $content;
 	}
 
 }

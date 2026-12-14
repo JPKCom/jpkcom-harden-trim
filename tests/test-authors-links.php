@@ -193,6 +193,17 @@ $purl = esc_url( get_author_posts_url( $f['pub'] ) );
 $html = '<div class="wp-block-post-author-name"><a href="' . $hurl . '" target="_self" class="wp-block-post-author-name__link">Max</a></div>';
 $out  = jpkcom_harden_trim_filter_author_block_link( $html, array( 'blockName' => 'core/post-author-name', 'attrs' => array( 'isLink' => true ) ), jht_al_block( array( 'postId' => 10 ) ) );
 chk( 'post-author-name: hidden author, anchor dropped, text kept', '<div class="wp-block-post-author-name">Max</div>' === $out );
+// A PCRE failure (preg_replace_callback() returns null) must never blank the block.
+$jht_pcre = array( 'pcre.jit' => (string) ini_get( 'pcre.jit' ), 'pcre.backtrack_limit' => (string) ini_get( 'pcre.backtrack_limit' ) );
+ini_set( 'pcre.jit', '0' );
+ini_set( 'pcre.backtrack_limit', '1' );
+$out = jpkcom_harden_trim_filter_author_block_link( $html, array( 'blockName' => 'core/post-author-name', 'attrs' => array( 'isLink' => true ) ), jht_al_block( array( 'postId' => 10 ) ) );
+$jht_pcre_failed = PREG_BACKTRACK_LIMIT_ERROR === preg_last_error();
+foreach ( $jht_pcre as $jht_ini => $jht_val ) {
+	ini_set( $jht_ini, $jht_val );
+}
+chk( 'post-author-name: the forced PCRE failure happened (backtrack limit)', $jht_pcre_failed );
+chk( 'post-author-name: a PCRE failure returns the block unchanged, never empty', $html === $out );
 $html = str_replace( $hurl, $purl, $html );
 chk( 'post-author-name: public author untouched', $html === jpkcom_harden_trim_filter_author_block_link( $html, array( 'blockName' => 'core/post-author-name', 'attrs' => array() ), jht_al_block( array( 'postId' => 11 ) ) ) );
 
