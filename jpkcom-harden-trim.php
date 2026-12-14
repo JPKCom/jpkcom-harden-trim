@@ -170,6 +170,45 @@ add_action( 'plugins_loaded', static function (): void {
 
 
 /**
+ * Keep the rewrite rules in step with the random content switch.
+ *
+ * Added at file load, outside the plugins_loaded loader, so it also runs with
+ * the kill switch on: then the filter is gone and the random rules have to
+ * come back. The function lives in features-security.php.
+ *
+ * @since 1.3.0
+ *
+ * @return void
+ */
+add_action( 'wp_loaded', static function (): void {
+	if ( function_exists( 'jpkcom_harden_trim_sync_random_rules' ) ) {
+		jpkcom_harden_trim_sync_random_rules();
+	}
+} );
+
+
+/**
+ * Deactivation: hand rules generated without the random rules back to core.
+ *
+ * Settings stay (deactivation keeps the option); see
+ * jpkcom_harden_trim_random_rules_deactivate().
+ *
+ * @since 1.3.0
+ */
+register_deactivation_hook( __FILE__, static function ( mixed $network_wide = false ): void {
+	$file = JPKCOM_HARDEN_TRIM_PATH . 'includes/features-security.php';
+
+	if ( file_exists( $file ) ) {
+		require_once $file;
+	}
+
+	if ( function_exists( 'jpkcom_harden_trim_random_rules_deactivate' ) ) {
+		jpkcom_harden_trim_random_rules_deactivate( true === $network_wide );
+	}
+} );
+
+
+/**
  * Activation: store the defaults if the option does not exist yet.
  *
  * The store files are required inside the hook because plugins_loaded has not

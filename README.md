@@ -38,11 +38,13 @@ to the switch. The defaults only remove things nobody sees (generator tags,
 fingerprint headers, an emoji script, user enumeration paths) and add headers
 that match what browsers already do.
 
-**One deliberate exception: XML-RPC.** The XML-RPC switch is **on** by default
-and in every preset, so `xmlrpc.php` is refused on every site that runs this
-plugin unless you switch it off. Jetpack, the WordPress mobile apps and incoming
-pingbacks stop working while it is on; see the Security table and the changelog
-of 1.1.0.
+**Two deliberate exceptions: XML-RPC and random content redirects.** The XML-RPC
+switch is **on** by default and in every preset, so `xmlrpc.php` is refused on
+every site that runs this plugin unless you switch it off. Jetpack, the WordPress
+mobile apps and incoming pingbacks stop working while it is on; see the Security
+table and the changelog of 1.1.0. The switch for the random content redirects
+WordPress 7.2 added (`/random/`, `?random`) is on by default and in every preset
+as well; nothing in WordPress itself links to them.
 
 Three presets on the settings page (Harmless, Recommended, Strict) apply a
 whole set of switches at once. A preset only assigns the keys it manages, never
@@ -117,6 +119,7 @@ The embed switch in particular is no consent solution.
 | `Permissions-Policy` | off | `JPKCOM_HARDEN_TRIM_HEADER_PERMISSIONS` | Sends `camera=(), microphone=(), geolocation=()`. |
 | `Strict-Transport-Security` | off | `JPKCOM_HARDEN_TRIM_HEADER_HSTS` | Sends `max-age=31536000` over HTTPS only, no subdomains, no preload. Browsers remember it; only switch it on when HTTPS works everywhere. |
 | REST JSONP | on | `JPKCOM_HARDEN_TRIM_REST_JSONP` | Turns off JSONP for the REST API. |
+| Disable random content redirects | **on** | `JPKCOM_HARDEN_TRIM_RANDOM_CONTENT` | WordPress 7.2 redirects `/random/` to a random published post (the path follows the site language: `/zufall/` in German), also in front of author, category, tag and post type archives (`/random/category/news/`), and the same for the `?random` parameter on any home or archive URL. Every such request is sent uncacheable, so page caches and CDNs never absorb it, and when the archive is small compared with the whole site WordPress reads all its posts in random order; the pool it caches for that needs a persistent object cache. This switch turns the feature off through WordPress's own `wp_enable_random_content_redirect` filter: the paths answer like any unknown URL, the parameter is ignored. The rewrite rules are regenerated once whenever the switch changes, also through a constant, a preset, the kill switch or deactivation. No effect before WordPress 7.2. Global. |
 | File editor | off | `JPKCOM_HARDEN_TRIM_FILE_EDIT` | Turns off the theme and plugin file editors. Locked when `DISALLOW_FILE_EDIT` is set in `wp-config.php`. |
 | Application passwords | `unchanged` (`unchanged`, `disabled`, `roles`) | `JPKCOM_HARDEN_TRIM_APP_PASSWORDS` | `disabled` turns them off; `roles` limits them to the roles below. MCP and Abilities clients, the mobile app and other integrations stop working without them. |
 | Application password roles | none | `JPKCOM_HARDEN_TRIM_APP_PASSWORD_ROLES` | Roles that may use application passwords when the setting above is `roles`. With no role selected nobody can use them, administrators included; the settings page warns about it. On multisite a super admin counts as `administrator` on every site. |
@@ -150,14 +153,15 @@ settings page marks each switch accordingly. The filter
 
 | Preset | Content |
 |---|---|
-| Harmless | The defaults above (including XML-RPC refused). |
+| Harmless | The defaults above (including XML-RPC and random content redirects refused). |
 | Recommended | Harmless plus optimized heartbeat, `X-Frame-Options`, no dashboard events widget, embed privacy, file editor off, 20 revisions. |
 | Strict | Recommended plus hashed asset versions, no post embeds, no comment reply script, no dashicons, local avatars, anonymised comment IPs, no remote editor content, no core AI, `Permissions-Policy`, 5 revisions, 2 minute autosave. |
 
-XML-RPC is refused in every preset (Harmless, Recommended and Strict all list it
-as on), so applying a preset never reopens it. The flip side: applying a preset
-switches it **on** again, also on a site where you had turned it off (for
-example for Jetpack). A `wp-config.php` constant keeps it off regardless.
+XML-RPC and the random content redirects are refused in every preset (Harmless,
+Recommended and Strict all list both switches as on), so applying a preset never
+reopens them. The flip side: applying a preset switches them **on** again, also
+on a site where you had turned one off (for example XML-RPC for Jetpack). A
+`wp-config.php` constant keeps a switch off regardless.
 
 Never touched by any preset: disabling comments, block library CSS, global
 styles, HSTS, feed link removal, application password settings and the role
@@ -314,10 +318,15 @@ No. See the note in the description.
 ### What happens when I uninstall it?
 
 Deleting the plugin removes its settings option and its cached data (on
-multisite, from every site). Deactivating keeps them.
+multisite, from every site). Deactivating keeps the settings; it only hands the
+rewrite rules back to WordPress, so `/random/` works again on WordPress 7.2.
 
 
 ## Changelog
+
+### 1.3.0
+* Changed: **the random content redirects of WordPress 7.2 (`/random/`, in German `/zufall/`, and `?random`) are off on every site right after this update**, because the new "Disable random content redirects" switch is on by default and the stored settings of an earlier version do not contain it. To keep WordPress's feature, untick the switch in **Settings → Harden & Trim** or set `define( 'JPKCOM_HARDEN_TRIM_RANDOM_CONTENT', false );` in `wp-config.php`. Every preset keeps it on, so applying a preset also switches it on again
+* Added: "Disable random content redirects" switch (Security). Each such request bypasses page caches, and on a small archive of a large site without a persistent object cache it makes the database read every post of that archive in random order. The rewrite rules are regenerated once whenever the switch changes, and deactivating the plugin hands them back to WordPress. No effect before WordPress 7.2; `wp harden-trim status` and the ability report the reason `unsupported` there
 
 ### 1.2.1
 * Fixed: on WordPress 7.2, with *Disable comments* on, emoji reactions to block editor Notes did not work. WordPress 7.2 stores a reaction as a comment of type `reaction` on the same REST routes as notes; the switch answered every reaction request with its 404 and emptied WordPress's own reaction queries, so adding and removing a reaction failed, and when a note was trashed or deleted its reactions stayed behind (a deleted note's reaction was moved to the post). From WordPress 7.2 on reactions are treated like notes: requests for them reach WordPress, whose own permission checks decide. Every other request on the comment routes still gets the 404. JPKCom Disable Comments before 1.0.14 next to the switch still refuses them; update it to 1.0.14

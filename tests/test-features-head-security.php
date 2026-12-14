@@ -38,6 +38,9 @@ $jht_api = array(
 	'jpkcom_harden_trim_neutral_login_errors',
 	'jpkcom_harden_trim_filter_login_errors',
 	'jpkcom_harden_trim_security_headers',
+	'jpkcom_harden_trim_disable_random_content',
+	'jpkcom_harden_trim_sync_random_rules',
+	'jpkcom_harden_trim_random_rules_deactivate',
 );
 
 $jht_missing = array_values( array: array_filter( array: $jht_api, callback: static fn( string $fn ): bool => ! function_exists( $fn ) ) );
@@ -260,6 +263,154 @@ jht_switch_site( 2 );
 chk( 'app_passwords multisite: switched site with mode unchanged keeps availability', true === apply_filters( 'wp_is_application_passwords_available_for_user', true, new WP_User( 3, array( 'editor' ) ) ) );
 jht_switch_site( 1 );
 chk( 'app_passwords multisite: booting site still limits', false === apply_filters( 'wp_is_application_passwords_available_for_user', true, new WP_User( 3, array( 'editor' ) ) ) );
+
+// random_content: WordPress 7.2 random content redirects (/random/, ?random).
+
+if ( ! function_exists( function: 'flush_rewrite_rules' ) ) {
+	/**
+	 * Records each flush with the value core's filter has at that moment,
+	 * which is what WP_Rewrite::random_rewrite_rules() would generate with.
+	 */
+	function flush_rewrite_rules( bool $hard = true ): void {
+		$GLOBALS['jht_flushes'][] = array( $hard, apply_filters( 'wp_enable_random_content_redirect', true ) );
+	}
+}
+if ( ! function_exists( function: 'get_sites' ) ) {
+	function get_sites( $args = array() ): array {
+		$GLOBALS['jht_get_sites'][] = $args;
+		return array( 1, '2', 3 );
+	}
+}
+if ( ! function_exists( function: 'switch_to_blog' ) ) {
+	function switch_to_blog( $new_blog_id, $deprecated = null ): bool {
+		$GLOBALS['jht_blog_stack'][] = get_current_blog_id();
+		jht_switch_site( (int) $new_blog_id );
+		return true;
+	}
+}
+if ( ! function_exists( function: 'restore_current_blog' ) ) {
+	function restore_current_blog(): bool {
+		jht_switch_site( (int) array_pop( array: $GLOBALS['jht_blog_stack'] ) );
+		return true;
+	}
+}
+if ( ! function_exists( function: '__return_true' ) ) {
+	function __return_true(): bool {
+		return true;
+	}
+}
+
+$rc_option = 'jpkcom_harden_trim_random_rules';
+
+// The 7.1 shape: core has no random content redirects, so nothing is registered or flushed.
+jht_hs_setup();
+jpkcom_harden_trim_register_security_features( jpkcom_harden_trim_settings() );
+chk( 'random_content before 7.2: no filter registered', false === has_filter( 'wp_enable_random_content_redirect' ) );
+jpkcom_harden_trim_sync_random_rules();
+chk( 'random_content before 7.2: sync neither flushes nor writes', array() === ( $GLOBALS['jht_flushes'] ?? array() ) && ! array_key_exists( key: $rc_option, array: $GLOBALS['jht_options'] ) );
+
+// The 7.2 shape, verbatim from 7.2 query.php:1274.
+// Conditional, so PHP does not hoist the declaration to the start of the file.
+if ( ! function_exists( function: 'wp_is_random_content_redirect_enabled' ) ) {
+	function wp_is_random_content_redirect_enabled(): bool {
+		return (bool) apply_filters( 'wp_enable_random_content_redirect', true );
+	}
+}
+
+jht_hs_setup();
+jpkcom_harden_trim_register_security_features( jpkcom_harden_trim_settings() );
+chk( 'random_content default on: core filter answered at PHP_INT_MAX', PHP_INT_MAX === has_filter( 'wp_enable_random_content_redirect', 'jpkcom_harden_trim_disable_random_content' ) );
+chk( 'random_content default on: core reports the redirects disabled', false === wp_is_random_content_redirect_enabled() );
+add_filter( 'wp_enable_random_content_redirect', '__return_true', 20 );
+chk( 'random_content on: a later filter returning true cannot re-enable them', false === wp_is_random_content_redirect_enabled() );
+
+jht_hs_setup( array( 'random_content' => false ) );
+jpkcom_harden_trim_register_security_features( jpkcom_harden_trim_settings() );
+chk( 'random_content off: nothing registered, core keeps them enabled', false === has_filter( 'wp_enable_random_content_redirect' ) && true === wp_is_random_content_redirect_enabled() );
+
+// Rewrite rules follow the switch: flushed once per change, softly, after the filter is in place.
+jht_hs_setup();
+jpkcom_harden_trim_register_security_features( jpkcom_harden_trim_settings() );
+jpkcom_harden_trim_sync_random_rules();
+chk( 'sync, switch on, no record (first run or update from 1.2.x): one soft flush without the random rules', array( array( false, false ) ) === ( $GLOBALS['jht_flushes'] ?? array() ) );
+chk( 'sync, switch on: records that the rules carry no random rules', '0' === ( $GLOBALS['jht_options'][ $rc_option ] ?? null ) );
+jpkcom_harden_trim_sync_random_rules();
+chk( 'sync, switch on, record matches: no second flush', 1 === count( $GLOBALS['jht_flushes'] ) );
+
+jht_hs_setup( array( 'random_content' => false ) );
+$GLOBALS['jht_options'][ $rc_option ] = '0';
+jpkcom_harden_trim_register_security_features( jpkcom_harden_trim_settings() );
+jpkcom_harden_trim_sync_random_rules();
+chk( 'sync, switched off (also kill switch): one soft flush that brings the random rules back', array( array( false, true ) ) === ( $GLOBALS['jht_flushes'] ?? array() ) && '1' === $GLOBALS['jht_options'][ $rc_option ] );
+
+jht_hs_setup( array( 'random_content' => false ) );
+$GLOBALS['jht_options'][ $rc_option ] = '1';
+jpkcom_harden_trim_register_security_features( jpkcom_harden_trim_settings() );
+jpkcom_harden_trim_sync_random_rules();
+chk( 'sync, switch off, record matches: no flush', array() === ( $GLOBALS['jht_flushes'] ?? array() ) );
+
+// Only this plugin's own filter decides: another plugin's filter is that plugin's business,
+// and a filter that changes per request must not turn into a flush per request.
+jht_hs_setup( array( 'random_content' => false ) );
+$GLOBALS['jht_options'][ $rc_option ] = '1';
+add_filter( 'wp_enable_random_content_redirect', '__return_false' );
+jpkcom_harden_trim_sync_random_rules();
+chk( 'sync, switch off, another plugin disables them: no flush', array() === ( $GLOBALS['jht_flushes'] ?? array() ) );
+
+// Multisite: rewrite rules and the record are per site.
+jht_hs_setup( array(), array( 'multisite' => true ) );
+$GLOBALS['jht_options'][ $rc_option ] = '0';
+jpkcom_harden_trim_register_security_features( jpkcom_harden_trim_settings() );
+jht_switch_site( 2 );
+jpkcom_harden_trim_sync_random_rules();
+chk( 'sync, multisite: a site without its own record flushes its own rules', array( array( false, false ) ) === ( $GLOBALS['jht_flushes'] ?? array() ) && '0' === ( $GLOBALS['jht_options'][ $rc_option ] ?? null ) );
+jht_switch_site( 1 );
+
+// Deactivation: the next request runs without the filter, so rules generated without the
+// random rules are dropped (core regenerates them lazily); the record always goes.
+jht_hs_setup();
+$GLOBALS['jht_options']['rewrite_rules'] = array( 'x/?$' => 'index.php' );
+$GLOBALS['jht_options'][ $rc_option ]     = '0';
+jpkcom_harden_trim_random_rules_deactivate( false );
+chk( 'deactivate, record 0: rewrite rules and record deleted', ! array_key_exists( key: 'rewrite_rules', array: $GLOBALS['jht_options'] ) && ! array_key_exists( key: $rc_option, array: $GLOBALS['jht_options'] ) );
+chk( 'deactivate: no flush in the deactivating request (the filter is still registered there)', array() === ( $GLOBALS['jht_flushes'] ?? array() ) );
+
+jht_hs_setup();
+$GLOBALS['jht_options']['rewrite_rules'] = array( 'x/?$' => 'index.php' );
+$GLOBALS['jht_options'][ $rc_option ]     = '1';
+jpkcom_harden_trim_random_rules_deactivate( false );
+chk( 'deactivate, record 1: rewrite rules kept, record deleted', array_key_exists( key: 'rewrite_rules', array: $GLOBALS['jht_options'] ) && ! array_key_exists( key: $rc_option, array: $GLOBALS['jht_options'] ) );
+
+$rc_ms_setup = static function (): void {
+	jht_hs_setup( array(), array( 'multisite' => true ) );
+	foreach ( array( 1 => '0', 2 => '1', 3 => null ) as $rc_site => $rc_record ) {
+		jht_switch_site( $rc_site );
+		$GLOBALS['jht_options']['rewrite_rules'] = array( 'x/?$' => 'index.php' );
+		if ( null !== $rc_record ) {
+			$GLOBALS['jht_options']['jpkcom_harden_trim_random_rules'] = $rc_record;
+		}
+	}
+	jht_switch_site( 1 );
+};
+$rc_site_state = static function ( int $site ): array {
+	$current = get_current_blog_id();
+	jht_switch_site( $site );
+	$state = array( array_key_exists( key: 'rewrite_rules', array: $GLOBALS['jht_options'] ), array_key_exists( key: 'jpkcom_harden_trim_random_rules', array: $GLOBALS['jht_options'] ) );
+	jht_switch_site( $current );
+	return $state;
+};
+
+$rc_ms_setup();
+jpkcom_harden_trim_random_rules_deactivate( true );
+chk( 'deactivate network-wide: every site, without a limit', array( array( 'fields' => 'ids', 'number' => 0 ) ) === ( $GLOBALS['jht_get_sites'] ?? null ) );
+chk( 'deactivate network-wide: site 1 (record 0) loses its rules and record', array( false, false ) === $rc_site_state( 1 ) );
+chk( 'deactivate network-wide: site 2 (record 1) keeps its rules, loses its record', array( true, false ) === $rc_site_state( 2 ) );
+chk( 'deactivate network-wide: site 3 (no record) keeps its rules', array( true, false ) === $rc_site_state( 3 ) );
+chk( 'deactivate network-wide: back on the starting site', 1 === get_current_blog_id() && array() === ( $GLOBALS['jht_blog_stack'] ?? array() ) );
+
+$rc_ms_setup();
+jpkcom_harden_trim_random_rules_deactivate( false );
+chk( 'deactivate on one site of a network: only that site', null === ( $GLOBALS['jht_get_sites'] ?? null ) && array( false, false ) === $rc_site_state( 1 ) && array( true, true ) === $rc_site_state( 2 ) );
 
 // file_edit is defined last (constants are per process).
 jht_hs_setup( array( 'file_edit' => true ) );

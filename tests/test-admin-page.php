@@ -537,19 +537,35 @@ chk( 'xmlrpc row: no appearance or editors badge', '' !== $sw_x && ! str_contain
 chk( 'comments row: Changes appearance and Affects editors badges', str_contains( haystack: $sw_c, needle: '<span class="jht-badge jht-badge-appearance">Changes appearance</span>' ) && str_contains( haystack: $sw_c, needle: '<span class="jht-badge jht-badge-editors">Affects editors</span>' ) && 2 === substr_count( haystack: $sw_c, needle: 'jht-badge-' ) );
 $sw_global = 1 === preg_match( '/Global — role exemption does not apply.*?<\/ul>/s', $html, $sw_m ) ? $sw_m[0] : '';
 chk( 'both listed as global (role exemption does not apply)', str_contains( haystack: $sw_global, needle: '<li>Disable XML-RPC</li>' ) && str_contains( haystack: $sw_global, needle: '<li>Disable comments</li>' ) );
-chk( 'page intro names XML-RPC as the exception to the harmless defaults', (bool) preg_match( '/<h1>Harden &amp; Trim<\/h1>.*?<p>[^<]*The defaults change nothing visible[^<]*except XML-RPC[^<]*<\/p>/s', $html ) );
+chk( 'page intro names XML-RPC and random content redirects as the exceptions to the harmless defaults', (bool) preg_match( '/<h1>Harden &amp; Trim<\/h1>.*?<p>[^<]*The defaults change nothing visible[^<]*except XML-RPC and random content redirects[^<]*<\/p>/s', $html ) );
 chk( 'no standalone hint without the standalone plugins', ! str_contains( haystack: $html, needle: 'is already disabled by the JPKCom' ) && ! str_contains( haystack: $html, needle: 'are already disabled by the JPKCom' ) );
 
 $sw_presets = 1 === preg_match( '/<h2 id="jht-presets">.*?<ul class="jht-list">(.*?)<\/ul>/s', $html, $sw_m ) ? $sw_m[1] : '';
-chk( 'preset summaries say every preset disables XML-RPC', str_contains( haystack: $sw_presets, needle: 'XML-RPC is disabled, as in every preset' ) );
+chk( 'preset summaries say every preset disables XML-RPC and random content redirects', str_contains( haystack: $sw_presets, needle: 'XML-RPC and random content redirects are disabled, as in every preset' ) );
 preg_match_all( '/<button\b[^>]*name="preset"[^>]*data-jht-confirm="([^"]+)"/', $html, $sw_m );
 $sw_confirm_ok = 3 === count( $sw_m[1] );
 foreach ( $sw_m[1] as $sw_text ) {
-	if ( ! str_contains( haystack: html_entity_decode( string: $sw_text, flags: ENT_QUOTES ), needle: 'switches XML-RPC blocking back on unless a wp-config.php constant keeps it off' ) ) {
+	if ( ! str_contains( haystack: html_entity_decode( string: $sw_text, flags: ENT_QUOTES ), needle: 'switches XML-RPC blocking and the random content block back on unless a wp-config.php constant keeps them off' ) ) {
 		$sw_confirm_ok = false;
 	}
 }
-chk( 'every preset confirm says XML-RPC blocking is switched back on unless a constant keeps it off', $sw_confirm_ok );
+chk( 'every preset confirm says XML-RPC blocking and the random content block are switched back on unless a constant keeps them off', $sw_confirm_ok );
+
+// Random content redirects (WordPress 7.2): right after REST API JSONP, on by default like XML-RPC.
+chk( 'random_content label', 'Disable random content redirects' === jpkcom_harden_trim_field_label( 'random_content' ) );
+$rc_desc = jpkcom_harden_trim_field_description( 'random_content' );
+chk( 'random_content description: names /random/, the German /zufall/ and ?random', str_contains( haystack: $rc_desc, needle: '/random/' ) && str_contains( haystack: $rc_desc, needle: '/zufall/' ) && str_contains( haystack: $rc_desc, needle: '?random' ) );
+chk( 'random_content description: why (page caches bypassed, the database sorts every post)', str_contains( haystack: $rc_desc, needle: 'bypasses page caches' ) && str_contains( haystack: $rc_desc, needle: 'persistent object cache' ) );
+chk( 'random_content description: every preset switches it back on, the constant keeps it off', str_contains( haystack: $rc_desc, needle: 'every preset' ) && str_contains( haystack: $rc_desc, needle: 'back on' ) && str_contains( haystack: $rc_desc, needle: 'JPKCOM_HARDEN_TRIM_RANDOM_CONTENT' ) );
+chk( 'random_content description: no effect before WordPress 7.2', str_contains( haystack: $rc_desc, needle: 'no effect before WordPress 7.2' ) );
+$rc_pos = array_search( needle: 'rest_jsonp', haystack: $sw_rows[1], strict: true );
+chk( 'random_content row follows REST API JSONP in the Security section', false !== $rc_pos && 'random_content' === ( $sw_rows[1][ $rc_pos + 1 ] ?? null ) );
+$rc_row = jht_field_row( $html, 'random_content' );
+chk( 'random_content row: label for its checkbox', str_contains( haystack: $rc_row, needle: '<label for="jpkcom-harden-trim-random-content">Disable random content redirects</label>' ) );
+chk( 'random_content checked by default', true === jht_checkbox_checked( $html, 'random_content' ) );
+chk( 'random_content row: no appearance or editors badge', '' !== $rc_row && ! str_contains( haystack: $rc_row, needle: 'jht-badge-' ) );
+chk( 'random_content listed as global (role exemption does not apply)', str_contains( haystack: $sw_global, needle: '<li>Disable random content redirects</li>' ) );
+chk( 'presets: Recommended summary does not list random content redirects as an addition', '' !== $sw_rec && ! str_contains( haystack: $sw_rec, needle: 'random content' ) );
 
 // Constant scenarios (one process each: constants cannot be undefined).
 

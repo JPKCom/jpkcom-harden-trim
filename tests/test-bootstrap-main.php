@@ -41,6 +41,12 @@ if ( ! function_exists( function: 'register_activation_hook' ) ) {
 	}
 }
 
+if ( ! function_exists( function: 'register_deactivation_hook' ) ) {
+	function register_deactivation_hook( string $file, $callback ): void {
+		$GLOBALS['jht_deactivation'][] = $callback;
+	}
+}
+
 $main = $root . '/jpkcom-harden-trim.php';
 chk( 'main file exists', is_file( filename: $main ) );
 
@@ -61,6 +67,19 @@ if ( is_file( filename: $main ) ) {
 	chk( 'init priority 5 registered (updater)', isset( $GLOBALS['jht_hooks']['init'][5] ) );
 	chk( 'init priority 1 registered (textdomain)', isset( $GLOBALS['jht_hooks']['init'][1] ) );
 	chk( 'activation hook registered', ! empty( $GLOBALS['jht_activation'] ) );
+	chk( 'deactivation hook registered', ! empty( $GLOBALS['jht_deactivation'] ) );
+	// Added at file load, not in the plugins_loaded loader: the kill switch must not stop it,
+	// because with the kill switch on the random content rules have to come back.
+	chk( 'wp_loaded registered at file load (random content rewrite sync)', isset( $GLOBALS['jht_hooks']['wp_loaded'][10] ) );
+	$bm_wp_loaded = $GLOBALS['jht_hooks']['wp_loaded'][10][0] ?? null;
+	ob_start();
+	$bm_wp_loaded_error = null;
+	try {
+		$bm_wp_loaded();
+	} catch ( Throwable $e ) {
+		$bm_wp_loaded_error = $e->getMessage();
+	}
+	chk( 'wp_loaded callback is silent before the modules are loaded (' . ( $bm_wp_loaded_error ?? 'ok' ) . ')', null === $bm_wp_loaded_error && '' === ob_get_clean() );
 
 	// Running the loader without any later-task module must be silent.
 	ob_start();
@@ -81,6 +100,18 @@ if ( is_file( filename: $main ) ) {
 	$GLOBALS['jht_options']['jpkcom_harden_trim_settings']['settings']['emoji'] = false;
 	$bm_activate();
 	chk( 'activation: an existing option is never overwritten', false === $GLOBALS['jht_options']['jpkcom_harden_trim_settings']['settings']['emoji'] );
+
+	// Deactivation: hands the network flag to the random content cleanup (features-security.php).
+	$bm_deactivate = $GLOBALS['jht_deactivation'][0] ?? null;
+	chk( 'deactivation callback is callable', is_callable( $bm_deactivate ) );
+	$GLOBALS['jht_options']['rewrite_rules']                   = array( 'x/?$' => 'index.php' );
+	$GLOBALS['jht_options']['jpkcom_harden_trim_random_rules'] = '0';
+	ob_start();
+	if ( is_callable( $bm_deactivate ) ) {
+		$bm_deactivate( false );
+	}
+	chk( 'deactivation: silent', '' === ob_get_clean() );
+	chk( 'deactivation: rules generated without the random rules are dropped, the record too', ! array_key_exists( key: 'rewrite_rules', array: $GLOBALS['jht_options'] ) && ! array_key_exists( key: 'jpkcom_harden_trim_random_rules', array: $GLOBALS['jht_options'] ) );
 }
 
 // Module order: features.php (shared helpers) before every features-*.php, whatever glob() sorts.
@@ -114,16 +145,18 @@ foreach ( array(
 // Kill switch with the real registrar and every feature module (JHT_REAL=1): the site-wide
 // switches register nothing either. The unkilled runs prove the probe sees their hooks.
 foreach ( array(
-	'defaults'          => array( 'env' => array(), 'xmlrpc' => true, 'comments' => false ),
-	'comments on'       => array( 'env' => array( 'JHT_COMMENTS' => '1' ), 'xmlrpc' => true, 'comments' => true ),
-	'killed, both on'   => array( 'env' => array( 'JHT_COMMENTS' => '1', 'JHT_KILL' => '1' ), 'xmlrpc' => false, 'comments' => false ),
-	'killed, defaults'  => array( 'env' => array( 'JHT_KILL' => '1' ), 'xmlrpc' => false, 'comments' => false ),
+	'defaults'          => array( 'env' => array(), 'xmlrpc' => true, 'comments' => false, 'random' => true ),
+	'comments on'       => array( 'env' => array( 'JHT_COMMENTS' => '1' ), 'xmlrpc' => true, 'comments' => true, 'random' => true ),
+	'killed, both on'   => array( 'env' => array( 'JHT_COMMENTS' => '1', 'JHT_KILL' => '1' ), 'xmlrpc' => false, 'comments' => false, 'random' => false ),
+	'killed, defaults'  => array( 'env' => array( 'JHT_KILL' => '1' ), 'xmlrpc' => false, 'comments' => false, 'random' => false ),
 ) as $bm_case => $bm_expect ) {
-	$run = jht_run_fixture( __DIR__ . '/fixture-kill-switch.php', array_merge( array( 'JHT_REAL' => '1' ), $bm_expect['env'] ) );
+	// JHT_WP72=1: the fixture defines core's wp_is_random_content_redirect_enabled() (7.2 shape).
+	$run = jht_run_fixture( __DIR__ . '/fixture-kill-switch.php', array_merge( array( 'JHT_REAL' => '1', 'JHT_WP72' => '1' ), $bm_expect['env'] ) );
 	$out = json_decode( json: $run['out'], associative: true );
 	chk( "kill switch, real registrar, {$bm_case}: silent run (" . trim( string: $run['out'] ) . ')', 0 === $run['exit'] && is_array( $out ) );
 	chk( "kill switch, real registrar, {$bm_case}: XML-RPC hooks " . ( $bm_expect['xmlrpc'] ? 'registered' : 'absent' ), is_array( $out ) && $bm_expect['xmlrpc'] === ( $out['xmlrpc'] ?? null ) );
 	chk( "kill switch, real registrar, {$bm_case}: comment hooks " . ( $bm_expect['comments'] ? 'registered' : 'absent' ), is_array( $out ) && $bm_expect['comments'] === ( $out['comments'] ?? null ) );
+	chk( "kill switch, real registrar, {$bm_case}: random content filter " . ( $bm_expect['random'] ? 'registered' : 'absent' ), is_array( $out ) && $bm_expect['random'] === ( $out['random'] ?? null ) );
 }
 
 $text = (string) file_get_contents( filename: $main );

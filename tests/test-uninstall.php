@@ -54,7 +54,7 @@ chk( 'direct: nothing deleted, nothing queried', array() === $run['log'] );
 $run = jht_uninstall( 'single' );
 $log = $run['log'] ?? array();
 chk( 'single: exits 0, clean output (' . substr( string: $run['out'], offset: 0, length: 300 ) . ')', 0 === $run['exit'] && is_array( $run['log'] ) );
-chk( 'single: option deleted', array( array( 'delete_option', 1, 'jpkcom_harden_trim_settings' ) ) === jht_entries( $log, 'delete_option' ) );
+chk( 'single: settings and random content rules record deleted', array( array( 'delete_option', 1, 'jpkcom_harden_trim_settings' ), array( 'delete_option', 1, 'jpkcom_harden_trim_random_rules' ) ) === jht_entries( $log, 'delete_option' ) );
 $jht_q = jht_entries( $log, 'get_col' );
 chk( 'single: one query for leftover notice transients', 1 === count( $jht_q ) );
 chk( 'single: LIKE pattern escapes the underscores', isset( $jht_q[0][2] ) && str_contains( haystack: $jht_q[0][2], needle: "wp_options WHERE option_name LIKE '\\_transient\\_jpkcom\\_harden\\_trim\\_notice\\_%'" ) );
@@ -76,11 +76,14 @@ chk( 'multisite: every site queried, without a limit', array( array( 'get_sites'
 chk( 'multisite: switches to every site', array( array( 'switch_to_blog', 1 ), array( 'switch_to_blog', 2 ), array( 'switch_to_blog', 3 ) ) === jht_entries( $log, 'switch_to_blog' ) );
 chk( 'multisite: restores after every switch', 3 === count( jht_entries( $log, 'restore_current_blog' ) ) );
 chk(
-	'multisite: option deleted on every site',
+	'multisite: settings and random content rules record deleted on every site',
 	array(
 		array( 'delete_option', 1, 'jpkcom_harden_trim_settings' ),
+		array( 'delete_option', 1, 'jpkcom_harden_trim_random_rules' ),
 		array( 'delete_option', 2, 'jpkcom_harden_trim_settings' ),
+		array( 'delete_option', 2, 'jpkcom_harden_trim_random_rules' ),
 		array( 'delete_option', 3, 'jpkcom_harden_trim_settings' ),
+		array( 'delete_option', 3, 'jpkcom_harden_trim_random_rules' ),
 	) === jht_entries( $log, 'delete_option' )
 );
 chk(
@@ -94,7 +97,7 @@ chk(
 chk( 'multisite: updater cache transients deleted on every site', 9 === count( $jht_updater_only( jht_entries( $log, 'delete_transient' ) ) ) && array( 1, 1, 1, 2, 2, 2, 3, 3, 3 ) === array_map( callback: static fn( array $e ): int => (int) $e[1], array: $jht_updater_only( jht_entries( $log, 'delete_transient' ) ) ) );
 chk( 'multisite: network-wide updater cache deleted once, not per site', array( array( 'delete_site_transient', 1, $jht_upd ), array( 'delete_site_transient', 1, $jht_upd . '_fail' ), array( 'delete_site_transient', 1, $jht_upd . '_lock' ) ) === jht_entries( $log, 'delete_site_transient' ) );
 $jht_order = array_map( callback: static fn( array $e ): string => $e[0], array: array_values( array: array_filter( array: $log, callback: static fn( array $e ): bool => in_array( needle: $e[0], haystack: array( 'switch_to_blog', 'delete_option', 'restore_current_blog' ), strict: true ) ) ) );
-chk( 'multisite: each delete happens between switch and restore', array( 'switch_to_blog', 'delete_option', 'restore_current_blog', 'switch_to_blog', 'delete_option', 'restore_current_blog', 'switch_to_blog', 'delete_option', 'restore_current_blog' ) === $jht_order );
+chk( 'multisite: each delete happens between switch and restore', array( 'switch_to_blog', 'delete_option', 'delete_option', 'restore_current_blog', 'switch_to_blog', 'delete_option', 'delete_option', 'restore_current_blog', 'switch_to_blog', 'delete_option', 'delete_option', 'restore_current_blog' ) === $jht_order );
 
 // Source guards.
 

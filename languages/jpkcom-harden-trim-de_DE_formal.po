@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: JPKCom Harden & Trim 1.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/jpkcom-harden-"
 "trim\n"
-"POT-Creation-Date: 2026-10-21T16:18:59+02:00\n"
+"POT-Creation-Date: 2026-12-14T12:58:56+00:00\n"
 "PO-Revision-Date: 2026-10-20 12:00+0000\n"
 "Last-Translator: Jean Pierre Kolb <jpk@jpkc.com>\n"
 "Language-Team: German (Formal)\n"
@@ -20,17 +20,17 @@ msgstr ""
 "X-Domain: jpkcom-harden-trim\n"
 
 #. Plugin Name of the plugin
-#: jpkcom-harden-trim.php
+#: jpkcom-harden-trim.php:3
 msgid "JPKCom Harden & Trim"
 msgstr "JPKCom Harden & Trim"
 
 #. Plugin URI of the plugin
-#: jpkcom-harden-trim.php
+#: jpkcom-harden-trim.php:4
 msgid "https://github.com/JPKCom/jpkcom-harden-trim"
 msgstr "https://github.com/JPKCom/jpkcom-harden-trim"
 
 #. Description of the plugin
-#: jpkcom-harden-trim.php
+#: jpkcom-harden-trim.php:5
 msgid ""
 "Secure, private & lean WordPress: hardening, privacy and performance tweaks "
 "with safe defaults."
@@ -39,27 +39,27 @@ msgstr ""
 "Performance-Anpassungen mit sicheren Standardwerten."
 
 #. Author of the plugin
-#: jpkcom-harden-trim.php
+#: jpkcom-harden-trim.php:7
 msgid "Jean Pierre Kolb <jpk@jpkc.com>"
 msgstr "Jean Pierre Kolb <jpk@jpkc.com>"
 
 #. Author URI of the plugin
-#: jpkcom-harden-trim.php
+#: jpkcom-harden-trim.php:8
 msgid "https://www.jpkc.com"
 msgstr "https://www.jpkc.com"
 
-#: includes/abilities.php:192
+#: includes/abilities.php:272
 msgid ""
 "The Harden & Trim settings of this site could not be read. This is a "
 "condition on the site, not a problem with the request, so repeating the call "
 "unchanged will not help."
 msgstr ""
 
-#: includes/abilities.php:217
+#: includes/abilities.php:297
 msgid "Get the hardening status"
 msgstr ""
 
-#: includes/abilities.php:218
+#: includes/abilities.php:298
 msgid ""
 "Returns what every setting of the JPKCom Harden & Trim plugin does on this "
 "site and why: the effective value, where it comes from (default, stored on "
@@ -71,89 +71,91 @@ msgid ""
 "that a value seen on the settings page is the one in effect."
 msgstr ""
 
-#: includes/abilities.php:236
+#: includes/abilities.php:316
 msgid ""
 "The constant JPKCOM_HARDEN_TRIM_DISABLE_ALL. When active, no feature of this "
 "plugin acts, whatever the settings say."
 msgstr ""
 
-#: includes/abilities.php:246
+#: includes/abilities.php:326
 msgid ""
 "Plugin constants defined in wp-config.php with a value the plugin cannot "
 "use. They are ignored, silently on the front end."
 msgstr ""
 
-#: includes/abilities.php:250
+#: includes/abilities.php:330
 msgid ""
 "Whether the active theme is a block theme. Two settings (block_library_css, "
 "global_styles) have no effect with a block theme."
 msgstr ""
 
-#: includes/abilities.php:255
+#: includes/abilities.php:335
 msgid ""
 "Roles exempt from the role-scoped features (role_scoped true). For users "
 "holding one of them those features do not act, even where acts is true."
 msgstr ""
 
-#: includes/abilities.php:259
+#: includes/abilities.php:339
 msgid "One entry per setting, in settings-page order."
 msgstr ""
 
-#: includes/abilities.php:263
+#: includes/abilities.php:343
 msgid ""
 "Setting key, as used by the plugin constant JPKCOM_HARDEN_TRIM_<KEY> and by "
 "wp harden-trim."
 msgstr ""
 
-#: includes/abilities.php:266
+#: includes/abilities.php:346
 msgid ""
 "The plugin's effective value. For post_revisions and autosave_interval null "
 "means the WordPress default."
 msgstr ""
 
-#: includes/abilities.php:267
+#: includes/abilities.php:347
 msgid "The value stored on the settings page."
 msgstr ""
 
-#: includes/abilities.php:268
+#: includes/abilities.php:348
 msgid "The plugin default."
 msgstr ""
 
-#: includes/abilities.php:269
+#: includes/abilities.php:349
 msgid ""
 "Where the effective value comes from. core_constant: a WordPress core "
 "constant decides instead of the plugin; see core_value."
 msgstr ""
 
-#: includes/abilities.php:270
+#: includes/abilities.php:350
 msgid "The constant that locks the setting on the settings page, or null."
 msgstr ""
 
-#: includes/abilities.php:271
+#: includes/abilities.php:351
 msgid ""
 "The value of the core constant when source is core_constant, otherwise null."
 msgstr ""
 
-#: includes/abilities.php:272
+#: includes/abilities.php:352
 msgid "Whether the plugin's feature does something on this site."
 msgstr ""
 
-#: includes/abilities.php:273
+#: includes/abilities.php:353
 msgid ""
-"Why the feature does not act: kill_switch, core_constant, block_theme, "
-"unused (role list for application passwords while they are not limited by "
-"role), off. Null when it acts."
+"Why the feature does not act: kill_switch, core_constant (a WordPress core "
+"constant decides; see core_value), block_theme, plain_permalinks (the author-"
+"enumeration block needs pretty permalinks), unsupported (this WordPress "
+"version has no such feature, for example random content redirects before "
+"7.2), unused (a role list nothing reads right now), off. Null when it acts."
 msgstr ""
 
-#: includes/abilities.php:274
+#: includes/abilities.php:354
 msgid "Whether users holding an exempt role are spared this feature."
 msgstr ""
 
-#: includes/abilities.php:310
+#: includes/abilities.php:390
 msgid "JPKCom Site"
 msgstr ""
 
-#: includes/abilities.php:311
+#: includes/abilities.php:391
 msgid "Read-only access to how the JPKCom plugins configure this site."
 msgstr ""
 
@@ -298,30 +300,34 @@ msgid "Disable REST API JSONP"
 msgstr "REST-API-JSONP deaktivieren"
 
 #: includes/admin-page.php:83
+msgid "Disable random content redirects"
+msgstr "Zufalls-Weiterleitungen deaktivieren"
+
+#: includes/admin-page.php:84
 msgid "Disable the file editors"
 msgstr "Datei-Editoren deaktivieren"
 
-#: includes/admin-page.php:84
+#: includes/admin-page.php:85
 msgid "Application passwords"
 msgstr "Anwendungspasswörter"
 
-#: includes/admin-page.php:85
+#: includes/admin-page.php:86
 msgid "Roles allowed to use application passwords"
 msgstr "Rollen, die Anwendungspasswörter nutzen dürfen"
 
-#: includes/admin-page.php:86
+#: includes/admin-page.php:87
 msgid "Disable XML-RPC"
 msgstr "XML-RPC deaktivieren"
 
-#: includes/admin-page.php:87
+#: includes/admin-page.php:88
 msgid "Disable comments"
 msgstr "Kommentare deaktivieren"
 
-#: includes/admin-page.php:88
+#: includes/admin-page.php:89
 msgid "Roles exempt from the role-scoped features"
 msgstr "Von den rollenbezogenen Funktionen ausgenommene Rollen"
 
-#: includes/admin-page.php:107
+#: includes/admin-page.php:108
 msgid ""
 "Removes the emoji detection script and styles from the front end, embeds and "
 "admin, and stops emoji from being turned into images in feeds and e-mails. "
@@ -332,7 +338,7 @@ msgstr ""
 "Emojis in Feeds und E-Mails in Bilder umgewandelt werden. Emojis werden "
 "weiterhin als Zeichen des Geräts der Besucher angezeigt."
 
-#: includes/admin-page.php:108
+#: includes/admin-page.php:109
 msgid ""
 "Links from one of your posts to another no longer send a pingback to your "
 "own site."
@@ -340,7 +346,7 @@ msgstr ""
 "Links von einem Ihrer Beiträge zu einem anderen senden keinen Pingback mehr "
 "an Ihre eigene Website."
 
-#: includes/admin-page.php:109
+#: includes/admin-page.php:110
 msgid ""
 "Front end only: the ver= value on script and style URLs reveals plugin and "
 "WordPress versions. A hash hides them and keeps cache busting after updates. "
@@ -353,7 +359,7 @@ msgstr ""
 "behalten Besucher nach Updates möglicherweise veraltetes CSS und JavaScript "
 "aus dem Browser-Cache."
 
-#: includes/admin-page.php:110
+#: includes/admin-page.php:111
 msgid ""
 "Your posts can no longer be embedded on other sites, and links to other "
 "WordPress sites are no longer turned into embedded frames; providers such as "
@@ -366,7 +372,7 @@ msgstr ""
 "Bestehende Einbettungen anderer WordPress-Websites erscheinen als einfaches "
 "Zitat mit Link."
 
-#: includes/admin-page.php:111
+#: includes/admin-page.php:112
 msgid ""
 "Removes the comment reply script from the front end. Warning: the reply link "
 "then reloads the page instead of moving the comment form below the comment."
@@ -375,7 +381,7 @@ msgstr ""
 "Antworten-Link lädt dann die Seite neu, statt das Kommentarformular unter "
 "den Kommentar zu verschieben."
 
-#: includes/admin-page.php:112
+#: includes/admin-page.php:113
 msgid ""
 "Removes the Dashicons icon font for logged-out visitors; logged-in users "
 "keep it for the toolbar. Warning: themes or plugins that use Dashicons on "
@@ -385,7 +391,7 @@ msgstr ""
 "angemeldete Benutzer behalten sie für die Werkzeugleiste. Warnung: Themes "
 "oder Plugins, die Dashicons im Frontend verwenden, verlieren ihre Icons."
 
-#: includes/admin-page.php:113
+#: includes/admin-page.php:114
 msgid ""
 "Removes the core block styles on classic themes. Warning: blocks in posts "
 "and pages lose their styling unless the theme styles them itself."
@@ -394,7 +400,7 @@ msgstr ""
 "in Beiträgen und Seiten verlieren ihre Gestaltung, sofern das Theme sie "
 "nicht selbst gestaltet."
 
-#: includes/admin-page.php:114
+#: includes/admin-page.php:115
 msgid ""
 "Removes the global styles CSS (colour, font size and spacing presets) and "
 "the block supports CSS on classic themes. Warning: colours, font sizes and "
@@ -407,7 +413,7 @@ msgstr ""
 "und Abstände werden nicht mehr angezeigt, und Block-Layouts wie Spalten, "
 "Zeilen und Gruppen verlieren ihre Anordnung."
 
-#: includes/admin-page.php:115
+#: includes/admin-page.php:116
 msgid ""
 "Heartbeat is the regular check-in of an open admin screen with the server. "
 "Optimized keeps every Heartbeat feature at the longest safe interval. "
@@ -422,7 +428,7 @@ msgstr ""
 "klassischen Editor und die Erneuerung von Nonces auf lange geöffneten "
 "Bildschirmen."
 
-#: includes/admin-page.php:116
+#: includes/admin-page.php:117
 msgid ""
 "How many revisions WordPress keeps per post; Site Editor templates, template "
 "parts, global styles and navigation keep their full history. Warning: with a "
@@ -435,7 +441,7 @@ msgstr ""
 "Revisionen beim nächsten Speichern eines geänderten Beitrags gelöscht; 0 "
 "verhindert neue Revisionen, behält aber vorhandene."
 
-#: includes/admin-page.php:117
+#: includes/admin-page.php:118
 msgid ""
 "How often the editor autosaves a post; WordPress autosaves every 60 seconds. "
 "A longer interval means more unsaved work can be lost if the browser crashes."
@@ -444,14 +450,14 @@ msgstr ""
 "alle 60 Sekunden. Ein längeres Intervall bedeutet, dass bei einem "
 "Browserabsturz mehr nicht gespeicherte Arbeit verloren gehen kann."
 
-#: includes/admin-page.php:118
+#: includes/admin-page.php:119
 msgid ""
 "Removes the ?p=123 shortlink from the page head and the Link HTTP header."
 msgstr ""
 "Entfernt den ?p=123-Shortlink aus dem Seitenkopf und aus dem HTTP-Header "
 "„Link“."
 
-#: includes/admin-page.php:119
+#: includes/admin-page.php:120
 msgid ""
 "Removes the Really Simple Discovery link to xmlrpc.php, which only old "
 "blogging clients use."
@@ -459,7 +465,7 @@ msgstr ""
 "Entfernt den Really-Simple-Discovery-Link zu xmlrpc.php, den nur alte "
 "Blogging-Clients verwenden."
 
-#: includes/admin-page.php:120
+#: includes/admin-page.php:121
 msgid ""
 "Removes the REST API discovery links from the page head and the Link HTTP "
 "header; the REST API itself keeps working."
@@ -467,7 +473,7 @@ msgstr ""
 "Entfernt die REST-API-Discovery-Links aus dem Seitenkopf und aus dem HTTP-"
 "Header „Link“; die REST-API selbst funktioniert weiterhin."
 
-#: includes/admin-page.php:121
+#: includes/admin-page.php:122
 msgid ""
 "Removes the feed links from the page head; the feeds themselves stay "
 "available. Warning: feed readers can no longer find your feeds from the site "
@@ -477,7 +483,7 @@ msgstr ""
 "verfügbar. Warnung: Feed-Reader können Ihre Feeds nicht mehr allein anhand "
 "der Website-Adresse finden."
 
-#: includes/admin-page.php:122
+#: includes/admin-page.php:123
 msgid ""
 "Removes the WordPress version from the generator tag in the page head, feeds "
 "and exports."
@@ -485,7 +491,7 @@ msgstr ""
 "Entfernt die WordPress-Version aus dem Generator-Tag im Seitenkopf, in Feeds "
 "und in Exporten."
 
-#: includes/admin-page.php:123
+#: includes/admin-page.php:124
 msgid ""
 "Logged-out visitors requesting ?author=N get a 404 instead of a redirect "
 "that reveals the author's user name. Only with pretty permalinks."
@@ -494,7 +500,7 @@ msgstr ""
 "Fehler statt einer Weiterleitung, die den Benutzernamen des Autors verrät. "
 "Nur mit schönen Permalinks."
 
-#: includes/admin-page.php:124
+#: includes/admin-page.php:125
 msgid ""
 "The REST API user list answers unauthenticated requests with 401, so user "
 "names cannot be listed anonymously."
@@ -502,7 +508,7 @@ msgstr ""
 "Die REST-API-Benutzerliste beantwortet nicht authentifizierte Anfragen mit "
 "401, sodass Benutzernamen nicht anonym aufgelistet werden können."
 
-#: includes/admin-page.php:125
+#: includes/admin-page.php:126
 msgid ""
 "Embeds of your posts show the site name and address instead of the author's "
 "name and profile address."
@@ -510,11 +516,11 @@ msgstr ""
 "Einbettungen Ihrer Beiträge zeigen den Namen und die Adresse der Website "
 "statt des Namens und der Profiladresse des Autors."
 
-#: includes/admin-page.php:126
+#: includes/admin-page.php:127
 msgid "Removes the user sitemap from the WordPress sitemaps."
 msgstr "Entfernt die Benutzer-Sitemap aus den WordPress-Sitemaps."
 
-#: includes/admin-page.php:127
+#: includes/admin-page.php:128
 msgid ""
 "Stops the dashboard from sending your browser's user agent and the site "
 "address to WordPress.org to check whether the browser is outdated. The PHP "
@@ -524,7 +530,7 @@ msgstr ""
 "Adresse an WordPress.org sendet, um zu prüfen, ob der Browser veraltet ist. "
 "Die PHP-Versionsprüfung bleibt bestehen."
 
-#: includes/admin-page.php:128
+#: includes/admin-page.php:129
 msgid ""
 "Removes the WordPress Events and News dashboard widget, which sends an "
 "anonymised IP address, locale and timezone to WordPress.org."
@@ -533,7 +539,7 @@ msgstr ""
 "das eine anonymisierte IP-Adresse, die Sprache und die Zeitzone an WordPress."
 "org sendet."
 
-#: includes/admin-page.php:129
+#: includes/admin-page.php:130
 msgid ""
 "Shows a neutral avatar from this plugin instead of loading Gravatar, so no e-"
 "mail hash goes to a third party. Warning: pictures your users and commenters "
@@ -544,7 +550,7 @@ msgstr ""
 "und Kommentierenden bei Gravatar eingerichtet haben, werden nicht mehr "
 "angezeigt."
 
-#: includes/admin-page.php:130
+#: includes/admin-page.php:131
 msgid ""
 "Stores new comments with a shortened IP address (IPv4 /24, IPv6 /48) and "
 "without the browser user agent; spam plugins still see the full address. "
@@ -559,7 +565,7 @@ msgstr ""
 "Prüfung auf Kommentarflut arbeitet dann pro Netz, sodass Gäste aus demselben "
 "Netz gemeinsam gebremst werden können."
 
-#: includes/admin-page.php:131
+#: includes/admin-page.php:132
 msgid ""
 "YouTube embeds use youtube-nocookie.com and Vimeo embeds get dnt=1. This is "
 "not a consent solution."
@@ -567,7 +573,7 @@ msgstr ""
 "YouTube-Einbettungen verwenden youtube-nocookie.com, und Vimeo-Einbettungen "
 "erhalten dnt=1. Das ist keine Einwilligungslösung."
 
-#: includes/admin-page.php:132
+#: includes/admin-page.php:133
 msgid ""
 "The block editor no longer loads the block directory, remote core patterns, "
 "the Openverse media category or the Google Fonts collection. Warning: "
@@ -578,7 +584,7 @@ msgstr ""
 "Muster, die Ihr Theme aus dem WordPress.org-Musterverzeichnis bezieht, "
 "verschwinden."
 
-#: includes/admin-page.php:133
+#: includes/admin-page.php:134
 msgid ""
 "Turns off the AI client built into WordPress, and with it every feature that "
 "relies on it."
@@ -586,7 +592,7 @@ msgstr ""
 "Schaltet den in WordPress integrierten KI-Client ab und damit jede Funktion, "
 "die darauf beruht."
 
-#: includes/admin-page.php:134
+#: includes/admin-page.php:135
 msgid ""
 "Unknown user name, unknown e-mail address and wrong password all show the "
 "same message, so the login form does not reveal which accounts exist. "
@@ -596,7 +602,7 @@ msgstr ""
 "zeigen dieselbe Meldung, sodass das Anmeldeformular nicht verrät, welche "
 "Konten existieren. Meldungen anderer Plugins bleiben erhalten."
 
-#: includes/admin-page.php:135
+#: includes/admin-page.php:136
 msgid ""
 "Removes the X-Powered-By header (PHP version) on the front end and the X-"
 "Redirect-By header from redirects."
@@ -604,7 +610,7 @@ msgstr ""
 "Entfernt den Header X-Powered-By (PHP-Version) im Frontend und den Header X-"
 "Redirect-By bei Weiterleitungen."
 
-#: includes/admin-page.php:136
+#: includes/admin-page.php:137
 msgid ""
 "Stops browsers from treating a file as a different type than the server "
 "declares."
@@ -612,7 +618,7 @@ msgstr ""
 "Verhindert, dass Browser eine Datei als anderen Typ behandeln, als der "
 "Server angibt."
 
-#: includes/admin-page.php:137
+#: includes/admin-page.php:138
 msgid ""
 "Other sites only see your domain, not the full page address, when visitors "
 "follow a link. This is what current browsers do anyway."
@@ -620,7 +626,7 @@ msgstr ""
 "Andere Websites sehen nur Ihre Domain, nicht die vollständige Seitenadresse, "
 "wenn Besucher einem Link folgen. Das tun aktuelle Browser ohnehin."
 
-#: includes/admin-page.php:138
+#: includes/admin-page.php:139
 msgid ""
 "Other sites can no longer show your pages in a frame, which protects against "
 "clickjacking; WordPress embeds keep working. Warning: tools on other domains "
@@ -631,7 +637,7 @@ msgstr ""
 "Warnung: Werkzeuge auf anderen Domains, die Ihre Website in einem Frame "
 "anzeigen, funktionieren nicht mehr."
 
-#: includes/admin-page.php:139
+#: includes/admin-page.php:140
 msgid ""
 "Your pages and the frames in them can no longer ask for camera, microphone "
 "or location access. Warning: embedded maps, video calls or forms that need "
@@ -642,7 +648,7 @@ msgstr ""
 "Videoanrufe oder Formulare, die eines davon benötigen, funktionieren nicht "
 "mehr."
 
-#: includes/admin-page.php:140
+#: includes/admin-page.php:141
 msgid ""
 "Tells browsers to reach this domain only over HTTPS for one year; sent only "
 "on HTTPS requests. Warning: a browser that has seen it refuses plain HTTP "
@@ -655,7 +661,7 @@ msgstr ""
 "haben — nutzen Sie ihn nur, wenn HTTPS auf dieser Domain dauerhaft "
 "funktioniert."
 
-#: includes/admin-page.php:141
+#: includes/admin-page.php:142
 msgid ""
 "Turns off the _jsonp parameter of the REST API, an old cross-domain "
 "technique."
@@ -663,7 +669,31 @@ msgstr ""
 "Schaltet den Parameter _jsonp der REST-API ab, eine alte domainübergreifende "
 "Technik."
 
-#: includes/admin-page.php:142
+#: includes/admin-page.php:143
+msgid ""
+"Turns off the redirect to a random post that WordPress 7.2 added: /random/ "
+"(in the site language, /zufall/ in German), the same path in front of "
+"archives, and the ?random parameter on archive URLs. The paths then answer "
+"like any unknown URL and the parameter is ignored. Every such request "
+"bypasses page caches and, without a persistent object cache, can make the "
+"database read every post of a small archive in random order. On by default "
+"and in every preset, so applying a preset switches it back on; to keep it "
+"off for good, set JPKCOM_HARDEN_TRIM_RANDOM_CONTENT to false in wp-config."
+"php. Has no effect before WordPress 7.2."
+msgstr ""
+"Schaltet die Weiterleitung auf einen zufälligen Beitrag ab, die WordPress "
+"7.2 eingeführt hat: /random/ (in der Sprache der Website, auf Deutsch /"
+"zufall/), denselben Pfad vor Archiven und den Parameter ?random an Archiv-"
+"URLs. Die Pfade antworten dann wie jede unbekannte URL, der Parameter wird "
+"ignoriert. Jede solche Anfrage umgeht Seiten-Caches und kann ohne "
+"persistenten Objekt-Cache die Datenbank dazu bringen, alle Beiträge eines "
+"kleinen Archivs in zufälliger Reihenfolge zu lesen. Standardmäßig und in "
+"jeder Voreinstellung aktiv, daher schaltet das Anwenden einer Voreinstellung "
+"die Sperre wieder ein; um sie dauerhaft auszuschalten, setzen Sie "
+"JPKCOM_HARDEN_TRIM_RANDOM_CONTENT in der wp-config.php auf false. Ohne "
+"Wirkung vor WordPress 7.2."
+
+#: includes/admin-page.php:144
 msgid ""
 "Removes the theme and plugin file editors, so a taken-over admin account "
 "cannot change PHP code there. Warning: theme and plugin files then have to "
@@ -674,7 +704,7 @@ msgstr ""
 "Plugin-Dateien müssen dann auf anderem Weg bearbeitet werden, zum Beispiel "
 "über SFTP."
 
-#: includes/admin-page.php:143
+#: includes/admin-page.php:145
 msgid ""
 "Application passwords let external tools sign in through the REST API. "
 "Warning: MCP and Abilities API clients, the WordPress mobile app and "
@@ -685,7 +715,7 @@ msgstr ""
 "Mobilgeräte und Integrationen, die sie nutzen, funktionieren für Benutzer, "
 "die den Zugriff verlieren, nicht mehr."
 
-#: includes/admin-page.php:144
+#: includes/admin-page.php:146
 msgid ""
 "Only used when application passwords are limited to selected roles. With no "
 "role selected, nobody can use them, administrators included."
@@ -694,7 +724,7 @@ msgstr ""
 "beschränkt sind. Ist keine Rolle ausgewählt, kann sie niemand verwenden, "
 "auch keine Administratoren."
 
-#: includes/admin-page.php:145
+#: includes/admin-page.php:147
 msgid ""
 "Answers requests to xmlrpc.php with a 403 error and stops advertising the "
 "endpoint; trackbacks are refused too. On by default and in every preset, so "
@@ -710,7 +740,7 @@ msgstr ""
 "Warnung: Jetpack, die WordPress-Apps für Mobilgeräte und eingehende "
 "Pingbacks funktionieren dann nicht mehr."
 
-#: includes/admin-page.php:146
+#: includes/admin-page.php:148
 msgid ""
 "Closes comments, pings and trackbacks on every post type and hides existing "
 "comments (they are not deleted). The Comments screen, menu, comment counts "
@@ -723,7 +753,7 @@ msgstr ""
 "verschwinden, und die REST-Kommentarrouten antworten mit 404. Die "
 "Anmerkungen im Block-Editor funktionieren weiterhin."
 
-#: includes/admin-page.php:147
+#: includes/admin-page.php:149
 msgid ""
 "Logged-in users with one of these roles get the unchanged site for the "
 "features listed below. By default no role is exempt."
@@ -732,7 +762,7 @@ msgstr ""
 "aufgeführten Funktionen die unveränderte Website. Standardmäßig ist keine "
 "Rolle ausgenommen."
 
-#: includes/admin-page.php:171
+#: includes/admin-page.php:173
 msgid ""
 "XML-RPC is already disabled by the JPKCom Disable XML-RPC plugin, so this "
 "switch is not needed while that plugin is active."
@@ -740,7 +770,7 @@ msgstr ""
 "XML-RPC ist bereits durch das Plugin JPKCom Disable XML-RPC deaktiviert, "
 "daher wird dieser Schalter nicht benötigt, solange dieses Plugin aktiv ist."
 
-#: includes/admin-page.php:175
+#: includes/admin-page.php:177
 msgid ""
 "Comments are already disabled by the JPKCom Disable Comments plugin, so this "
 "switch is not needed while that plugin is active."
@@ -749,109 +779,109 @@ msgstr ""
 "deaktiviert, daher wird dieser Schalter nicht benötigt, solange dieses "
 "Plugin aktiv ist."
 
-#: includes/admin-page.php:196
+#: includes/admin-page.php:198
 msgid "WordPress default"
 msgstr "WordPress-Standard"
 
-#: includes/admin-page.php:200
+#: includes/admin-page.php:202
 msgid "On"
 msgstr "Ein"
 
-#: includes/admin-page.php:200
+#: includes/admin-page.php:202
 msgid "Off"
 msgstr "Aus"
 
 #. translators: %d: number of minutes.
-#: includes/admin-page.php:207
+#: includes/admin-page.php:209
 #, php-format
 msgid "%d minute"
 msgid_plural "%d minutes"
 msgstr[0] "%d Minute"
 msgstr[1] "%d Minuten"
 
-#: includes/admin-page.php:211
+#: includes/admin-page.php:213
 msgid "0 (no new revisions)"
 msgstr "0 (keine neuen Revisionen)"
 
-#: includes/admin-page.php:215
+#: includes/admin-page.php:217
 msgid "Keep"
 msgstr "Beibehalten"
 
-#: includes/admin-page.php:216
+#: includes/admin-page.php:218
 msgid "Replace with a hash"
 msgstr "Durch einen Hash ersetzen"
 
-#: includes/admin-page.php:217
+#: includes/admin-page.php:219
 msgid "Remove"
 msgstr "Entfernen"
 
-#: includes/admin-page.php:218 includes/admin-page.php:221
+#: includes/admin-page.php:220 includes/admin-page.php:223
 msgid "Unchanged"
 msgstr "Unverändert"
 
-#: includes/admin-page.php:219
+#: includes/admin-page.php:221
 msgid "Optimized (every 120 seconds)"
 msgstr "Optimiert (alle 120 Sekunden)"
 
-#: includes/admin-page.php:220
+#: includes/admin-page.php:222
 msgid "Disabled"
 msgstr "Deaktiviert"
 
-#: includes/admin-page.php:222
+#: includes/admin-page.php:224
 msgid "Disabled for everyone"
 msgstr "Für alle deaktiviert"
 
-#: includes/admin-page.php:223
+#: includes/admin-page.php:225
 msgid "Only for the roles selected below"
 msgstr "Nur für die unten ausgewählten Rollen"
 
-#: includes/admin-page.php:244
+#: includes/admin-page.php:246
 msgid "Settings saved."
 msgstr "Einstellungen gespeichert."
 
-#: includes/admin-page.php:245
+#: includes/admin-page.php:247
 msgid "Preset applied."
 msgstr "Voreinstellung angewendet."
 
-#: includes/admin-page.php:246
+#: includes/admin-page.php:248
 msgid "Settings imported."
 msgstr "Einstellungen importiert."
 
-#: includes/admin-page.php:247
+#: includes/admin-page.php:249
 msgid "The import failed. No settings were changed."
 msgstr "Der Import ist fehlgeschlagen. Es wurden keine Einstellungen geändert."
 
-#: includes/admin-page.php:248
+#: includes/admin-page.php:250
 msgid "Nothing changed."
 msgstr "Nichts geändert."
 
-#: includes/admin-page.php:382 includes/admin-page.php:426
-#: includes/admin-page.php:1130 includes/import-export.php:308
+#: includes/admin-page.php:384 includes/admin-page.php:428
+#: includes/admin-page.php:1132 includes/import-export.php:308
 msgid "Sorry, you are not allowed to change these settings."
 msgstr "Sie dürfen diese Einstellungen leider nicht ändern."
 
-#: includes/admin-page.php:467 includes/admin-page.php:468
-#: includes/admin-page.php:1166
+#: includes/admin-page.php:469 includes/admin-page.php:470
+#: includes/admin-page.php:1168
 msgid "Harden & Trim"
 msgstr "Harden & Trim"
 
-#: includes/admin-page.php:528
+#: includes/admin-page.php:530
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: includes/admin-page.php:574
+#: includes/admin-page.php:576
 msgid "none"
 msgstr "keine"
 
 #. translators: %d: number of seconds.
-#: includes/admin-page.php:656
+#: includes/admin-page.php:658
 #, php-format
 msgid "%d second"
 msgid_plural "%d seconds"
 msgstr[0] "%d Sekunde"
 msgstr[1] "%d Sekunden"
 
-#: includes/admin-page.php:703
+#: includes/admin-page.php:705
 msgid ""
 "JPKCOM_HARDEN_TRIM_DISABLE_ALL is set in wp-config.php: no feature is "
 "active. Settings can still be changed and take effect once the constant is "
@@ -862,7 +892,7 @@ msgstr ""
 "sobald die Konstante entfernt wird."
 
 #. translators: %s: comma-separated constant names.
-#: includes/admin-page.php:710
+#: includes/admin-page.php:712
 #, php-format
 msgid ""
 "These constants in wp-config.php have an invalid value and are ignored: %s"
@@ -870,7 +900,7 @@ msgstr ""
 "Diese Konstanten in der wp-config.php haben einen ungültigen Wert und werden "
 "ignoriert: %s"
 
-#: includes/admin-page.php:716
+#: includes/admin-page.php:718
 msgid ""
 "Application passwords are limited to selected roles, but no role is "
 "selected: nobody can use them, administrators included."
@@ -880,32 +910,32 @@ msgstr ""
 "Administratoren."
 
 #. translators: 1: number of imported values that were applied, 2: number of rejected entries.
-#: includes/admin-page.php:761
+#: includes/admin-page.php:763
 #, php-format
 msgid "%1$d applied, %2$d rejected."
 msgstr "%1$d angewendet, %2$d abgelehnt."
 
-#: includes/admin-page.php:765
+#: includes/admin-page.php:767
 msgid "Changed:"
 msgstr "Geändert:"
 
-#: includes/admin-page.php:766
+#: includes/admin-page.php:768
 msgid "Rejected:"
 msgstr "Abgelehnt:"
 
-#: includes/admin-page.php:767
+#: includes/admin-page.php:769
 msgid "Stored, but a wp-config.php constant still wins:"
 msgstr ""
 "Gespeichert, aber eine Konstante in der wp-config.php hat weiterhin Vorrang:"
 
 #. translators: 1: setting label, 2: rejected value such as a role slug.
-#: includes/admin-page.php:786
+#: includes/admin-page.php:788
 #, php-format
 msgid "%1$s (%2$s)"
 msgstr "%1$s (%2$s)"
 
 #. translators: %d: number of further entries not listed.
-#: includes/admin-page.php:796
+#: includes/admin-page.php:798
 #, php-format
 msgid "and %d more"
 msgid_plural "and %d more"
@@ -913,39 +943,39 @@ msgstr[0] "und %d weiterer"
 msgstr[1] "und %d weitere"
 
 #. translators: %d: number of settings that changed.
-#: includes/admin-page.php:807
+#: includes/admin-page.php:809
 #, php-format
 msgid "%d setting changed."
 msgid_plural "%d settings changed."
 msgstr[0] "%d Einstellung geändert."
 msgstr[1] "%d Einstellungen geändert."
 
-#: includes/admin-page.php:924
+#: includes/admin-page.php:926
 msgid "Changes appearance"
 msgstr "Verändert das Erscheinungsbild"
 
-#: includes/admin-page.php:928
+#: includes/admin-page.php:930
 msgid "Affects editors"
 msgstr "Betrifft Redakteure"
 
-#: includes/admin-page.php:932
+#: includes/admin-page.php:934
 msgid "Not available with block themes"
 msgstr "Mit Block-Themes nicht verfügbar"
 
-#: includes/admin-page.php:936
+#: includes/admin-page.php:938
 msgid "Locked by wp-config.php"
 msgstr "Durch wp-config.php gesperrt"
 
-#: includes/admin-page.php:940
+#: includes/admin-page.php:942
 msgid "Changed by a filter"
 msgstr "Durch einen Filter geändert"
 
-#: includes/admin-page.php:968
+#: includes/admin-page.php:970
 msgid "Set in wp-config.php:"
 msgstr "In der wp-config.php gesetzt:"
 
 #. translators: 1: this plugin's constant, such as JPKCOM_HARDEN_TRIM_FILE_EDIT, 2: core constant, such as DISALLOW_FILE_EDIT.
-#: includes/admin-page.php:973
+#: includes/admin-page.php:975
 #, php-format
 msgid "%1$s is ignored: %2$s is set as well, and WordPress follows it."
 msgstr ""
@@ -953,7 +983,7 @@ msgstr ""
 "Konstante."
 
 #. translators: %s: the value in effect, such as On, Off or a list of roles.
-#: includes/admin-page.php:983
+#: includes/admin-page.php:985
 #, php-format
 msgid ""
 "The jpkcom_harden_trim_settings filter changes this setting; in effect: %s. "
@@ -962,7 +992,7 @@ msgstr ""
 "Der Filter jpkcom_harden_trim_settings ändert diese Einstellung; wirksam "
 "ist: %s. Das Formular zeigt und speichert den gespeicherten Wert."
 
-#: includes/admin-page.php:989
+#: includes/admin-page.php:991
 msgid ""
 "The active theme is a block theme, so this setting has no effect and cannot "
 "be changed."
@@ -970,15 +1000,15 @@ msgstr ""
 "Das aktive Theme ist ein Block-Theme, daher hat diese Einstellung keine "
 "Wirkung und lässt sich nicht ändern."
 
-#: includes/admin-page.php:1023
+#: includes/admin-page.php:1025
 msgid "The role exemption applies to"
 msgstr "Die Rollenausnahme gilt für"
 
-#: includes/admin-page.php:1029
+#: includes/admin-page.php:1031
 msgid "Global — role exemption does not apply"
 msgstr "Global — Rollenausnahme gilt nicht"
 
-#: includes/admin-page.php:1030
+#: includes/admin-page.php:1032
 msgid ""
 "These features act on cron jobs, anonymous visitors, HTTP headers or "
 "constants, where a role cannot be taken into account."
@@ -986,43 +1016,44 @@ msgstr ""
 "Diese Funktionen wirken auf Cron-Jobs, anonyme Besucher, HTTP-Header oder "
 "Konstanten, wo eine Rolle nicht berücksichtigt werden kann."
 
-#: includes/admin-page.php:1053
+#: includes/admin-page.php:1055
 msgid "Harmless"
 msgstr "Unbedenklich"
 
-#: includes/admin-page.php:1054
+#: includes/admin-page.php:1056
 msgid "Recommended"
 msgstr "Empfohlen"
 
-#: includes/admin-page.php:1055
+#: includes/admin-page.php:1057
 msgid "Strict"
 msgstr "Streng"
 
-#: includes/admin-page.php:1083
+#: includes/admin-page.php:1085
 msgid ""
 "The defaults: nothing that changes how the site looks or how editors work. "
-"XML-RPC is disabled, as in every preset."
+"XML-RPC and random content redirects are disabled, as in every preset."
 msgstr ""
 "Die Standardwerte: nichts, was das Aussehen der Website oder die Arbeit der "
-"Redakteure verändert. XML-RPC ist deaktiviert, wie in jeder Voreinstellung."
+"Redakteure verändert. XML-RPC und Zufalls-Weiterleitungen sind deaktiviert, "
+"wie in jeder Voreinstellung."
 
 #. translators: %s: comma-separated settings.
-#: includes/admin-page.php:1085
+#: includes/admin-page.php:1087
 #, php-format
 msgid "Harmless, plus: %s."
 msgstr "Unbedenklich, zusätzlich: %s."
 
 #. translators: %s: comma-separated settings.
-#: includes/admin-page.php:1087
+#: includes/admin-page.php:1089
 #, php-format
 msgid "Recommended, plus: %s."
 msgstr "Empfohlen, zusätzlich: %s."
 
-#: includes/admin-page.php:1090
+#: includes/admin-page.php:1092
 msgid "Presets"
 msgstr "Voreinstellungen"
 
-#: includes/admin-page.php:1091
+#: includes/admin-page.php:1093
 msgid ""
 "A preset sets every setting it manages at once and is saved immediately. "
 "Settings locked by wp-config.php stay as they are."
@@ -1032,45 +1063,46 @@ msgstr ""
 "bleiben unverändert."
 
 #. translators: %s: comma-separated settings.
-#: includes/admin-page.php:1093
+#: includes/admin-page.php:1095
 #, php-format
 msgid "No preset ever touches: %s."
 msgstr "Keine Voreinstellung ändert jemals: %s."
 
 #. translators: 1: preset name, 2: comma-separated settings.
-#: includes/admin-page.php:1107
+#: includes/admin-page.php:1109
 #, php-format
 msgid ""
 "Apply the preset \"%1$s\"? Every setting the presets manage is overwritten, "
 "except settings locked by wp-config.php; this also switches XML-RPC blocking "
-"back on unless a wp-config.php constant keeps it off. No preset ever "
-"touches: %2$s."
+"and the random content block back on unless a wp-config.php constant keeps "
+"them off. No preset ever touches: %2$s."
 msgstr ""
 "Voreinstellung „%1$s“ anwenden? Alle von den Voreinstellungen verwalteten "
 "Einstellungen werden überschrieben, außer durch wp-config.php gesperrte "
-"Einstellungen; dabei wird auch die XML-RPC-Sperre wieder eingeschaltet, "
-"sofern keine Konstante in der wp-config.php sie ausgeschaltet hält. Keine "
-"Voreinstellung ändert jemals: %2$s."
+"Einstellungen; dabei werden auch die XML-RPC-Sperre und die Sperre der "
+"Zufalls-Weiterleitungen wieder eingeschaltet, sofern keine Konstante in der "
+"wp-config.php sie ausgeschaltet hält. Keine Voreinstellung ändert jemals: "
+"%2$s."
 
 #. translators: %s: preset name.
-#: includes/admin-page.php:1110
+#: includes/admin-page.php:1112
 #, php-format
 msgid "Apply %s"
 msgstr "%s anwenden"
 
-#: includes/admin-page.php:1144
+#: includes/admin-page.php:1146
 msgid "Performance"
 msgstr "Performance"
 
-#: includes/admin-page.php:1145
+#: includes/admin-page.php:1147
 msgid "Load less on every page."
 msgstr "Auf jeder Seite weniger laden."
 
-#: includes/admin-page.php:1148
+#: includes/admin-page.php:1150
 msgid "Clean up <head>"
 msgstr "<head> aufräumen"
 
-#: includes/admin-page.php:1149
+#: includes/admin-page.php:1151
 msgid ""
 "Remove links and tags from the page head that mainly reveal information. "
 "These apply to everyone."
@@ -1078,22 +1110,22 @@ msgstr ""
 "Entfernt Links und Tags aus dem Seitenkopf, die vor allem Informationen "
 "preisgeben. Diese gelten für alle."
 
-#: includes/admin-page.php:1152
+#: includes/admin-page.php:1154
 msgid "Privacy"
 msgstr "Datenschutz"
 
-#: includes/admin-page.php:1153
+#: includes/admin-page.php:1155
 msgid ""
 "Send less data to third parties and reveal less about the site and its users."
 msgstr ""
 "Weniger Daten an Dritte senden und weniger über die Website und ihre "
 "Benutzer preisgeben."
 
-#: includes/admin-page.php:1156
+#: includes/admin-page.php:1158
 msgid "Security"
 msgstr "Sicherheit"
 
-#: includes/admin-page.php:1157
+#: includes/admin-page.php:1159
 msgid ""
 "Security headers are sent by PHP on front-end pages. A header that WordPress "
 "or another plugin already set in PHP is left alone, but headers added by the "
@@ -1109,11 +1141,11 @@ msgstr ""
 "Cache ausgelieferte Seiten tragen die Header aus PHP möglicherweise gar "
 "nicht."
 
-#: includes/admin-page.php:1160
+#: includes/admin-page.php:1162
 msgid "Roles"
 msgstr "Rollen"
 
-#: includes/admin-page.php:1161
+#: includes/admin-page.php:1163
 msgid ""
 "Exempt roles see the site without the role-scoped features, for example to "
 "compare or to debug."
@@ -1121,27 +1153,27 @@ msgstr ""
 "Ausgenommene Rollen sehen die Website ohne die rollenbezogenen Funktionen, "
 "zum Beispiel zum Vergleichen oder zur Fehlersuche."
 
-#: includes/admin-page.php:1170
+#: includes/admin-page.php:1172
 msgid ""
 "Hardening, privacy and performance switches. The defaults change nothing "
 "visible; everything with a known side effect is off and says so, except XML-"
-"RPC, which is blocked from the start. A constant in wp-config.php "
-"(JPKCOM_HARDEN_TRIM_ followed by the setting key in capitals) overrides a "
-"setting and locks it here."
+"RPC and random content redirects, which are blocked from the start. A "
+"constant in wp-config.php (JPKCOM_HARDEN_TRIM_ followed by the setting key "
+"in capitals) overrides a setting and locks it here."
 msgstr ""
 "Schalter für Härtung, Datenschutz und Performance. Die Standardwerte ändern "
 "nichts Sichtbares; alles mit bekannter Nebenwirkung ist ausgeschaltet und "
-"weist darauf hin, außer XML-RPC, das von Anfang an gesperrt ist. Eine "
-"Konstante in der wp-config.php (JPKCOM_HARDEN_TRIM_ gefolgt vom "
-"Einstellungsschlüssel in Großbuchstaben) überschreibt eine Einstellung und "
-"sperrt sie hier."
+"weist darauf hin, außer XML-RPC und Zufalls-Weiterleitungen, die von Anfang "
+"an gesperrt sind. Eine Konstante in der wp-config.php (JPKCOM_HARDEN_TRIM_ "
+"gefolgt vom Einstellungsschlüssel in Großbuchstaben) überschreibt eine "
+"Einstellung und sperrt sie hier."
 
-#: includes/admin-page.php:1194
+#: includes/admin-page.php:1196
 msgid "Save Changes"
 msgstr "Änderungen speichern"
 
-#: includes/class-plugin-updater.php:736 includes/class-plugin-updater.php:1106
-#: includes/class-plugin-updater.php:1141
+#: includes/class-plugin-updater.php:744 includes/class-plugin-updater.php:1114
+#: includes/class-plugin-updater.php:1149
 msgid ""
 "Security verification failed: the update manifest could not be loaded, so "
 "the package cannot be verified."
@@ -1149,7 +1181,7 @@ msgstr ""
 "Sicherheitsprüfung fehlgeschlagen: Das Update-Manifest konnte nicht geladen "
 "werden, daher kann das Paket nicht überprüft werden."
 
-#: includes/class-plugin-updater.php:1113
+#: includes/class-plugin-updater.php:1121
 msgid ""
 "Security verification failed: the update manifest contains no SHA-256 "
 "checksum, so the package cannot be verified."
@@ -1158,13 +1190,13 @@ msgstr ""
 "Prüfsumme, daher kann das Paket nicht überprüft werden."
 
 #. translators: %s: Error message from the failed download
-#: includes/class-plugin-updater.php:1153
+#: includes/class-plugin-updater.php:1161
 #, php-format
 msgid "Download failed: %s"
 msgstr "Download fehlgeschlagen: %s"
 
 #. translators: 1: expected SHA-256 hash, 2: calculated SHA-256 hash
-#: includes/class-plugin-updater.php:1218
+#: includes/class-plugin-updater.php:1226
 #, php-format
 msgid ""
 "Security verification failed: Plugin checksum mismatch. Expected: %1$s, Got: "
@@ -1177,11 +1209,11 @@ msgstr ""
 msgid "Sorry, you are not allowed to view users."
 msgstr "Sie dürfen Benutzer leider nicht anzeigen."
 
-#: includes/features-security.php:103
+#: includes/features-security.php:110
 msgid "Error:"
 msgstr "Fehler:"
 
-#: includes/features-security.php:103
+#: includes/features-security.php:110
 msgid "The username, email address or password is incorrect."
 msgstr ""
 "Der Benutzername, die E-Mail-Adresse oder das Passwort ist nicht korrekt."
@@ -1194,11 +1226,11 @@ msgstr "XML-RPC ist deaktiviert."
 msgid "Error"
 msgstr "Fehler"
 
-#: includes/features-sitewide.php:532
+#: includes/features-sitewide.php:581
 msgid "Comments are disabled."
 msgstr "Kommentare sind deaktiviert."
 
-#: includes/features-sitewide.php:533
+#: includes/features-sitewide.php:582
 msgid "Not Found"
 msgstr "Nicht gefunden"
 

@@ -126,6 +126,33 @@ st_store( array( 'exempt_roles' => array( 'editor' ), 'emoji' => false, 'asset_v
 $st = jpkcom_harden_trim_status();
 chk( 'exempt roles with no role-scoped feature acting: unused', false === st_row( $st, 'exempt_roles' )['acts'] && 'unused' === st_row( $st, 'exempt_roles' )['reason'] );
 
+// random_content needs WordPress 7.2 (features-security.php registers nothing without
+// core's wp_is_random_content_redirect_enabled()). Before the definition below, this
+// process is the 7.1 shape.
+st_store( array() );
+$st = jpkcom_harden_trim_status();
+chk( 'random_content before 7.2: on but does not act, reason unsupported', true === st_row( $st, 'random_content' )['value'] && false === st_row( $st, 'random_content' )['acts'] && 'unsupported' === st_row( $st, 'random_content' )['reason'] );
+st_store( array( 'random_content' => false ) );
+$st = jpkcom_harden_trim_status();
+chk( 'random_content off before 7.2: reason off (off is reported first)', 'off' === st_row( $st, 'random_content' )['reason'] );
+
+// Conditional, so PHP does not hoist the declaration to the start of the file.
+if ( ! function_exists( function: 'wp_is_random_content_redirect_enabled' ) ) {
+	function wp_is_random_content_redirect_enabled(): bool {
+		return (bool) apply_filters( 'wp_enable_random_content_redirect', true );
+	}
+}
+
+st_store( array() );
+$st = jpkcom_harden_trim_status();
+chk( 'random_content on 7.2: acts', true === st_row( $st, 'random_content' )['acts'] && null === st_row( $st, 'random_content' )['reason'] );
+$GLOBALS['jht_options']['permalink_structure'] = '';
+jpkcom_harden_trim_settings_reset_cache();
+$st = jpkcom_harden_trim_status();
+chk( 'random_content on 7.2 with plain permalinks: still acts (?random works there)', true === st_row( $st, 'random_content' )['acts'] );
+$GLOBALS['jht_options']['permalink_structure'] = '/%postname%/';
+jpkcom_harden_trim_settings_reset_cache();
+
 // Constants, per process.
 $st_run = static function ( array $defines, array $stored = array() ): array {
 	$run = jht_run_fixture(

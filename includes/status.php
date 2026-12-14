@@ -89,8 +89,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 	 *   request, and if not, why: `kill_switch`, `core_constant` (also a core
 	 *   constant another plugin defined before this one could),
 	 *   `block_theme` (not available with a block theme), `plain_permalinks`
-	 *   (the author-enumeration block needs pretty permalinks), `unused` (a
-	 *   role list nothing reads right now) or `off`.
+	 *   (the author-enumeration block needs pretty permalinks), `unsupported`
+	 *   (WordPress has no such feature yet: random content redirects before
+	 *   7.2), `unused` (a role list nothing reads right now) or `off`.
 	 *   Role-scoped features (`role_scoped`) still skip users holding an
 	 *   exempt role; that is decided per user and is not reflected in `acts`.
 	 *
@@ -145,6 +146,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 				$entry['block_theme_unavailable'] && $block_theme                        => 'block_theme',
 				// features-privacy.php: the author-enumeration block needs pretty permalinks.
 				'block_author_enum' === $key && $plain                                   => 'plain_permalinks',
+				// features-security.php: core has random content redirects only from 7.2 on.
+				'random_content' === $key && ! function_exists( function: 'wp_is_random_content_redirect_enabled' ) => 'unsupported',
 				default                                                                  => null,
 			};
 

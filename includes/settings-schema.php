@@ -145,6 +145,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_schema' ) ) {
 			'header_permissions' => jpkcom_harden_trim_schema_entry( 'bool', false, 'security', $global ),
 			'header_hsts'        => jpkcom_harden_trim_schema_entry( 'bool', false, 'security', array( 'flags' => array( 'global', 'irreversible' ) ) ),
 			'rest_jsonp'         => jpkcom_harden_trim_schema_entry( 'bool', true, 'security', $global ),
+			// Owner decision 2026-12-14: on by default like xmlrpc (WordPress 7.2 random content redirects).
+			'random_content'     => jpkcom_harden_trim_schema_entry( 'bool', true, 'security', $global ),
 			'file_edit'          => jpkcom_harden_trim_schema_entry( 'bool', false, 'security', array(
 				'core_constant' => 'DISALLOW_FILE_EDIT',
 				'flags'         => array( 'editors', 'global' ),
@@ -154,7 +156,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_schema' ) ) {
 				'flags'   => array( 'editors', 'global' ),
 			) ),
 			'app_password_roles' => jpkcom_harden_trim_schema_entry( 'roles', array(), 'security' ),
-			// Owner decision 2026-10-20: the one security switch that is on by default (see CLAUDE.md).
+			// Owner decision 2026-10-20: on by default although it has a break path (see CLAUDE.md).
 			'xmlrpc'             => jpkcom_harden_trim_schema_entry( 'bool', true, 'security', $global ),
 			'comments'           => jpkcom_harden_trim_schema_entry( 'bool', false, 'security', array( 'flags' => array( 'appearance', 'editors', 'global' ) ) ),
 
@@ -206,6 +208,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_presets' ) ) {
 			'file_edit'        => true,
 			'post_revisions'   => 20,
 			'xmlrpc'           => true,
+			'random_content'   => true,
 		);
 
 		$strict = array_merge(
@@ -241,8 +244,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_preset_managed_keys' ) ) {
 	 *
 	 * The excluded keys either have a break path no preset may switch on, or
 	 * hold a decision only the site owner can make (role lists, application
-	 * passwords, HSTS, feed discovery, comments). `xmlrpc` is managed: it is
-	 * on in every preset, so no preset can reopen XML-RPC.
+	 * passwords, HSTS, feed discovery, comments). `xmlrpc` and `random_content`
+	 * are managed: they are on in every preset, so no preset can reopen XML-RPC
+	 * or the random content redirects.
 	 *
 	 * @since 1.0.0
 	 *

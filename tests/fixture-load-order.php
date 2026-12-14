@@ -41,6 +41,9 @@ function plugin_basename( string $file ): string {
 function register_activation_hook( string $file, $callback ): void {
 }
 
+function register_deactivation_hook( string $file, $callback ): void {
+}
+
 register_shutdown_function(
 	static function () use ( $jht_tmp ): void {
 		foreach ( (array) glob( $jht_tmp . '/includes/*.php' ) as $f ) {

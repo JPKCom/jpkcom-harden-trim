@@ -80,6 +80,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_field_label' ) ) {
 			'header_permissions'  => __( 'Permissions-Policy: camera=(), microphone=(), geolocation=()', 'jpkcom-harden-trim' ),
 			'header_hsts'         => __( 'Strict-Transport-Security: max-age=31536000', 'jpkcom-harden-trim' ),
 			'rest_jsonp'          => __( 'Disable REST API JSONP', 'jpkcom-harden-trim' ),
+			'random_content'      => __( 'Disable random content redirects', 'jpkcom-harden-trim' ),
 			'file_edit'           => __( 'Disable the file editors', 'jpkcom-harden-trim' ),
 			'app_passwords'       => __( 'Application passwords', 'jpkcom-harden-trim' ),
 			'app_password_roles'  => __( 'Roles allowed to use application passwords', 'jpkcom-harden-trim' ),
@@ -139,6 +140,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_field_description' ) ) {
 			'header_permissions'  => __( 'Your pages and the frames in them can no longer ask for camera, microphone or location access. Warning: embedded maps, video calls or forms that need one of these stop working.', 'jpkcom-harden-trim' ),
 			'header_hsts'         => __( 'Tells browsers to reach this domain only over HTTPS for one year; sent only on HTTPS requests. Warning: a browser that has seen it refuses plain HTTP for a year, even after you switch it off — only use it when HTTPS works for good on this domain.', 'jpkcom-harden-trim' ),
 			'rest_jsonp'          => __( 'Turns off the _jsonp parameter of the REST API, an old cross-domain technique.', 'jpkcom-harden-trim' ),
+			'random_content'      => __( 'Turns off the redirect to a random post that WordPress 7.2 added: /random/ (in the site language, /zufall/ in German), the same path in front of archives, and the ?random parameter on archive URLs. The paths then answer like any unknown URL and the parameter is ignored. Every such request bypasses page caches and, without a persistent object cache, can make the database read every post of a small archive in random order. On by default and in every preset, so applying a preset switches it back on; to keep it off for good, set JPKCOM_HARDEN_TRIM_RANDOM_CONTENT to false in wp-config.php. Has no effect before WordPress 7.2.', 'jpkcom-harden-trim' ),
 			'file_edit'           => __( 'Removes the theme and plugin file editors, so a taken-over admin account cannot change PHP code there. Warning: theme and plugin files then have to be edited another way, for example over SFTP.', 'jpkcom-harden-trim' ),
 			'app_passwords'       => __( 'Application passwords let external tools sign in through the REST API. Warning: MCP and Abilities API clients, the WordPress mobile app and integrations that use them stop working for users who lose access.', 'jpkcom-harden-trim' ),
 			'app_password_roles'  => __( 'Only used when application passwords are limited to selected roles. With no role selected, nobody can use them, administrators included.', 'jpkcom-harden-trim' ),
@@ -1080,7 +1082,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_presets' ) ) {
 		};
 
 		$summaries = array(
-			'harmless'    => __( 'The defaults: nothing that changes how the site looks or how editors work. XML-RPC is disabled, as in every preset.', 'jpkcom-harden-trim' ),
+			'harmless'    => __( 'The defaults: nothing that changes how the site looks or how editors work. XML-RPC and random content redirects are disabled, as in every preset.', 'jpkcom-harden-trim' ),
 			/* translators: %s: comma-separated settings. */
 			'recommended' => sprintf( __( 'Harmless, plus: %s.', 'jpkcom-harden-trim' ), $describe( $presets['recommended'], $harmless ) ),
 			/* translators: %s: comma-separated settings. */
@@ -1104,7 +1106,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_presets' ) ) {
 
 		foreach ( $names as $preset => $preset_name ) {
 			/* translators: 1: preset name, 2: comma-separated settings. */
-			$confirm = sprintf( __( 'Apply the preset "%1$s"? Every setting the presets manage is overwritten, except settings locked by wp-config.php; this also switches XML-RPC blocking back on unless a wp-config.php constant keeps it off. No preset ever touches: %2$s.', 'jpkcom-harden-trim' ), $preset_name, $untouch );
+			$confirm = sprintf( __( 'Apply the preset "%1$s"? Every setting the presets manage is overwritten, except settings locked by wp-config.php; this also switches XML-RPC blocking and the random content block back on unless a wp-config.php constant keeps them off. No preset ever touches: %2$s.', 'jpkcom-harden-trim' ), $preset_name, $untouch );
 
 			/* translators: %s: preset name. */
 			echo '<button type="submit" class="button" name="preset" value="' . esc_attr( $preset ) . '" data-jht-confirm="' . esc_attr( $confirm ) . '">' . esc_html( sprintf( __( 'Apply %s', 'jpkcom-harden-trim' ), $preset_name ) ) . '</button> ';
@@ -1167,7 +1169,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_page' ) ) {
 
 		jpkcom_harden_trim_render_notices();
 
-		echo '<p>' . esc_html__( 'Hardening, privacy and performance switches. The defaults change nothing visible; everything with a known side effect is off and says so, except XML-RPC, which is blocked from the start. A constant in wp-config.php (JPKCOM_HARDEN_TRIM_ followed by the setting key in capitals) overrides a setting and locks it here.', 'jpkcom-harden-trim' ) . '</p>';
+		echo '<p>' . esc_html__( 'Hardening, privacy and performance switches. The defaults change nothing visible; everything with a known side effect is off and says so, except XML-RPC and random content redirects, which are blocked from the start. A constant in wp-config.php (JPKCOM_HARDEN_TRIM_ followed by the setting key in capitals) overrides a setting and locks it here.', 'jpkcom-harden-trim' ) . '</p>';
 
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'jpkcom_harden_trim_save', 'jpkcom_harden_trim_nonce' );

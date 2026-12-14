@@ -12,10 +12,13 @@ behind one settings page. Every switch can also be set by a PHP constant in
   the core facts below were verified against 7.1.3 unless a bullet names 7.2)
 - **Not network-only** (no `Network:` header); settings are per site
 - **Harmless defaults:** activating with defaults must not visibly change a
-  site. Everything with a break path ships OFF. **One owner-decided exception:**
+  site. Everything with a break path ships OFF. **Two owner-decided exceptions:**
   `xmlrpc` ships ON (see Presets and "Parity with the standalone plugins"), so
   XML-RPC is refused right after activation, and right after an update from 1.0.x
-  (the stored option has no `xmlrpc` key, so the default applies).
+  (the stored option has no `xmlrpc` key, so the default applies);
+  `random_content` ships ON as well (owner decision 2026-12-14), so WordPress
+  7.2's random content redirects are off right after activation and right after
+  an update from 1.2.x.
 - **No remote requests, no telemetry.** The only outbound call is the bundled
   updater's manifest fetch.
 
@@ -30,11 +33,14 @@ Main file (jpkcom-harden-trim.php)
 ├── JPKCOM_HARDEN_TRIM_CORE_CONSTANTS_AT_LOAD  (snapshot taken at file load)
 ├── init @ 1: load_plugin_textdomain()
 ├── init @ 5: boot JPKComGitPluginUpdater
+├── wp_loaded: jpkcom_harden_trim_sync_random_rules() (added at file load, so
+│     the kill switch does not stop it)
 ├── plugins_loaded @ 5: require modules (schema, store, status, abilities,
 │     features.php, then features-*.php sorted; admin-page + import-export in
 │     wp-admin; import-export + cli under WP-CLI), honour the kill switch,
 │     then jpkcom_harden_trim_register_features( settings )
-└── register_activation_hook: add_option() with defaults (never overwrites)
+├── register_activation_hook: add_option() with defaults (never overwrites)
+└── register_deactivation_hook: jpkcom_harden_trim_random_rules_deactivate()
 ```
 
 Modules load on `plugins_loaded` (priority 5) so the settings store exists
@@ -105,7 +111,9 @@ excluded keys are never touched.
 so applying one can never silently reopen XML-RPC. The accepted flip side is
 that applying a preset turns it back **on** on a site that had it off (for
 example for Jetpack); the preset confirm text and the field description say so,
-and a `JPKCOM_HARDEN_TRIM_XMLRPC` constant keeps it off regardless. `comments`
+and a `JPKCOM_HARDEN_TRIM_XMLRPC` constant keeps it off regardless.
+`random_content` follows exactly the same rule (owner decision 2026-12-14),
+with `JPKCOM_HARDEN_TRIM_RANDOM_CONTENT` as the constant that keeps it off. `comments`
 is never in a preset because it hides existing content.
 
 ### Role exemption
@@ -174,6 +182,7 @@ Features are registered in `includes/features*.php`.
 | `fingerprint_headers` | `send_headers` (remove `X-Powered-By`), `x_redirect_by` false |
 | `header_*` | `send_headers`; skips any header already in `headers_list()` (PHP only: web server, proxy and CDN headers are invisible there, so the UI tells admins to set each header in one place); never on `is_embed()` for the frame header; HSTS only when `is_ssl()` |
 | `rest_jsonp` | `rest_jsonp_enabled` false |
+| `random_content` | `wp_enable_random_content_redirect` → `jpkcom_harden_trim_disable_random_content` (false) @PHP_INT_MAX, only when core's `wp_is_random_content_redirect_enabled()` exists (7.2+). Rewrite rules: see "Random content redirects (WP 7.2)" |
 | `file_edit` | `define( 'DISALLOW_FILE_EDIT', true )` at plugin load if undefined |
 | `app_passwords` | `wp_is_application_passwords_available` false, or `wp_is_application_passwords_available_for_user` against `app_password_roles` |
 
@@ -406,6 +415,68 @@ the settings of the site the request boots on and follow that site after
 
 ---
 
+## Random content redirects (WP 7.2)
+
+Read in the 7.2 source and measured on 7.2-RC6 (harden-trim.ddev.site, single
+site, pretty permalinks, no persistent object cache, 2026-12-14): switch on →
+no random rules, `/random/` and `/random/category/uncategorized/` 404, `?random`
+200 (ignored); switched off with `wp harden-trim set` → after the next request 5
+random rules, all three 302 with `X-Robots-Tag: noindex, follow`; deactivation
+→ rules dropped, regenerated with the random rules on the next request;
+reactivation → record `'0'`, rules without them again; `?random&author=1` 404
+with the switch off; no line of the plugin in `debug.log`.
+
+- **Not a REST endpoint.** A front-end 302 to a random published post:
+  `/random/` (base `WP_Rewrite::get_random_base()`, translated with the site
+  locale: `zufall` in de_DE and de_DE_formal; the option `wp_random_base`
+  overrides it), the base in front of author, taxonomy and post type archives
+  (`class-wp-rewrite.php:1578-1650`), and the public query var `random` on any
+  home or archive URL, also with plain permalinks (`class-wp.php:19`; `:755`
+  `handle_random()`, called from `WP::main()` at `:1082`). The redirect runs on
+  `template_redirect` @100 (`wp_random_content_redirect()`, `query.php:1826`)
+  with `nocache_headers()` and `X-Robots-Tag: noindex, follow`. Eligible: post
+  types with `randomable`, default `publicly_queryable && has_archive`
+  (`class-wp-post-type.php:608`), plus `post`. No core block or link helper
+  uses it.
+- **Cost.** Normally 50 random IDs by primary key, up to three tries
+  (`query.php:1451`, `:1720`). When they miss (a small archive of a large site)
+  it reads every eligible post with `ORDER BY RAND() LIMIT 1000` (`:1771`) and
+  caches that pool for 10 minutes in the object cache, with a lock; without a
+  persistent object cache neither pool nor lock outlives the request. The pool
+  key is the SQL, so every query-var combination is its own pool. Uncacheable
+  by design. That, not a vulnerability, is the reason for the switch.
+- **Off switch:** only the filter `wp_enable_random_content_redirect`
+  (`query.php:1285`, default true), read by `handle_random()`,
+  `wp_is_random_content_query()` and when the rewrite rules are generated.
+- **Rewrite rules.** Changing the filter's answer needs a flush (core says so in
+  the filter's docblock). Stale rules keep `/random/` → `index.php?random=1`,
+  which then renders the blog home with 200. So
+  `jpkcom_harden_trim_sync_random_rules()` runs on `wp_loaded` on every request:
+  the request's state is "this plugin's named callback is registered on the
+  filter" (`'0'`) or not (`'1'`); when that differs from the per-site option
+  `jpkcom_harden_trim_random_rules` (autoload), `flush_rewrite_rules( false )`
+  (soft, no .htaccess) runs and the option is updated. That one comparison
+  covers the form, presets, import, CLI, constants, the settings filter, the
+  kill switch and the update from 1.2.x (no record yet → one flush). **Only the
+  plugin's own callback counts**, never the filter's whole answer: another
+  plugin's filter is its business, and a filter that answers per request would
+  otherwise cause a flush per request. Before 7.2
+  (`wp_is_random_content_redirect_enabled()` missing) neither filter nor sync
+  does anything; status reason `unsupported`.
+- **Deactivation** cannot flush (the deactivating request still has the
+  filter). Where the record is `'0'` it deletes `rewrite_rules` (core
+  regenerates them lazily, without the plugin) and always deletes the record;
+  network-wide on every site (`get_sites()` with `number` 0). Uninstall deletes
+  the record on every site too.
+- **Interplay with `block_author_enum`:** `?random&author=N` is refused by the
+  author guard (`template_redirect` @0, `$wp->query_vars['author']`) before the
+  redirect @100 runs: `force_404()` nulls `post`, and `set_404()` resets
+  `is_random` (it is in `init_query_flags()`), so `wp_random_content_redirect()`
+  returns early. `/random/author/<nicename>/` sets `author_name` and is not
+  covered, like `/author/<nicename>/` itself.
+
+---
+
 ## Constants
 
 Per setting: `JPKCOM_HARDEN_TRIM_` + the schema key in upper case (for example
@@ -517,6 +588,9 @@ pinned by `tests/test-status.php`:
 - `block_theme` for `block_library_css` / `global_styles`;
 - `plain_permalinks` for `block_author_enum` (`jpkcom_harden_trim_is_author_enum_request()` needs a
   permalink structure);
+- `unsupported` for `random_content` while core lacks `wp_is_random_content_redirect_enabled()`
+  (before 7.2; `features-security.php` registers nothing then). After `off`, so a switched-off
+  value still reports `off`;
 - `unused` for `app_password_roles` outside `roles` mode, and for `exempt_roles` while no
   role-scoped feature acts. In `roles` mode an **empty** list acts: nobody may use application
   passwords, administrators included (the settings page warns about exactly that);
@@ -587,11 +661,13 @@ are stored; the notice says the constant still wins.
 
 ## Uninstall
 
-`uninstall.php` deletes the option and leftover notice transients on every site
+`uninstall.php` deletes the option, the random content rules record
+(`jpkcom_harden_trim_random_rules`) and leftover notice transients on every site
 on multisite, and the family updater's cache (`jpk_git_update_<md5 of the plugin
 directory>` plus `_fail` and `_lock`): once as site transients, which is where
 the updater keeps them since 1.0.1, and per site as transients, where 1.0.0 kept
-them. Deactivation keeps the option. This is the first family plugin
+them. Deactivation keeps the option; it only hands stripped rewrite rules back
+to core (see "Random content redirects (WP 7.2)"). This is the first family plugin
 that cleans up on uninstall.
 
 ---
@@ -697,7 +773,7 @@ the module and asserts; a failure exits 1.
 
 - `test-settings-store.php` — sanitiser edge cases, constant resolution, read/write round trip, exemption logic
 - `test-presets.php` — preset-managed keys, locked keys untouched, never-in-preset keys
-- `test-features-performance.php`, `test-features-head-security.php`, `test-features-privacy.php` — hook registration per setting, including "default settings register exactly the harmless set"
+- `test-features-performance.php`, `test-features-head-security.php`, `test-features-privacy.php` — hook registration per setting, including "default settings register exactly the harmless set"; `test-features-head-security.php` also covers `random_content` in the 7.1 and the 7.2 shape (core's function is declared conditionally mid-file, so PHP does not hoist it), the rewrite sync (one soft flush per change, recorded per site, another plugin's filter ignored) and deactivation (single site, one site of a network, network-wide)
 - `test-features-sitewide.php` — the `xmlrpc` and `comments` switches: registration only when on, every ported parity case of the standalone suites (including the Notes gate: note and non-note requests, an `id` parameter in the query string, JSON body or form body that overrides the route ID (the stubbed `get_param()` follows core's precedence), the 404's exact shape, case, trailing-slash and trailing-newline spellings; the note-only query pass-through; the comment count), the 404 message staying core's string under a translating gettext stub, the `init` @0 guard as a subprocess (`fixture-xmlrpc-refuse.php`)
 - `test-admin-page.php`, `test-import-export.php` — form application, import validation and rejection codes
 - `test-bootstrap-main.php` — main file, `Update URI`, module load order, kill switch values, activation callback

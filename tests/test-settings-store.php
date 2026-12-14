@@ -74,7 +74,7 @@ $expected_order = array(
 	'block_author_enum', 'hide_rest_users', 'oembed_author', 'sitemap_users', 'browse_happy', 'dashboard_events',
 	'local_avatars', 'comment_ip', 'embed_privacy', 'editor_remote', 'ai_features',
 	'login_errors', 'fingerprint_headers', 'header_nosniff', 'header_referrer', 'header_frame', 'header_permissions',
-	'header_hsts', 'rest_jsonp', 'file_edit', 'app_passwords', 'app_password_roles', 'xmlrpc', 'comments',
+	'header_hsts', 'rest_jsonp', 'random_content', 'file_edit', 'app_passwords', 'app_password_roles', 'xmlrpc', 'comments',
 	'exempt_roles',
 );
 chk( 'schema keys in settings-page order', array_keys( array: $schema ) === $expected_order );
@@ -120,7 +120,7 @@ $jht_block = array_keys( array: array_filter( array: $schema, callback: static f
 chk( 'block_theme_unavailable keys', array( 'block_library_css', 'global_styles' ) === $jht_block );
 
 $jht_groups = array_count_values( array: array_column( array: $schema, column_key: 'group' ) );
-chk( 'group sizes 11/5/11/13/1', array( 'performance' => 11, 'head' => 5, 'privacy' => 11, 'security' => 13, 'roles' => 1 ) === $jht_groups );
+chk( 'group sizes 11/5/11/14/1', array( 'performance' => 11, 'head' => 5, 'privacy' => 11, 'security' => 14, 'roles' => 1 ) === $jht_groups );
 
 $jht_global_ok = true;
 foreach ( $schema as $key => $entry ) {
@@ -140,13 +140,15 @@ $defaults = jpkcom_harden_trim_defaults();
 $jht_on   = array_keys( array: array_filter( array: $defaults, callback: static fn( mixed $v ): bool => true === $v ) );
 chk(
 	'defaults_are_harmless: ON set is exactly the harmless set',
-	array( 'emoji', 'self_pingbacks', 'head_shortlink', 'head_rsd', 'head_rest_links', 'head_generator', 'block_author_enum', 'hide_rest_users', 'oembed_author', 'sitemap_users', 'browse_happy', 'login_errors', 'fingerprint_headers', 'header_nosniff', 'header_referrer', 'rest_jsonp', 'xmlrpc' ) === $jht_on
+	array( 'emoji', 'self_pingbacks', 'head_shortlink', 'head_rsd', 'head_rest_links', 'head_generator', 'block_author_enum', 'hide_rest_users', 'oembed_author', 'sitemap_users', 'browse_happy', 'login_errors', 'fingerprint_headers', 'header_nosniff', 'header_referrer', 'rest_jsonp', 'random_content', 'xmlrpc' ) === $jht_on
 );
 chk( 'defaults_are_harmless: enum defaults', 'off' === $defaults['asset_version'] && 'enabled' === $defaults['heartbeat'] && 'unchanged' === $defaults['app_passwords'] );
 chk( 'defaults_are_harmless: int defaults null', null === $defaults['post_revisions'] && null === $defaults['autosave_interval'] );
 chk( 'defaults_are_harmless: role lists empty', array() === $defaults['exempt_roles'] && array() === $defaults['app_password_roles'] );
 chk( 'defaults: xmlrpc on (owner exception), comments off', true === $defaults['xmlrpc'] && false === $defaults['comments'] );
 chk( 'schema: xmlrpc and comments sit after app_password_roles, before exempt_roles, xmlrpc first', array( 'app_password_roles', 'xmlrpc', 'comments', 'exempt_roles' ) === array_slice( array: array_keys( array: $schema ), offset: -4 ) );
+chk( 'defaults: random_content on (owner exception, like xmlrpc)', true === $defaults['random_content'] );
+chk( 'schema: random_content is a global security bool right after rest_jsonp', 'bool' === $schema['random_content']['type'] && 'security' === $schema['random_content']['group'] && array( 'global' ) === $schema['random_content']['flags'] && ! $schema['random_content']['role_scoped'] && null === $schema['random_content']['core_constant'] && array( 'rest_jsonp', 'random_content', 'file_edit' ) === array_slice( array: array_keys( array: $schema ), offset: (int) array_search( needle: 'rest_jsonp', haystack: array_keys( array: $schema ), strict: true ), length: 3 ) );
 chk( 'schema: xmlrpc is a global security bool', 'bool' === $schema['xmlrpc']['type'] && 'security' === $schema['xmlrpc']['group'] && array( 'global' ) === $schema['xmlrpc']['flags'] && ! $schema['xmlrpc']['role_scoped'] && null === $schema['xmlrpc']['core_constant'] );
 chk( 'schema: comments is a global security bool flagged appearance and editors', 'bool' === $schema['comments']['type'] && 'security' === $schema['comments']['group'] && array( 'appearance', 'editors', 'global' ) === $schema['comments']['flags'] && ! $schema['comments']['role_scoped'] && null === $schema['comments']['core_constant'] );
 chk( 'defaults equal schema defaults', array_map( callback: static fn( array $e ): mixed => $e['default'], array: $schema ) === $defaults );

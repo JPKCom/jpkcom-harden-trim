@@ -3,9 +3,10 @@
  * Uninstall: remove everything this plugin stored.
  *
  * Runs only when WordPress deletes the plugin (WP_UNINSTALL_PLUGIN), never on
- * deactivation. Removes the settings option and leftover notice transients,
- * on multisite on every site, because the settings are per site, and the
- * bundled updater's cache, which is one set of site transients per network.
+ * deactivation. Removes the settings option, the random content rules record
+ * and leftover notice transients, on multisite on every site, because the
+ * settings are per site, and the bundled updater's cache, which is one set of
+ * site transients per network.
  *
  * Notice transients live 60 seconds. They are found by name in the options
  * table; with a persistent object cache they are not stored there and simply
@@ -34,6 +35,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_uninstall_site' ) ) {
 		global $wpdb;
 
 		delete_option( 'jpkcom_harden_trim_settings' );
+
+		// Record of the rewrite rules' random content state (features-security.php,
+		// jpkcom_harden_trim_random_rules_option()). Deactivation already removed it;
+		// this covers a deactivation that did not run its hook.
+		delete_option( 'jpkcom_harden_trim_random_rules' );
 
 		$prefix = '_transient_';
 		$names  = $wpdb->get_col(

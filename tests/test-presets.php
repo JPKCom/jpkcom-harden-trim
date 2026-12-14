@@ -105,10 +105,14 @@ foreach ( array_keys( array: $presets ) as $name ) {
 
 chk( 'xmlrpc is preset-managed, comments is not', in_array( needle: 'xmlrpc', haystack: $managed, strict: true ) && ! in_array( needle: 'comments', haystack: $managed, strict: true ) );
 chk( 'recommended and strict list xmlrpc => true, harmless stays empty', true === ( $presets['recommended']['xmlrpc'] ?? null ) && true === ( $presets['strict']['xmlrpc'] ?? null ) && array() === $presets['harmless'] );
+// random_content follows xmlrpc (owner decision 2026-12-14): on in every preset.
+chk( 'random_content is preset-managed', in_array( needle: 'random_content', haystack: $managed, strict: true ) );
+chk( 'recommended and strict list random_content => true', true === ( $presets['recommended']['random_content'] ?? null ) && true === ( $presets['strict']['random_content'] ?? null ) );
 foreach ( array_keys( array: $presets ) as $name ) {
-	$jht_off = array_merge( $defaults, array( 'xmlrpc' => false, 'comments' => true ) );
+	$jht_off = array_merge( $defaults, array( 'xmlrpc' => false, 'comments' => true, 'random_content' => false ) );
 	$s       = jpkcom_harden_trim_apply_preset( $name, $jht_off )['settings'];
 	chk( "{$name}: xmlrpc switched on again from off", true === $s['xmlrpc'] );
+	chk( "{$name}: random_content switched on again from off", true === $s['random_content'] );
 	chk( "{$name}: comments keeps its stored value (on)", true === $s['comments'] );
 	$jht_on_off = array_merge( $defaults, array( 'comments' => false ) );
 	chk( "{$name}: comments keeps its stored value (off)", false === jpkcom_harden_trim_apply_preset( $name, $jht_on_off )['settings']['comments'] );
