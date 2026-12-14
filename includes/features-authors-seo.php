@@ -260,7 +260,12 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_user_head' ) ) {
 	 * context (:1133); this filter is the last step (:1151). For a user whose
 	 * archive the archive gate would 404 for this visitor (the same decision:
 	 * jpkcom_harden_trim_author_archive_public(), unless the visitor may
-	 * preview it) each of the two fields present becomes `null`: what Yoast
+	 * preview it) each of the two fields present becomes `null`, except for
+	 * a visitor with `edit_posts`: that is the REST audience the byline
+	 * rewrite leaves untouched (jpkcom_harden_trim_byline_applies()), and
+	 * core's own `name`, `slug` and `link` of the same response
+	 * (class-wp-rest-users-controller.php:1066, :1090, :1102) already give
+	 * them the archive's author and URL. `null` is what Yoast
 	 * itself answers when it has no head for a user (for_author() falls back
 	 * to for_404(), and render_object() returns null for status 404:
 	 * yoast-head-rest-field.php:158-162, :209-212; indexable-head-action.php:79-81,
@@ -287,7 +292,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_user_head' ) ) {
 			return $response;
 		}
 
-		if ( jpkcom_harden_trim_author_archive_public( $user, jpkcom_harden_trim_settings() ) || jpkcom_harden_trim_can_preview_author( (int) $user->ID ) ) {
+		// Editors (edit_posts) are the REST audience the byline rewrite leaves untouched; core's own name,
+		// slug and link of this response already give them the archive.
+		if ( current_user_can( 'edit_posts' ) || jpkcom_harden_trim_author_archive_public( $user, jpkcom_harden_trim_settings() ) || jpkcom_harden_trim_can_preview_author( (int) $user->ID ) ) {
 			return $response;
 		}
 

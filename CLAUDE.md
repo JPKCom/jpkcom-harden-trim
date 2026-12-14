@@ -330,7 +330,7 @@ for the empty-archive 200 at `class-wp.php:1045`; direct call because core's
 capability checks say `do_not_allow`). Management: single site `manage_options`;
 multisite `manage_network_users` for create/edit/delete, `manage_options` for
 the per-site page flag only. Delete (`wp_delete_user()` / `wpmu_delete_user()`)
-is refused while ANY site maps a user to it (one `get_users()` per site). The settings page renders the "Placeholders" section only while `byline_placeholders` is on and not paused. `admin_post_jpkcom_harden_trim_placeholder_save` (create, edit and the per-site page flag; `admin-authors.php:654`) checks capability, nonce, the kill switch (`authors_disabled` notice, `:665-667`; open item 2), the pause (`authors_paused`), then the switch (`placeholders_off`), and writes nothing on any refusal, like WP-CLI `placeholder create`/`update`; `_placeholder_delete` (`:723`) checks neither the kill switch nor the switch (a clean-up, like WP-CLI `placeholder delete`; rulings R23/R25).
+is refused while ANY site maps a user to it (one `get_users()` per site). The settings page renders the "Placeholders" section only while `byline_placeholders` is on and not paused. `admin_post_jpkcom_harden_trim_placeholder_save` (create, edit and the per-site page flag; `admin-authors.php:660`) checks capability, nonce, the kill switch (`authors_disabled` notice, `:671-673`; open item 2), the pause (`authors_paused`), then the switch (`placeholders_off`), and writes nothing on any refusal, like WP-CLI `placeholder create`/`update`; `_placeholder_delete` (`:729`) checks neither the kill switch nor the switch (a clean-up, like WP-CLI `placeholder delete`; rulings R23/R25).
 
 *Login guards* (`jpkcom_harden_trim_register_placeholder_guards()`, file load,
 independent of the kill switch, the pause and every setting; each decides only
@@ -405,16 +405,16 @@ in the head either (final fix wave L-1/L-2, found live on 7.2 with Rank Math
   every `wp` / `parse_request` action, runs `wp()`, then fires `wp` (Paper) and
   `rank_math/head` (`:101-135`), never `template_redirect`. `rest_dispatch_request`
   @10 (4 args) → `jpkcom_harden_trim_rank_math_head_gate()`
-  (`features-authors-seo.php:341`): for that route (registered pattern,
+  (`features-authors-seo.php:348`): for that route (registered pattern,
   case-insensitive; an earlier result arms nothing) it arms the author guards
   themselves for that one `wp()` run: `pre_handle_404` @PHP_INT_MAX →
-  `jpkcom_harden_trim_rank_math_head_404()` (`:383`, removes itself first, runs
+  `jpkcom_harden_trim_rank_math_head_404()` (`:390`, removes itself first, runs
   `jpkcom_harden_trim_author_archive_gate()` and
   `jpkcom_harden_trim_block_author_enum_head()` (`features-privacy.php:453`),
   each only while its front-end callback is registered on `template_redirect`
   (`has_action()`), returns `$preempt` unchanged), and
   `rest_request_after_callbacks` @PHP_INT_MAX →
-  `jpkcom_harden_trim_rank_math_head_disarm()` (`:410`) drops both after the
+  `jpkcom_harden_trim_rank_math_head_disarm()` (`:417`) drops both after the
   callback whether or not it ran `wp()`. `WP::handle_404()` applies the filter
   after the main query (`class-wp.php:995`) and bails on an issued 404 (`:1000`),
   so `force_404()` resets the Paper to `Error_404`: the head is exactly Rank
@@ -450,13 +450,20 @@ in the head either (final fix wave L-1/L-2, found live on 7.2 with Rank Math
   archive URL, Person/ProfilePage graph), also on the users collection and an
   `_embed`ded post author. Yoast has no filter for the fields, so
   `rest_prepare_user` @10 (3 args) → `jpkcom_harden_trim_yoast_user_head()`
-  (`features-authors-seo.php:276`) sets each of the two fields that is present
+  (`features-authors-seo.php:284`) sets each of the two fields that is present
   to `null` for a user the archive gate would 404 for this visitor
   (`jpkcom_harden_trim_author_archive_public()` false and no preview right:
-  the user themself or `manage_options`; an editor without `manage_options` gets
-  the `null`, as the archive gate 404s for them), i.e. hidden by role or
+  the user themself or `manage_options`), i.e. hidden by role or
   override in `restricted` mode, mapped to a placeholder, or a placeholder
-  without its page.
+  without its page. **Except for a visitor with `edit_posts`** (`:297`; live
+  check after the open items, as the brief required): that is the REST
+  audience the byline rewrite leaves untouched
+  (`jpkcom_harden_trim_byline_applies()`), and core's own `name`, `slug` and
+  `link` of the same response (`class-wp-rest-users-controller.php:1066`,
+  `:1090`, `:1102`) already give them the author and the archive URL, so the
+  `null` hid nothing from them. The `get_head` route and the archive gate keep
+  the archive audience (an editor without `manage_options` gets the 404 there):
+  they answer for the public page, the user fields for the REST user object.
   `null` is Yoast's own answer for a user it has no head for (`for_author()`
   falls back to `for_404()`, `render_object()` returns null on a 404,
   `yoast-head-rest-field.php:158-162`, `:209-212`). A field `_fields` left out
@@ -1183,7 +1190,7 @@ the module and asserts; a failure exits 1.
 - `test-authors-slugs.php` — the slug rules, the random slug (collisions via the draw filter), the name slug, the multisite policy resolver (also under the kill switch), the registrar's cost with every switch off and on multisite with only this site's own `author_slugs` protected (no pause read, no `switch_to_blog()`, lazy slug callbacks on multisite), the REST guard (authorisation gate before the rules, R17 message), the enforcement backstop, the search-column oracle; `fixture-authors-slugs-constant.php` (constant, kill switch) and `fixture-authors-search.php` (no `WP_CLI`) run as subprocesses
 - `test-authors-placeholders.php` — accounts (create/update/delete/mapped sites/join site, the raw `'*'` password), every login guard (the application-password meta guard: add, longer, new UUID, changed hash and non-list values refused; delete one, delete all, record use and equal updates pass; real users untouched) and the mapping clean-up
 - `test-authors-byline.php` — the byline rewrite: where it applies (front end, REST, AJAX, CLI, cron, editors), every output hook, REST posts/comments/users/queries, the placeholder archive query, counts, avatars, feeds
-- `test-authors-seo.php` — Rank Math, Yoast SEO and The SEO Framework output (fixture arrays copy the plugins' shapes), the R22 site Person, blanked social tags, the Yoast `get_head` gate (a stubbed `YoastSEO()->classes` container), the Yoast `yoast_head` / `yoast_head_json` user fields (audiences, `_fields`), the Rank Math `getHead` gate (`tests/stubs-rankmath-headless.php`: Rank Math's own answers as reference, every URL spelling, `author`/`author_name` REST arguments, nonexistent vs hidden, the preview audience, placeholders, an earlier result, another route, disarm after the request; `block_author_enum` alone and with the archive part: `author=N` with a path and with the home URL, no exemption even when the filter says so, logged in, plain permalinks, switched off)
+- `test-authors-seo.php` — Rank Math, Yoast SEO and The SEO Framework output (fixture arrays copy the plugins' shapes), the R22 site Person, blanked social tags, the Yoast `get_head` gate (a stubbed `YoastSEO()->classes` container), the Yoast `yoast_head` / `yoast_head_json` user fields (audiences incl. `edit_posts` kept and a subscriber nulled, `_fields`), the Rank Math `getHead` gate (`tests/stubs-rankmath-headless.php`: Rank Math's own answers as reference, every URL spelling, `author`/`author_name` REST arguments, nonexistent vs hidden, the preview audience, placeholders, an earlier result, another route, disarm after the request; `block_author_enum` alone and with the archive part: `author=N` with a path and with the home URL, no exemption even when the filter says so, logged in, plain permalinks, switched off)
 - `test-admin-authors.php` — the Authors section (note, five fields, warnings, the multisite sub-site fields and save), the user table and its handler, the bulk action, placeholders section and handlers, the profile field; `fixture-authors-admin.php` (paused), `fixture-profile-kill.php` (kill switch with `protected`; the user table save and placeholder create/edit/page flag refused with `authors_disabled`, nothing written, delete allowed) and `fixture-subsite-kill.php` (kill switch on a network: sub-site slug fields disabled with the main-site note and the core default, save keeps the stored values, status agrees; main site editable) as subprocesses
 - `test-cli-authors.php` — `wp harden-trim placeholder|byline|archive|slug` against the recording stubs; every refusal compares user meta, users, options and the membership log before and after
 - `test-debug-gate.php` — the updater is the unmodified family copy (normalised SHA256), the plugin's own code never references `error_log()` in any spelling (`error_log`, `\error_log`, `namespace\error_log`, `A\error_log`, `use function`, callable string); the detector is itself checked against `fixture-error-log.php`

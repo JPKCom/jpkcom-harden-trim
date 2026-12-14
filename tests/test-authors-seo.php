@@ -721,7 +721,9 @@ chk( 'yoast user head: only the requested field is answered (_fields), none is a
 chk( 'yoast user head: without Yoast\'s fields the response is untouched', $yu_kept( $yu( 5, array() ) ) );
 chk( 'yoast user head: a public author keeps Yoast\'s fields', $yu_kept( $yu( 6 ) ) );
 chk( 'yoast user head: a non-response is passed through', 'x' === apply_filters( 'rest_prepare_user', 'x', get_userdata( 5 ), null ) );
-// The archive gate's audience: the author themself and manage_options; an editor without manage_options is not in it.
+// The archive gate's audience (the author themself, manage_options) and, as for the byline rewrite over REST,
+// every user with edit_posts: core's own fields of the same response (name, slug, link) already give them the
+// archive, so Yoast's head of it reveals nothing more to them.
 $GLOBALS['jht_user_id'] = 5;
 chk( 'yoast user head: the hidden author themself keeps Yoast\'s fields', $yu_kept( $yu( 5 ) ) );
 $GLOBALS['jht_user_id']                = 0;
@@ -729,7 +731,11 @@ $GLOBALS['jht_caps']['manage_options'] = true;
 chk( 'yoast user head: an administrator keeps Yoast\'s fields', $yu_kept( $yu( 5 ) ) );
 $GLOBALS['jht_caps']['manage_options'] = false;
 $GLOBALS['jht_caps']['edit_posts']     = true;
-chk( 'yoast user head: an editor without manage_options gets the null, as the archive gate 404s for them', $yu_nulled( $yu( 5 ) ) );
+chk( 'yoast user head: an editor without manage_options keeps Yoast\'s fields (edit_posts, as the byline rewrite\'s REST audience)', $yu_kept( $yu( 5 ) ) );
+$GLOBALS['jht_caps']['edit_posts'] = false;
+$GLOBALS['jht_user_id']            = 12;
+chk( 'yoast user head: a logged-in user without edit_posts (subscriber) gets the null', $yu_nulled( $yu( 5 ) ) );
+$GLOBALS['jht_user_id'] = 0;
 $GLOBALS['jht_caps']['edit_posts'] = false;
 
 // Byline placeholders only: a mapped user and a placeholder without page flag are hidden.
@@ -739,7 +745,8 @@ $GLOBALS['jht_rest'] = true;
 jpkcom_harden_trim_register_authors_features( $s );
 chk( 'yoast user head: placeholders on, a mapped user\'s fields are null', $yu_nulled( $yu( 5 ) ) );
 $GLOBALS['jht_caps']['edit_posts'] = true;
-chk( 'yoast user head: placeholders on, also for an editor (byline off for them, the archive still hidden)', $yu_nulled( $yu( 5 ) ) );
+chk( 'yoast user head: placeholders on, an editor keeps a mapped user\'s fields (the byline rewrite leaves authenticated REST of editors untouched)', $yu_kept( $yu( 5 ) ) );
+chk( 'yoast user head: placeholders on, an editor keeps a page-less placeholder\'s fields', $yu_kept( $yu( 9 ) ) );
 $GLOBALS['jht_caps']['edit_posts'] = false;
 chk( 'yoast user head: placeholders on, a placeholder without its page is null', $yu_nulled( $yu( 9 ) ) );
 chk( 'yoast user head: placeholders on, an unmapped user keeps Yoast\'s fields', $yu_kept( $yu( 6 ) ) );
