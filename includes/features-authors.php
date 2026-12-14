@@ -1212,7 +1212,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_feed_link' ) ) {
 if ( ! function_exists( function: 'jpkcom_harden_trim_byline_post_author' ) ) {
 
 	/**
-	 * `post_author` (display, attribute and js contexts, never raw, edit or db): the placeholder's ID.
+	 * `post_author` (every context but raw, edit and db, as core's display branch, post.php:3337-3375): the placeholder's ID.
 	 *
 	 * Core's author blocks read the author through get_post_field()
 	 * (post.php:3403, display context).
@@ -1225,7 +1225,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_post_author' ) ) {
 	 * @return mixed
 	 */
 	function jpkcom_harden_trim_byline_post_author( mixed $value, mixed $post_id = 0, mixed $context = '' ): mixed {
-		if ( ! in_array( $context, array( 'display', 'attribute', 'js' ), true ) || ! is_scalar( $value ) ) {
+		if ( in_array( $context, array( 'raw', 'edit', 'db' ), true ) || ! is_string( $context ) || ! is_scalar( $value ) ) {
 			return $value;
 		}
 
@@ -1322,6 +1322,25 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_oembed' ) ) {
 
 }
 
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_edit_context' ) ) {
+
+	/**
+	 * Whether a REST request asks for the `edit` context.
+	 *
+	 * Core restricts that context to users who may edit, so it is never rewritten
+	 * (this covers editors of custom post types without `edit_posts`).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $request The request.
+	 * @return bool
+	 */
+	function jpkcom_harden_trim_byline_edit_context( mixed $request ): bool {
+		return is_object( $request ) && method_exists( $request, 'get_param' ) && 'edit' === $request->get_param( 'context' );
+	}
+
+}
+
 if ( ! function_exists( function: 'jpkcom_harden_trim_byline_rest_post' ) ) {
 
 	/**
@@ -1338,7 +1357,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_rest_post' ) ) {
 	 * @return mixed
 	 */
 	function jpkcom_harden_trim_byline_rest_post( mixed $response, mixed $post = null, mixed $request = null ): mixed {
-		if ( ! is_object( $response ) || ! method_exists( $response, 'get_data' ) || ! is_object( $post ) || ! isset( $post->post_author ) ) {
+		if ( ! is_object( $response ) || ! method_exists( $response, 'get_data' ) || ! is_object( $post ) || ! isset( $post->post_author ) || jpkcom_harden_trim_byline_edit_context( $request ) ) {
 			return $response;
 		}
 
@@ -1372,9 +1391,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_rest_query' ) ) {
 	/**
 	 * `rest_{post_type}_query`: `?author=<real ID>` finds nothing where the rewrite applies.
 	 *
-	 * The mapped ID in `author__in` becomes 0 ("no result"), so a real ID's
-	 * posts cannot be listed (class-wp-rest-posts-controller.php:444); mapped
-	 * IDs also leave `author__not_in` (REST `author_exclude`).
+	 * Mapped real IDs leave `author__in` (nothing left: `post__in` = 0, no
+	 * results) and `author__not_in`; a placeholder ID stands for itself and its
+	 * mapped users in both (class-wp-rest-posts-controller.php:444).
 	 *
 	 * @since 1.3.0
 	 *
@@ -1383,25 +1402,48 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_rest_query' ) ) {
 	 * @return mixed
 	 */
 	function jpkcom_harden_trim_byline_rest_query( mixed $args, mixed $request = null ): mixed {
-		if ( ! is_array( $args ) || ( empty( $args['author__in'] ) && empty( $args['author__not_in'] ) ) || ! jpkcom_harden_trim_byline_applies() ) {
+		if ( ! is_array( $args ) || ( empty( $args['author__in'] ) && empty( $args['author__not_in'] ) ) || jpkcom_harden_trim_byline_edit_context( $request ) || ! jpkcom_harden_trim_byline_applies() ) {
 			return $args;
 		}
 
+		// Posts shown as by a placeholder are stored under its mapped users: a placeholder stands for all of them.
+		$expand = static function ( mixed $list ): array {
+			$out = array();
+
+			foreach ( (array) $list as $id ) {
+				$id = is_scalar( $id ) ? (int) $id : 0;
+
+				if ( $id > 0 && jpkcom_harden_trim_byline_for( $id ) > 0 ) {
+					continue;
+				}
+
+				$out[ $id ] = $id;
+
+				if ( $id > 0 && jpkcom_harden_trim_is_placeholder( $id ) ) {
+					foreach ( jpkcom_harden_trim_byline_mapped_ids() as $mapped ) {
+						if ( jpkcom_harden_trim_byline_for( $mapped ) === $id ) {
+							$out[ $mapped ] = $mapped;
+						}
+					}
+				}
+			}
+
+			return array_values( $out );
+		};
+
 		if ( ! empty( $args['author__in'] ) ) {
-			$args['author__in'] = array_map(
-				static fn( mixed $id ): int => is_scalar( $id ) && jpkcom_harden_trim_byline_for( (int) $id ) > 0 ? 0 : (int) $id,
-				array_values( (array) $args['author__in'] )
-			);
+			$args['author__in'] = $expand( $args['author__in'] );
+
+			if ( array() === $args['author__in'] ) {
+				// Nothing is left to ask for: no results. author__in = 0 would match posts stored with author 0.
+				unset( $args['author__in'] );
+				$args['post__in'] = array( 0 );
+			}
 		}
 
-		// Excluding a mapped real ID must change nothing (it would reveal who writes there).
+		// Excluding a mapped real ID changes nothing; excluding a placeholder excludes its mapped users too.
 		if ( ! empty( $args['author__not_in'] ) ) {
-			$args['author__not_in'] = array_values(
-				array_filter(
-					(array) $args['author__not_in'],
-					static fn( mixed $id ): bool => ! is_scalar( $id ) || jpkcom_harden_trim_byline_for( (int) $id ) <= 0
-				)
-			);
+			$args['author__not_in'] = $expand( $args['author__not_in'] );
 		}
 
 		return $args;
@@ -1558,9 +1600,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_list_authors' ) ) {
 if ( ! function_exists( function: 'jpkcom_harden_trim_byline_rest_comment' ) ) {
 
 	/**
-	 * `rest_prepare_comment`: a mapped commenter's `author`, link and avatars are the placeholder's.
+	 * `rest_prepare_comment`: a mapped commenter's `author`, link, `author_url` and avatars are the placeholder's.
 	 *
-	 * `author_name` stays: it is the stored comment name (documented leak).
+	 * Only `author_name` stays (the stored comment name, a documented leak).
 	 *
 	 * @since 1.3.0
 	 *
@@ -1570,7 +1612,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_rest_comment' ) ) {
 	 * @return mixed
 	 */
 	function jpkcom_harden_trim_byline_rest_comment( mixed $response, mixed $comment = null, mixed $request = null ): mixed {
-		if ( ! is_object( $response ) || ! method_exists( $response, 'get_data' ) || ! is_object( $comment ) || ! isset( $comment->user_id ) ) {
+		if ( ! is_object( $response ) || ! method_exists( $response, 'get_data' ) || ! is_object( $comment ) || ! isset( $comment->user_id ) || jpkcom_harden_trim_byline_edit_context( $request ) ) {
 			return $response;
 		}
 
@@ -1585,6 +1627,12 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_rest_comment' ) ) {
 		if ( is_array( $data ) ) {
 			if ( isset( $data['author'] ) ) {
 				$data['author'] = $placeholder;
+			}
+
+			if ( isset( $data['author_url'] ) ) {
+				// Core copies the real user_url into comment_author_url at submission (comment.php:4201).
+				$user                = get_userdata( $placeholder );
+				$data['author_url'] = $user instanceof WP_User ? (string) ( $user->user_url ?? '' ) : '';
 			}
 
 			if ( isset( $data['author_avatar_urls'] ) ) {

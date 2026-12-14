@@ -314,7 +314,7 @@ chk( 'feed link: author=55 is not author=5', 'http://example.test/?feed=rss2&aut
 
 // post_author
 chk( 'post_author display: mapped -> placeholder ID as string', '9' === apply_filters( 'post_author', '5', 50, 'display' ) );
-chk( 'post_author attribute and js contexts: mapped too', '9' === apply_filters( 'post_author', '5', 50, 'attribute' ) && '9' === apply_filters( 'post_author', '5', 50, 'js' ) );
+chk( 'post_author: every context but raw, edit and db is mapped', '9' === apply_filters( 'post_author', '5', 50, 'attribute' ) && '9' === apply_filters( 'post_author', '5', 50, 'js' ) && '9' === apply_filters( 'post_author', '5', 50, 'sample' ) && '9' === apply_filters( 'post_author', '5', 50, 'anything' ) );
 chk( 'post_author raw/edit contexts unchanged', '5' === apply_filters( 'post_author', '5', 50, 'raw' ) && '5' === apply_filters( 'post_author', '5', 50, 'edit' ) && '5' === apply_filters( 'post_author', '5', 50, 'db' ) );
 chk( 'post_author display: unmapped unchanged', '6' === apply_filters( 'post_author', '6', 60, 'display' ) );
 
@@ -378,7 +378,7 @@ chk( 'rest post (anon): response without author (_fields) untouched', array( 'id
 // REST query (anonymous)
 jht_bl_ctx( 'rest_anon' );
 $q = apply_filters( 'rest_post_query', array( 'author__in' => array( 5, 6 ) ), new WP_REST_Request() );
-chk( 'rest query (anon): a mapped ID in author__in becomes 0', array( 0, 6 ) === array_values( $q['author__in'] ) );
+chk( 'rest query (anon): a mapped ID is dropped from author__in', array( 6 ) === array_values( $q['author__in'] ) && ! isset( $q['post__in'] ) );
 $q = apply_filters( 'rest_post_query', array( 'author__in' => array( 6 ) ), new WP_REST_Request() );
 chk( 'rest query (anon): unmapped list unchanged', array( 6 ) === $q['author__in'] );
 $q = apply_filters( 'rest_post_query', array( 'orderby' => 'date' ), new WP_REST_Request() );
@@ -387,7 +387,15 @@ $q = apply_filters( 'rest_post_query', array( 'author__not_in' => array( 5, 6 ) 
 chk( 'rest query: a mapped ID leaves author__not_in, so excluding it changes nothing', array( 6 ) === array_values( $q['author__not_in'] ) );
 jht_bl_ctx( 'rest_sub' );
 $q = apply_filters( 'rest_post_query', array( 'author__in' => array( 5 ) ), new WP_REST_Request() );
-chk( 'rest query (subscriber): mapped', array( 0 ) === array_values( $q['author__in'] ) );
+chk( 'rest query (subscriber): only mapped IDs -> no results through post__in, never author__in = 0', array( 0 ) === $q['post__in'] && empty( $q['author__in'] ) );
+$q = apply_filters( 'rest_post_query', array( 'author__in' => array( 9 ), 'author__not_in' => array() ), new WP_REST_Request() );
+chk( 'rest query: a placeholder in author__in expands to itself plus its mapped users', array( 5, 9 ) === ( static function ( array $v ): array { sort( $v ); return $v; } )( $q['author__in'] ) );
+$q = apply_filters( 'rest_post_query', array( 'author__not_in' => array( 9 ) ), new WP_REST_Request() );
+chk( 'rest query: a placeholder in author__not_in expands to its mapped users too', array( 5, 9 ) === ( static function ( array $v ): array { sort( $v ); return $v; } )( $q['author__not_in'] ) );
+$q = apply_filters( 'rest_post_query', array( 'author__in' => array( 9, 6 ) ), new WP_REST_Request() );
+chk( 'rest query: mixed list keeps unmapped users', array( 5, 6, 9 ) === ( static function ( array $v ): array { sort( $v ); return $v; } )( $q['author__in'] ) );
+$q = apply_filters( 'rest_post_query', array( 'author__in' => array( 5 ) ), new WP_REST_Request( 'GET', '/wp/v2/posts', array( 'context' => 'edit' ) ) );
+chk( 'rest query: context=edit untouched', array( 5 ) === $q['author__in'] );
 jht_bl_ctx( 'rest_auth' );
 $q = apply_filters( 'rest_post_query', array( 'author__in' => array( 5 ), 'author__not_in' => array( 5 ) ), new WP_REST_Request() );
 chk( 'rest query (editor): untouched', array( 5 ) === $q['author__in'] && array( 5 ) === $q['author__not_in'] );
@@ -411,11 +419,22 @@ jht_bl_ctx( 'rest_anon' );
 $cm = new JhtBlComment();
 $cm->user_id = 5;
 $resp = new WP_REST_Response();
-$resp->set_data( array( 'id' => 1, 'author' => 5, 'author_name' => 'Real Five', 'author_avatar_urls' => array( '96' => 'https://real.test/a.png' ) ) );
+$resp->set_data( array( 'id' => 1, 'author' => 5, 'author_url' => 'https://real.test', 'author_name' => 'Real Five', 'author_avatar_urls' => array( '96' => 'https://real.test/a.png' ) ) );
 $resp->add_link( 'author', 'https://example.test/wp-json/wp/v2/users/5', array( 'embeddable' => true ) );
 $out = apply_filters( 'rest_prepare_comment', $resp, $cm, new WP_REST_Request() );
 chk( 'rest comment: author -> placeholder ID, avatar urls -> placeholder, author_name stays (documented leak)', 9 === $out->get_data()['author'] && 'https://gravatar.test/9?s=96' === $out->get_data()['author_avatar_urls']['96'] && 'Real Five' === $out->get_data()['author_name'] );
+chk( 'rest comment: author_url -> placeholder user_url', 'https://ph.test' === $out->get_data()['author_url'] );
 chk( 'rest comment: author link -> placeholder', 'https://example.test/wp-json/wp/v2/users/9' === $out->get_links()['author'][0]['href'] );
+$cm->user_id = 6;
+$resp = new WP_REST_Response();
+$resp->set_data( array( 'id' => 2, 'author' => 6 ) );
+$cm->user_id = 5;
+$resp = new WP_REST_Response();
+$resp->set_data( array( 'id' => 1, 'author' => 5 ) );
+chk( 'rest comment: context=edit untouched', 5 === apply_filters( 'rest_prepare_comment', $resp, $cm, new WP_REST_Request( 'GET', '/wp/v2/comments', array( 'context' => 'edit' ) ) )->get_data()['author'] );
+$resp = new WP_REST_Response();
+$resp->set_data( array( 'id' => 50, 'author' => 5 ) );
+chk( 'rest post: context=edit untouched', 5 === apply_filters( 'rest_prepare_post', $resp, $post5, new WP_REST_Request( 'GET', '/wp/v2/posts', array( 'context' => 'edit' ) ) )->get_data()['author'] );
 $cm->user_id = 6;
 $resp = new WP_REST_Response();
 $resp->set_data( array( 'id' => 2, 'author' => 6 ) );
