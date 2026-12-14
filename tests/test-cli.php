@@ -243,6 +243,107 @@ $cl_out  = $cl_run( array( 'get', array( 'file_edit' ), array() ), array( 'JPKCO
 $cl_warn = implode( ' ', array_column( array_filter( $cl_out['log'], static fn( array $e ): bool => 'warning' === $e[0] ), 1 ) );
 chk( 'get a core-locked key: warns that the core constant decides, with its value', str_contains( $cl_warn, 'DISALLOW_FILE_EDIT in wp-config.php decides' ) && str_contains( $cl_warn, 'true' ) );
 
+// Multisite: on a sub-site the main site's policy decides author_slugs and
+// author_slug_self_service (authors-slugs.php); the settings page disables both
+// fields and keeps their stored value, so `set` refuses, `reset` skips them with a
+// warning, `preset` never touches them, `import` stores them with a warning and
+// `get` warns that the main site decides. One process per constant combination.
+$cl_ms = static function ( array $cases, array $defines = array() ): array {
+	$run = jht_run_fixture(
+		__DIR__ . '/fixture-cli-subsite.php',
+		array( 'JHT_CASES' => (string) json_encode( $cases ), 'JHT_DEFINE' => (string) json_encode( (object) $defines ) )
+	);
+	$out = json_decode( json: $run['out'], associative: true );
+	return is_array( $out ) && count( $out ) === count( $cases ) ? $out : array_fill( 0, count( $cases ), array( 'raw' => $run['out'], 'halt' => null, 'log' => array(), 'stored' => array(), 'written' => null, 'main' => array() ) );
+};
+$cl_warns = static fn( array $r ): string => implode( ' | ', array_column( array_filter( $r['log'], static fn( array $e ): bool => 'warning' === $e[0] ), 1 ) );
+$cl_raw   = static fn( array $r ): string => isset( $r['raw'] ) ? ' (' . substr( (string) $r['raw'], 0, 300 ) . ')' : '';
+$cl_row   = static function ( array $r, string $key ): array {
+	foreach ( $r['log'] as $e ) {
+		if ( 'items' === $e[0] ) {
+			foreach ( (array) ( $e[1]['items'] ?? array() ) as $row ) {
+				if ( $key === ( $row['key'] ?? null ) ) {
+					return $row;
+				}
+			}
+		}
+	}
+	return array();
+};
+$cl_slugs_on = array( 'author_slugs' => 'protected', 'author_slug_self_service' => true );
+$cl_export   = (string) json_encode( array( 'plugin' => 'jpkcom-harden-trim', 'schema' => 1, 'settings' => array( 'author_slugs' => 'protected', 'author_slug_self_service' => true, 'emoji' => false ) ) );
+
+$cl_res = $cl_ms(
+	array(
+		/* 0 */ array( 'blog' => 2, 'call' => array( 'set', array( 'author_slugs', 'protected' ) ) ),
+		/* 1 */ array( 'blog' => 2, 'call' => array( 'set', array( 'author_slug_self_service', 'true' ) ), 'main' => $cl_slugs_on ),
+		/* 2 */ array( 'blog' => 2, 'call' => array( 'set', array( 'author_slugs', 'protected' ), array( 'dry-run' => true ) ) ),
+		/* 3 */ array( 'blog' => 2, 'call' => array( 'reset', array( 'author_slugs', 'emoji' ) ), 'sub' => array( 'author_slugs' => 'protected', 'emoji' => false ) ),
+		/* 4 */ array( 'blog' => 2, 'call' => array( 'reset', array(), array( 'all' => true, 'yes' => true ) ), 'sub' => $cl_slugs_on + array( 'emoji' => false ) ),
+		/* 5 */ array( 'blog' => 2, 'call' => array( 'preset', array( 'strict' ) ), 'sub' => $cl_slugs_on ),
+		/* 6 */ array( 'blog' => 2, 'call' => array( 'import', array( '@file' ) ), 'file' => $cl_export ),
+		/* 7 */ array( 'blog' => 2, 'network' => false, 'call' => array( 'set', array( 'author_slugs', 'protected' ) ) ),
+		/* 8 */ array( 'blog' => 1, 'call' => array( 'set', array( 'author_slugs', 'protected' ) ) ),
+		/* 9 */ array( 'blog' => 1, 'multisite' => false, 'call' => array( 'set', array( 'author_slugs', 'protected' ) ) ),
+		/* 10 */ array( 'blog' => 2, 'call' => array( 'get', array( 'author_slugs' ) ), 'main' => $cl_slugs_on ),
+		/* 11 */ array( 'blog' => 1, 'call' => array( 'get', array( 'author_slugs' ) ), 'main' => $cl_slugs_on ),
+		/* 12 */ array( 'blog' => 2, 'call' => array( 'status', array(), array( 'format' => 'json' ) ), 'main' => $cl_slugs_on ),
+		/* 13 */ array( 'blog' => 2, 'call' => array( 'set', array( 'emoji', 'false' ) ) ),
+		/* 14 */ array( 'blog' => 2, 'network' => false, 'call' => array( 'get', array( 'author_slugs' ) ) ),
+		/* 15 */ array( 'blog' => 2, 'network' => false, 'call' => array( 'reset', array( 'author_slugs' ) ), 'sub' => array( 'author_slugs' => 'protected' ) ),
+	)
+);
+
+foreach ( array( 0 => 'author_slugs', 1 => 'author_slug_self_service', 2 => 'author_slugs --dry-run' ) as $cl_i => $cl_label ) {
+	$cl_r = $cl_res[ $cl_i ];
+	chk(
+		"sub-site: set {$cl_label} is refused (the main site decides), naming the reason and --url of the main site, nothing written" . $cl_raw( $cl_r ),
+		null !== $cl_r['halt'] && str_contains( (string) $cl_r['halt'], 'main site' ) && str_contains( (string) $cl_r['halt'], '--url' ) && false === $cl_r['written'] && 'core' === ( $cl_r['stored']['author_slugs'] ?? null ) && false === ( $cl_r['stored']['author_slug_self_service'] ?? null )
+	);
+}
+chk( 'sub-site: the refused set leaves the main site alone' . $cl_raw( $cl_res[1] ), 'protected' === ( $cl_res[1]['main']['author_slugs'] ?? null ) && true === ( $cl_res[1]['main']['author_slug_self_service'] ?? null ) );
+
+chk( 'sub-site: reset of a slug key skips it with a warning naming the main site, resets the rest' . $cl_raw( $cl_res[3] ), null === $cl_res[3]['halt'] && 'protected' === ( $cl_res[3]['stored']['author_slugs'] ?? null ) && true === ( $cl_res[3]['stored']['emoji'] ?? null ) && str_contains( $cl_warns( $cl_res[3] ), 'author_slugs' ) && str_contains( $cl_warns( $cl_res[3] ), 'main site' ) );
+chk( 'sub-site: reset --all keeps both slug keys (warned), resets the rest' . $cl_raw( $cl_res[4] ), null === $cl_res[4]['halt'] && 'protected' === ( $cl_res[4]['stored']['author_slugs'] ?? null ) && true === ( $cl_res[4]['stored']['author_slug_self_service'] ?? null ) && true === ( $cl_res[4]['stored']['emoji'] ?? null ) && str_contains( $cl_warns( $cl_res[4] ), 'author_slugs is decided by the main site' ) && str_contains( $cl_warns( $cl_res[4] ), 'author_slug_self_service is decided by the main site' ) );
+chk( 'sub-site: preset never touches the slug keys' . $cl_raw( $cl_res[5] ), null === $cl_res[5]['halt'] && 'protected' === ( $cl_res[5]['stored']['author_slugs'] ?? null ) && true === ( $cl_res[5]['stored']['author_slug_self_service'] ?? null ) && ! str_contains( $cl_warns( $cl_res[5] ), 'main site' ) );
+chk( 'sub-site: import stores both slug keys as the settings page does, with a warning that the main site decides' . $cl_raw( $cl_res[6] ), null === $cl_res[6]['halt'] && 'protected' === ( $cl_res[6]['stored']['author_slugs'] ?? null ) && true === ( $cl_res[6]['stored']['author_slug_self_service'] ?? null ) && false === ( $cl_res[6]['stored']['emoji'] ?? null ) && str_contains( $cl_warns( $cl_res[6] ), 'author_slugs is stored as the file says, but the main site decides' ) && str_contains( $cl_warns( $cl_res[6] ), 'author_slug_self_service is stored as the file says, but the main site decides' ) && ! str_contains( $cl_warns( $cl_res[6] ), 'emoji' ) );
+chk( 'plugin not network-active (reason network): set stores, no refusal' . $cl_raw( $cl_res[7] ), null === $cl_res[7]['halt'] && 'protected' === ( $cl_res[7]['stored']['author_slugs'] ?? null ) && true === $cl_res[7]['written'] );
+chk( 'main site: set stores' . $cl_raw( $cl_res[8] ), null === $cl_res[8]['halt'] && 'protected' === ( $cl_res[8]['stored']['author_slugs'] ?? null ) && true === $cl_res[8]['written'] );
+chk( 'single site: set stores' . $cl_raw( $cl_res[9] ), null === $cl_res[9]['halt'] && 'protected' === ( $cl_res[9]['stored']['author_slugs'] ?? null ) && true === $cl_res[9]['written'] );
+chk( 'sub-site: get prints this site\'s own value and warns that the main site decides, with the value in effect' . $cl_raw( $cl_res[10] ), array( array( 'line', 'core' ) ) === array_values( array_filter( $cl_res[10]['log'], static fn( array $e ): bool => 'line' === $e[0] ) ) && str_contains( $cl_warns( $cl_res[10] ), 'author_slugs is decided by the main site' ) && str_contains( $cl_warns( $cl_res[10] ), 'protected' ) && str_contains( $cl_warns( $cl_res[10] ), '--url' ) );
+chk( 'main site: get prints the value without a main-site warning' . $cl_raw( $cl_res[11] ), array( array( 'line', 'protected' ) ) === $cl_res[11]['log'] );
+$cl_st = $cl_row( $cl_res[12], 'author_slugs' );
+chk( 'sub-site: status shows reason main_site and the main site\'s value (unchanged)' . $cl_raw( $cl_res[12] ), 'main_site' === ( $cl_st['reason'] ?? null ) && 'protected' === ( $cl_st['value'] ?? null ) && false === ( $cl_st['acts'] ?? null ) );
+chk( 'sub-site: other keys are set as before' . $cl_raw( $cl_res[13] ), null === $cl_res[13]['halt'] && false === ( $cl_res[13]['stored']['emoji'] ?? null ) && true === $cl_res[13]['written'] );
+chk( 'not network-active: get warns about nothing' . $cl_raw( $cl_res[14] ), '' === $cl_warns( $cl_res[14] ) && array( array( 'line', 'core' ) ) === $cl_res[14]['log'] );
+chk( 'not network-active: reset resets the slug key' . $cl_raw( $cl_res[15] ), null === $cl_res[15]['halt'] && 'core' === ( $cl_res[15]['stored']['author_slugs'] ?? null ) );
+
+// Kill switch: the policy still reports main_site on a sub-site (a sub-site never decides).
+$cl_res = $cl_ms(
+	array(
+		/* 0 */ array( 'blog' => 2, 'call' => array( 'set', array( 'author_slugs', 'protected' ) ) ),
+		/* 1 */ array( 'blog' => 2, 'call' => array( 'reset', array( 'author_slug_self_service', 'emoji' ) ), 'sub' => array( 'author_slug_self_service' => true, 'emoji' => false ) ),
+		/* 2 */ array( 'blog' => 1, 'call' => array( 'set', array( 'author_slugs', 'protected' ) ) ),
+		/* 3 */ array( 'blog' => 2, 'call' => array( 'get', array( 'author_slugs' ) ), 'main' => $cl_slugs_on ),
+	),
+	array( 'JPKCOM_HARDEN_TRIM_DISABLE_ALL' => true )
+);
+chk( 'kill switch, sub-site: set of a slug key still refused, nothing written' . $cl_raw( $cl_res[0] ), null !== $cl_res[0]['halt'] && str_contains( (string) $cl_res[0]['halt'], 'main site' ) && false === $cl_res[0]['written'] );
+chk( 'kill switch, sub-site: reset skips the slug key with a warning, resets the rest' . $cl_raw( $cl_res[1] ), null === $cl_res[1]['halt'] && true === ( $cl_res[1]['stored']['author_slug_self_service'] ?? null ) && true === ( $cl_res[1]['stored']['emoji'] ?? null ) && str_contains( $cl_warns( $cl_res[1] ), 'author_slug_self_service is decided by the main site' ) );
+chk( 'kill switch, main site: set stores (with the kill-switch warning)' . $cl_raw( $cl_res[2] ), null === $cl_res[2]['halt'] && 'protected' === ( $cl_res[2]['stored']['author_slugs'] ?? null ) && str_contains( $cl_warns( $cl_res[2] ), 'no feature of this plugin acts' ) );
+chk( 'kill switch, sub-site: get warns that the main site decides; in effect the core default' . $cl_raw( $cl_res[3] ), str_contains( $cl_warns( $cl_res[3] ), 'author_slugs is decided by the main site' ) && str_contains( $cl_warns( $cl_res[3] ), 'in effect: core' ) );
+
+// A plugin constant: the lock is named first, as on the settings page.
+$cl_res = $cl_ms(
+	array(
+		/* 0 */ array( 'blog' => 2, 'call' => array( 'set', array( 'author_slugs', 'core' ) ) ),
+		/* 1 */ array( 'blog' => 2, 'call' => array( 'set', array( 'author_slug_self_service', 'true' ) ) ),
+	),
+	array( 'JPKCOM_HARDEN_TRIM_AUTHOR_SLUGS' => 'protected' )
+);
+chk( 'constant + sub-site: set of the locked key names the constant first' . $cl_raw( $cl_res[0] ), str_contains( (string) $cl_res[0]['halt'], 'locked by JPKCOM_HARDEN_TRIM_AUTHOR_SLUGS' ) && false === $cl_res[0]['written'] );
+chk( 'constant + sub-site: the unlocked slug key is refused because the main site decides' . $cl_raw( $cl_res[1] ), str_contains( (string) $cl_res[1]['halt'], 'main site' ) && false === $cl_res[1]['written'] );
+
 array_map( 'unlink', glob( $cl_tmp . '/*' ) ?: array() );
 @rmdir( $cl_tmp );
 

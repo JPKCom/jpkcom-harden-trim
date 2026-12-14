@@ -8,8 +8,9 @@
  * jpkcom_harden_trim_apply_preset(), import and export through the same
  * functions as the import / export section. The command is stricter than the
  * form in one respect: a value it cannot store as given (invalid, locked by a
- * constant, an unknown role) is an error and nothing is written, instead of a
- * notice after the fact.
+ * constant, an unknown role, a slug key the main site decides on a multisite
+ * sub-site) is an error and nothing is written, instead of a notice after the
+ * fact.
  *
  * Output is English, like WP-CLI itself. Settings are per site; on multisite
  * pick the site with WP-CLI's global --url parameter.
@@ -119,6 +120,10 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 		/**
 		 * Print the effective value of one setting.
 		 *
+		 * Warns when a core constant decides instead, and, on a multisite
+		 * sub-site, when the main site decides author_slugs or
+		 * author_slug_self_service (the printed value is then this site's own).
+		 *
 		 * ## OPTIONS
 		 *
 		 * <key>
@@ -153,6 +158,10 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 				WP_CLI::warning( "{$core['name']} in wp-config.php decides instead of this setting (value: " . (string) wp_json_encode( $core['value'] ) . ').' );
 			}
 
+			if ( $this->main_site_decides( $key ) ) {
+				WP_CLI::warning( "{$key} is decided by the main site of this network, not by this site (in effect: " . $this->format_value( $this->main_site_value( $key ) ) . "); the value below is this site's own and is not used. Use --url=<main site URL> to read or change it." );
+			}
+
 			if ( 'json' === ( $assoc_args['format'] ?? 'plain' ) ) {
 				WP_CLI::line( (string) wp_json_encode( $value ) );
 				return;
@@ -166,8 +175,10 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 		 *
 		 * The value goes through the same validation as the settings page. A
 		 * value that is not accepted, a setting locked by a constant, a role
-		 * that does not exist on this site, and a setting the settings page
-		 * does not offer with the active block theme are errors; nothing is
+		 * that does not exist on this site, a setting the settings page
+		 * does not offer with the active block theme, and on a multisite
+		 * sub-site author_slugs and author_slug_self_service (the main site
+		 * decides them; use --url of the main site) are errors; nothing is
 		 * written.
 		 *
 		 * Values: switches take true/false (also 1/0, yes/no, on/off); choices
@@ -209,6 +220,7 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 
 			$this->refuse_locked( $key );
 			$this->refuse_block_theme( $key );
+			$this->refuse_main_site( $key );
 
 			$value = $this->parse_value( $key, (string) $args[1] );
 
@@ -220,7 +232,8 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 		 *
 		 * Settings locked by a constant are skipped with a warning (the
 		 * constant wins either way), and so are the settings the settings page
-		 * does not offer with a block theme.
+		 * does not offer with a block theme and, on a multisite sub-site,
+		 * author_slugs and author_slug_self_service (the main site decides them).
 		 *
 		 * ## OPTIONS
 		 *
@@ -270,6 +283,11 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 
 				if ( $this->block_theme_unavailable( $key ) ) {
 					WP_CLI::warning( "{$key} is not available with a block theme and was left as it is (as on the settings page)." );
+					continue;
+				}
+
+				if ( $this->main_site_decides( $key ) ) {
+					WP_CLI::warning( "{$key} is decided by the main site of this network and was left as it is (as on the settings page; use --url=<main site URL>)." );
 					continue;
 				}
 
@@ -424,7 +442,9 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 		 * Same rules as the settings page: every key is validated on its own,
 		 * keys missing from the file keep their stored value, and settings
 		 * locked by a constant are stored as the file says while the constant
-		 * still wins.
+		 * still wins; on a multisite sub-site author_slugs and
+		 * author_slug_self_service are stored too, with a warning that the main
+		 * site decides them.
 		 *
 		 * ## OPTIONS
 		 *
@@ -478,6 +498,8 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 			foreach ( $parsed['applied'] as $key ) {
 				if ( isset( $locked[ $key ] ) ) {
 					WP_CLI::warning( "{$key} is stored as the file says, but {$locked[ $key ]} still wins." );
+				} elseif ( $this->main_site_decides( $key ) ) {
+					WP_CLI::warning( "{$key} is stored as the file says, but the main site decides it on this network (use --url=<main site URL>)." );
 				}
 			}
 
@@ -580,6 +602,49 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 		private function refuse_block_theme( string $key ): void {
 			if ( $this->block_theme_unavailable( $key ) ) {
 				WP_CLI::error( "{$key} is not available while the active theme is a block theme; its stored value is kept, as on the settings page." );
+			}
+		}
+
+		/**
+		 * Whether the main site decides this key instead of the current site.
+		 *
+		 * Author URLs are network-wide: on a multisite sub-site the main site's
+		 * slug policy governs author_slugs and author_slug_self_service
+		 * (jpkcom_harden_trim_author_slug_policy(), reason `main_site`, also under
+		 * the kill switch). The settings page disables both fields there and keeps
+		 * their stored value. Reason `network`, the main site and a single site
+		 * decide for themselves.
+		 *
+		 * @param string $key Setting key.
+		 * @return bool
+		 */
+		private function main_site_decides( string $key ): bool {
+			return in_array( needle: $key, haystack: array( 'author_slugs', 'author_slug_self_service' ), strict: true )
+				&& function_exists( function: 'jpkcom_harden_trim_author_slug_policy' )
+				&& 'main_site' === jpkcom_harden_trim_author_slug_policy()['reason'];
+		}
+
+		/**
+		 * The value in effect for a key the main site decides, as the status reports it.
+		 *
+		 * @param string $key author_slugs or author_slug_self_service.
+		 * @return mixed
+		 */
+		private function main_site_value( string $key ): mixed {
+			$policy = jpkcom_harden_trim_author_slug_policy();
+
+			return 'author_slugs' === $key ? $policy['mode'] : $policy['self_service'];
+		}
+
+		/**
+		 * Stop with an error for a key the main site decides on this sub-site.
+		 *
+		 * @param string $key Setting key.
+		 * @return void
+		 */
+		private function refuse_main_site( string $key ): void {
+			if ( $this->main_site_decides( $key ) ) {
+				WP_CLI::error( "{$key} is decided by the main site of this network (reason main_site: author URLs are network-wide); this site's value is not used and is kept, as on the settings page. Run the command with --url=<main site URL>. Nothing was written." );
 			}
 		}
 

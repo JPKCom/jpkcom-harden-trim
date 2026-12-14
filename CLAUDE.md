@@ -870,7 +870,21 @@ command refuses instead and writes nothing:
 - `block_library_css` / `global_styles` while the active theme is a block theme: the settings
   page disables those fields and keeps their stored value (`handle_save()`), so `set` refuses and
   `reset` skips them. `preset` never touches them anyway; `import` stores them, as the page's
-  import does.
+  import does;
+- `author_slugs` / `author_slug_self_service` on a multisite sub-site, i.e. while
+  `jpkcom_harden_trim_author_slug_policy()['reason']` is `main_site` (also under the kill switch;
+  `cli.php` reads the policy itself, because `admin-page.php`'s
+  `jpkcom_harden_trim_slug_policy_reason()` is not loaded under WP-CLI): the settings page disables
+  both fields and keeps their stored value (FR-1), so `set` refuses after the constant lock and
+  the block-theme check, naming the reason and `--url=<main site URL>`, and `reset` (single keys
+  and `--all`) skips them with a warning. Both keys are in the preset `$never` list, so `preset`
+  never touches them; `import` stores them, as the page's import does, with a warning that the
+  main site decides (after the locked-key warning, never both). `get` prints this site's own
+  value and warns that the main site decides, naming the value in effect (the policy's: the main
+  site's, or `core` / `false` under the kill switch), like its core-constant warning; `status`
+  already reports `main_site` with the main site's value. Reason `network`, the main site and a
+  single site are unchanged. Pinned by `tests/fixture-cli-subsite.php` (one process per constant
+  combination, run from `test-cli.php`).
 
 Flags are read with `WP_CLI\Utils\get_flag_value()`, never `isset()`: WP-CLI stores `--no-force`
 as `force => false`, so `isset()` would turn `--no-force` into an overwrite and `--no-all` into
@@ -1030,7 +1044,8 @@ follow the main site (`jpkcom_harden_trim_slug_policy_reason()` = `main_site`):
 the fields are disabled, show the policy value with the badge *Set by the main
 site* and a note, never the *Changed by a filter* note, and `handle_save()` keeps
 their stored value as it does for block-theme keys (a constant lock comes
-first). This holds under the kill switch too (open item 1): the policy keeps
+first). WP-CLI follows the same rule: `set` refuses both keys there, `reset` skips them, `get`
+and `import` warn (see "WP-CLI"). This holds under the kill switch too (open item 1): the policy keeps
 reason `main_site` on a sub-site there, and the fields show the value in effect,
 the core default (`core`, self-service off), because nothing acts and the main
 site is not read; the kill-switch notice says so. The main site keeps both
@@ -1191,7 +1206,7 @@ the module and asserts; a failure exits 1.
 - `test-release-workflow.php` — `release.yml` fetches phpDocumentor from a pinned GitHub release and runs `sha256sum -c` before executing it
 - `test-updater-family.php` — the family updater 1.5.0 (identical file in every JPKCom plugin): leader election, discovery of inactive JPKCom plugins, update entries, package stripping before storage, the SHA-256 gate, `plugins_api`, fetch policy
 - `test-status.php` — `jpkcom_harden_trim_status()`: one row per key in schema order, every source (default, stored, filter, constant, core constant) and every reason (kill switch, core constant, block theme before/after `after_setup_theme`, unused role list, off; and for Authors `activitypub`, `unused`, `main_site`, `network`)
-- `test-cli.php` — `wp harden-trim` against a recording `WP_CLI` stub (`tests/stubs-cli.php`, `tests/stubs-cli-utils.php`): every subcommand, every refusal writes nothing, locked keys per process
+- `test-cli.php` — `wp harden-trim` against a recording `WP_CLI` stub (`tests/stubs-cli.php`, `tests/stubs-cli-utils.php`): every subcommand, every refusal writes nothing, locked keys per process; the slug keys on a multisite sub-site (`fixture-cli-subsite.php`: `set` refused, `reset` skipped, `preset` untouched, `import` stored with a warning, `get` warned, `status` `main_site`; reason `network`, main site and single site unchanged; again under the kill switch and with a plugin constant)
 - `test-required-capabilities.php` — `required_capabilities` only on 7.2 (three processes: no `WP_Ability`, the 7.1 shape, the 7.2 shape), and for every filter value exactly the capability the permission check asks for, or nothing for a blank one
 - `test-abilities.php` — the input-schema shape, annotations, permission, the answer equal to the status and valid against the declared output schema (validator with self-tests), the Throwable boundary, the registration gate per process
 - `test-authors-common.php` — `authors.php` (flags, marker, `byline_for`, the archive decision's four rules and the filter, user-table helpers) and `tests/stubs-users.php`; the multisite ActivityPub scan (hourly rescan, lock, stale answer, (de)activation callbacks); the ActivityPub cases run in `fixture-authors-activitypub.php` (constant and class, one process each: a constant cannot be undefined)
