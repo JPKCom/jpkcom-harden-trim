@@ -152,8 +152,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 				// Archive roles are read only in `restricted` mode, where an EMPTY list acts
 				// (nobody's archive is public by role). Before `off`: empty counts as off.
 				'author_archive_roles' === $key                                          => 'restricted' === $effective['author_archives'] ? null : 'unused',
-				// The self-service switch is read only while slugs are protected.
-				'author_slug_self_service' === $key                                      => 'protected' === $effective['author_slugs'] ? null : 'unused',
+				// The self-service switch is read only while slugs are protected; inside
+				// `protected` mode it falls through to the normal arms (false is `off`).
+				'author_slug_self_service' === $key && 'protected' !== $effective['author_slugs'] => 'unused',
 				! jpkcom_harden_trim_is_active_value( $key, $value )                     => 'off',
 				$entry['block_theme_unavailable'] && $block_theme                        => 'block_theme',
 				// features-privacy.php: the author-enumeration block needs pretty permalinks.

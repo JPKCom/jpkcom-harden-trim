@@ -218,7 +218,7 @@ st_store( array( 'author_archive_roles' => array( 'author' ) ) );
 chk( 'authors: a filled role list is unused in core mode', 'unused' === st_row( jpkcom_harden_trim_status(), 'author_archive_roles' )['reason'] );
 
 st_store( array( 'author_slugs' => 'protected' ) );
-chk( 'authors: self service is not unused while slugs are protected, even when off', null === st_row( jpkcom_harden_trim_status(), 'author_slug_self_service' )['reason'] );
+chk( 'authors: protected + self service false reports off', 'off' === st_row( jpkcom_harden_trim_status(), 'author_slug_self_service' )['reason'] );
 st_store( array( 'author_slugs' => 'protected', 'author_slug_self_service' => true ) );
 chk( 'authors: self service acts while slugs are protected', null === st_row( jpkcom_harden_trim_status(), 'author_slug_self_service' )['reason'] );
 st_store( array( 'author_slug_self_service' => true ) );
