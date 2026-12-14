@@ -1,0 +1,440 @@
+<?php
+/**
+ * User, user meta, site transient and network stubs for the author-protection
+ * tests (archive, slugs, placeholders, CLI).
+ *
+ * Storage: $GLOBALS['jht_users'] (id => row with user_login, user_nicename,
+ * display_name, user_email, user_pass, first_name, last_name, nickname,
+ * description, roles) and $GLOBALS['jht_usermeta'] (id => key => value; the
+ * per-site user options live under "wp_{blog}_" + name, blog = the current
+ * stub blog id). Only as faithful to core as the tests need.
+ *
+ * Capabilities: current_user_can() reads $GLOBALS['jht_caps'] (capability =>
+ * bool); user_can() reads $GLOBALS['jht_user_caps'][ id ] when set, else the
+ * same map.
+ *
+ * Network: $GLOBALS['jht_network'] = array( 'sitewide' => list of plugin
+ * files, 'sites' => id => list of plugin files ) feeds get_site_option(
+ * 'active_sitewide_plugins' ), get_sites() and get_blog_option( ..,
+ * 'active_plugins' ).
+ *
+ * @package JPKCom_Harden_Trim
+ * @since 1.3.0
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/bootstrap.php';
+
+if ( ! defined( constant_name: 'HOUR_IN_SECONDS' ) ) {
+	define( constant_name: 'HOUR_IN_SECONDS', value: 3600 );
+}
+
+if ( ! class_exists( class: 'JHT_User' ) ) {
+	/** A WP_User that carries the users-table row as properties. */
+	#[\AllowDynamicProperties]
+	class JHT_User extends WP_User {
+		/**
+		 * @param int                 $id  User ID.
+		 * @param array<string,mixed> $row Stored row.
+		 */
+		public function __construct( int $id, array $row ) {
+			parent::__construct( $id, (array) ( $row['roles'] ?? array() ) );
+			foreach ( $row as $key => $value ) {
+				if ( 'roles' !== $key ) {
+					$this->$key = $value;
+				}
+			}
+		}
+	}
+}
+
+/**
+ * Reset users, user meta, post counts, transients, network and call logs.
+ *
+ * Does not touch $GLOBALS['jht_caps'] or the current blog id.
+ *
+ * @return void
+ */
+function jht_reset_users(): void {
+	$GLOBALS['jht_users']           = array();
+	$GLOBALS['jht_usermeta']        = array();
+	$GLOBALS['jht_post_counts']     = array();
+	$GLOBALS['jht_user_caps']       = array();
+	$GLOBALS['jht_site_transients'] = array();
+	$GLOBALS['jht_network']         = array( 'sitewide' => array(), 'sites' => array() );
+	$GLOBALS['jht_deleted_users']   = array();
+	$GLOBALS['jht_cleaned_users']   = array();
+	$GLOBALS['jht_next_user_id']    = 100;
+}
+
+/**
+ * Add a user to the store and return the ID.
+ *
+ * @param array<string,mixed> $row Fields; user_login is required, ID optional.
+ * @return int
+ */
+function jht_add_user( array $row ): int {
+	$id = (int) ( $row['ID'] ?? $GLOBALS['jht_next_user_id']++ );
+	unset( $row['ID'] );
+	$login = (string) $row['user_login'];
+
+	$GLOBALS['jht_users'][ $id ] = array_merge(
+		array(
+			'user_login'    => $login,
+			'user_nicename' => sanitize_title( $login ),
+			'display_name'  => $login,
+			'user_email'    => $login . '@example.test',
+			'user_pass'     => 'hash',
+			'first_name'    => '',
+			'last_name'     => '',
+			'nickname'      => $login,
+			'description'   => '',
+			'roles'         => array( 'subscriber' ),
+		),
+		$row
+	);
+
+	return $id;
+}
+
+/**
+ * The per-site key prefix of the current stub blog.
+ *
+ * @return string
+ */
+function jht_blog_prefix(): string {
+	return 'wp_' . (int) ( $GLOBALS['jht_state']['blog_id'] ?? 1 ) . '_';
+}
+
+// Read stubs.
+
+if ( ! function_exists( function: 'get_userdata' ) ) {
+	function get_userdata( $user_id ) {
+		$user_id = (int) $user_id;
+		return isset( $GLOBALS['jht_users'][ $user_id ] ) ? new JHT_User( $user_id, $GLOBALS['jht_users'][ $user_id ] ) : false;
+	}
+}
+
+if ( ! function_exists( function: 'get_user_by' ) ) {
+	function get_user_by( string $field, $value ) {
+		$column = array( 'slug' => 'user_nicename', 'login' => 'user_login', 'email' => 'user_email' )[ $field ] ?? null;
+
+		if ( 'id' === $field ) {
+			return get_userdata( $value );
+		}
+
+		foreach ( $GLOBALS['jht_users'] as $id => $row ) {
+			if ( null !== $column && (string) $value === (string) $row[ $column ] ) {
+				return new JHT_User( $id, $row );
+			}
+		}
+
+		return false;
+	}
+}
+
+if ( ! function_exists( function: 'username_exists' ) ) {
+	function username_exists( $username ) {
+		$user = get_user_by( 'login', $username );
+		return $user ? $user->ID : null;
+	}
+}
+
+if ( ! function_exists( function: 'get_user_meta' ) ) {
+	function get_user_meta( int $user_id, string $key = '', bool $single = false ) {
+		$meta = $GLOBALS['jht_usermeta'][ $user_id ] ?? array();
+
+		if ( array_key_exists( key: $key, array: $meta ) ) {
+			return $single ? $meta[ $key ] : array( $meta[ $key ] );
+		}
+
+		// Profile fields core keeps in user meta live in the row here.
+		if ( in_array( needle: $key, haystack: array( 'first_name', 'last_name', 'nickname', 'description' ), strict: true ) && isset( $GLOBALS['jht_users'][ $user_id ] ) ) {
+			$value = $GLOBALS['jht_users'][ $user_id ][ $key ] ?? '';
+			return $single ? $value : array( $value );
+		}
+
+		return $single ? '' : array();
+	}
+}
+
+if ( ! function_exists( function: 'get_user_option' ) ) {
+	function get_user_option( string $option, $user = 0 ) {
+		$user_id = is_object( $user ) ? (int) $user->ID : (int) $user;
+		$meta    = $GLOBALS['jht_usermeta'][ $user_id ] ?? array();
+
+		foreach ( array( jht_blog_prefix() . $option, $option ) as $key ) {
+			if ( array_key_exists( key: $key, array: $meta ) ) {
+				return $meta[ $key ];
+			}
+		}
+
+		return false;
+	}
+}
+
+if ( ! function_exists( function: 'get_users' ) ) {
+	function get_users( array $args = array() ): array {
+		$out = array();
+
+		foreach ( $GLOBALS['jht_users'] as $id => $row ) {
+			if ( isset( $args['include'] ) && ! in_array( needle: $id, haystack: array_map( 'intval', (array) $args['include'] ), strict: true ) ) {
+				continue;
+			}
+			if ( isset( $args['exclude'] ) && in_array( needle: $id, haystack: array_map( 'intval', (array) $args['exclude'] ), strict: true ) ) {
+				continue;
+			}
+			if ( isset( $args['meta_key'] ) ) {
+				$meta = $GLOBALS['jht_usermeta'][ $id ] ?? array();
+				if ( ! array_key_exists( key: $args['meta_key'], array: $meta ) ) {
+					continue;
+				}
+				if ( isset( $args['meta_value'] ) && (string) $meta[ $args['meta_key'] ] !== (string) $args['meta_value'] ) {
+					continue;
+				}
+			}
+			$out[] = $id;
+		}
+
+		if ( 'ids' === ( $args['fields'] ?? 'all' ) ) {
+			return $out;
+		}
+
+		return array_map( static fn( int $id ) => new JHT_User( $id, $GLOBALS['jht_users'][ $id ] ), $out );
+	}
+}
+
+if ( ! function_exists( function: 'count_user_posts' ) ) {
+	function count_user_posts( $user_id, $post_type = 'post', $public_only = false ): string {
+		return (string) ( $GLOBALS['jht_post_counts'][ (int) $user_id ] ?? 0 );
+	}
+}
+
+if ( ! function_exists( function: 'user_can' ) ) {
+	function user_can( $user, string $capability, ...$args ): bool {
+		$id = is_object( $user ) ? (int) $user->ID : (int) $user;
+
+		if ( isset( $GLOBALS['jht_user_caps'][ $id ] ) ) {
+			return ! empty( $GLOBALS['jht_user_caps'][ $id ][ $capability ] );
+		}
+
+		return ! empty( $GLOBALS['jht_caps'][ $capability ] );
+	}
+}
+
+if ( ! function_exists( function: 'current_user_can' ) ) {
+	function current_user_can( string $capability, ...$args ): bool {
+		return ! empty( $GLOBALS['jht_caps'][ $capability ] );
+	}
+}
+
+// Write stubs.
+
+if ( ! function_exists( function: 'update_user_meta' ) ) {
+	function update_user_meta( int $user_id, string $key, $value ): bool {
+		$GLOBALS['jht_usermeta'][ $user_id ][ $key ] = $value;
+		return true;
+	}
+}
+
+if ( ! function_exists( function: 'delete_user_meta' ) ) {
+	function delete_user_meta( int $user_id, string $key ): bool {
+		unset( $GLOBALS['jht_usermeta'][ $user_id ][ $key ] );
+		return true;
+	}
+}
+
+if ( ! function_exists( function: 'update_user_option' ) ) {
+	function update_user_option( int $user_id, string $name, $value, bool $is_global = false ): bool {
+		$GLOBALS['jht_usermeta'][ $user_id ][ ( $is_global ? '' : jht_blog_prefix() ) . $name ] = $value;
+		return true;
+	}
+}
+
+if ( ! function_exists( function: 'delete_user_option' ) ) {
+	function delete_user_option( int $user_id, string $name, bool $is_global = false ): bool {
+		unset( $GLOBALS['jht_usermeta'][ $user_id ][ ( $is_global ? '' : jht_blog_prefix() ) . $name ] );
+		return true;
+	}
+}
+
+if ( ! function_exists( function: 'wp_insert_user' ) ) {
+	/**
+	 * Insert (no ID) or update (with ID) a user; applies wp_pre_insert_user_data.
+	 *
+	 * @param array<string,mixed> $userdata Fields.
+	 * @return int|WP_Error
+	 */
+	function wp_insert_user( $userdata ) {
+		$userdata = (array) $userdata;
+
+		if ( ! empty( $userdata['ID'] ) ) {
+			return wp_update_user( $userdata );
+		}
+
+		$login = sanitize_user( (string) ( $userdata['user_login'] ?? '' ), true );
+
+		if ( '' === $login ) {
+			return new WP_Error( 'empty_user_login', 'Cannot create a user with an empty login name.' );
+		}
+		if ( username_exists( $login ) ) {
+			return new WP_Error( 'existing_user_login', 'Sorry, that username already exists!' );
+		}
+
+		$data = array(
+			'user_pass'     => (string) ( $userdata['user_pass'] ?? '' ),
+			'user_email'    => (string) ( $userdata['user_email'] ?? '' ),
+			'user_nicename' => (string) ( $userdata['user_nicename'] ?? sanitize_title( $login ) ),
+			'display_name'  => (string) ( $userdata['display_name'] ?? $login ),
+			'user_login'    => $login,
+		);
+
+		$filtered = apply_filters( 'wp_pre_insert_user_data', $data, false, null, $userdata );
+		$data     = is_array( $filtered ) ? $filtered : $data;
+
+		$id = jht_add_user(
+			array_merge(
+				$data,
+				array(
+					'first_name'  => (string) ( $userdata['first_name'] ?? '' ),
+					'last_name'   => (string) ( $userdata['last_name'] ?? '' ),
+					'nickname'    => (string) ( $userdata['nickname'] ?? $login ),
+					'description' => (string) ( $userdata['description'] ?? '' ),
+					'roles'       => array_key_exists( key: 'role', array: $userdata ) ? ( '' === $userdata['role'] ? array() : array( (string) $userdata['role'] ) ) : array( 'subscriber' ),
+				)
+			)
+		);
+
+		do_action( 'user_register', $id, $userdata );
+
+		return $id;
+	}
+}
+
+if ( ! function_exists( function: 'wp_update_user' ) ) {
+	/**
+	 * Update a user; applies wp_pre_insert_user_data with ( data, true, id, userdata ).
+	 *
+	 * @param array<string,mixed> $userdata Fields, with ID.
+	 * @return int|WP_Error
+	 */
+	function wp_update_user( $userdata ) {
+		$userdata = (array) $userdata;
+		$id       = (int) ( $userdata['ID'] ?? 0 );
+
+		if ( ! isset( $GLOBALS['jht_users'][ $id ] ) ) {
+			return new WP_Error( 'invalid_user_id', 'Invalid user ID.' );
+		}
+
+		$data = array();
+		foreach ( array( 'user_pass', 'user_email', 'user_nicename', 'display_name', 'user_login' ) as $column ) {
+			$data[ $column ] = array_key_exists( key: $column, array: $userdata ) ? (string) $userdata[ $column ] : $GLOBALS['jht_users'][ $id ][ $column ];
+		}
+
+		$filtered = apply_filters( 'wp_pre_insert_user_data', $data, true, $id, $userdata );
+		$data     = is_array( $filtered ) ? $filtered : $data;
+
+		$GLOBALS['jht_users'][ $id ] = array_merge( $GLOBALS['jht_users'][ $id ], $data );
+
+		foreach ( array( 'first_name', 'last_name', 'nickname', 'description' ) as $field ) {
+			if ( array_key_exists( key: $field, array: $userdata ) ) {
+				$GLOBALS['jht_users'][ $id ][ $field ] = (string) $userdata[ $field ];
+			}
+		}
+		if ( array_key_exists( key: 'role', array: $userdata ) ) {
+			$GLOBALS['jht_users'][ $id ]['roles'] = '' === $userdata['role'] ? array() : array( (string) $userdata['role'] );
+		}
+
+		do_action( 'profile_update', $id, $userdata );
+
+		return $id;
+	}
+}
+
+if ( ! function_exists( function: 'wp_delete_user' ) ) {
+	function wp_delete_user( int $id, $reassign = null ): bool {
+		if ( ! isset( $GLOBALS['jht_users'][ $id ] ) ) {
+			return false;
+		}
+		$GLOBALS['jht_deleted_users'][] = $id;
+		unset( $GLOBALS['jht_users'][ $id ], $GLOBALS['jht_usermeta'][ $id ] );
+		return true;
+	}
+}
+
+if ( ! function_exists( function: 'wpmu_delete_user' ) ) {
+	function wpmu_delete_user( int $id ): bool {
+		return wp_delete_user( $id );
+	}
+}
+
+if ( ! function_exists( function: 'clean_user_cache' ) ) {
+	function clean_user_cache( $user ): void {
+		$GLOBALS['jht_cleaned_users'][] = is_object( $user ) ? (int) $user->ID : (int) $user;
+	}
+}
+
+// Sanitising.
+
+if ( ! function_exists( function: 'sanitize_title' ) ) {
+	function sanitize_title( $title ): string {
+		return trim( string: (string) preg_replace( '/[^a-z0-9_\-]+/', '-', strtolower( string: strip_tags( string: (string) $title ) ) ), characters: '-' );
+	}
+}
+
+if ( ! function_exists( function: 'sanitize_user' ) ) {
+	function sanitize_user( $username, $strict = false ): string {
+		$username = trim( string: strip_tags( string: (string) $username ) );
+		$username = (string) preg_replace( '|%([a-fA-F0-9][a-fA-F0-9])|', '', $username );
+
+		if ( $strict ) {
+			$username = (string) preg_replace( '|[^a-z0-9 _.\-@]|i', '', $username );
+		}
+
+		return trim( string: (string) preg_replace( '|\s+|', ' ', $username ) );
+	}
+}
+
+// Site transients and the network.
+
+if ( ! function_exists( function: 'get_site_transient' ) ) {
+	function get_site_transient( string $transient ) {
+		return $GLOBALS['jht_site_transients'][ $transient ]['value'] ?? false;
+	}
+}
+
+if ( ! function_exists( function: 'set_site_transient' ) ) {
+	function set_site_transient( string $transient, $value, int $expiration = 0 ): bool {
+		$GLOBALS['jht_site_transients'][ $transient ] = array( 'value' => $value, 'expiration' => $expiration );
+		return true;
+	}
+}
+
+if ( ! function_exists( function: 'get_site_option' ) ) {
+	function get_site_option( string $option, $default = false ) {
+		if ( 'active_sitewide_plugins' === $option ) {
+			return array_fill_keys( (array) ( $GLOBALS['jht_network']['sitewide'] ?? array() ), 1700000000 );
+		}
+		return $default;
+	}
+}
+
+if ( ! function_exists( function: 'get_blog_option' ) ) {
+	function get_blog_option( int $blog_id, string $option, $default = false ) {
+		if ( 'active_plugins' === $option ) {
+			$GLOBALS['jht_blog_option_reads'][] = $blog_id;
+			return (array) ( $GLOBALS['jht_network']['sites'][ $blog_id ] ?? array() );
+		}
+		return $default;
+	}
+}
+
+if ( ! function_exists( function: 'get_sites' ) ) {
+	function get_sites( $args = array() ): array {
+		$GLOBALS['jht_get_sites_scan'][] = $args;
+		return array_keys( array: (array) ( $GLOBALS['jht_network']['sites'] ?? array() ) );
+	}
+}
+
+jht_reset_users();

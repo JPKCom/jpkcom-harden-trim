@@ -14,8 +14,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/stubs-admin.php';
 require_once __DIR__ . '/stubs-cli.php';
+require_once __DIR__ . '/stubs-users.php';
 
-foreach ( array( 'settings-schema', 'settings-store', 'status' ) as $st_module ) {
+foreach ( array( 'settings-schema', 'settings-store', 'status', 'authors' ) as $st_module ) {
 	require_once dirname( path: __DIR__ ) . '/includes/' . $st_module . '.php';
 }
 
@@ -197,5 +198,41 @@ chk( 'core default AUTOSAVE_INTERVAL with the setting off: off, not core_constan
 // JPKCOM_HARDEN_TRIM_ABILITIES is reported when invalid.
 $st = $st_run( array( 'JPKCOM_HARDEN_TRIM_ABILITIES' => 'sometimes' ) );
 chk( 'invalid JPKCOM_HARDEN_TRIM_ABILITIES is named', in_array( 'JPKCOM_HARDEN_TRIM_ABILITIES', $st['invalid_constants'] ?? array(), true ) );
+
+// Authors group: the role-list and self-service arms sit before `off`.
+$st_authors_keys = array( 'author_archives', 'author_archive_roles', 'author_slugs', 'author_slug_self_service', 'byline_placeholders' );
+jht_reset_users();
+st_store( array() );
+$st = jpkcom_harden_trim_status();
+chk( 'authors: archive roles unused in core mode', 'unused' === st_row( $st, 'author_archive_roles' )['reason'] );
+chk( 'authors: self service unused unless slugs are protected', 'unused' === st_row( $st, 'author_slug_self_service' )['reason'] );
+chk( 'authors: the three plain switches are off by default', array( 'off' ) === array_values( array_unique( array_map( static fn( string $k ): ?string => st_row( $st, $k )['reason'], array( 'author_archives', 'author_slugs', 'byline_placeholders' ) ) ) ) );
+
+st_store( array( 'author_archives' => 'restricted' ) );
+$st = jpkcom_harden_trim_status();
+chk( 'authors: an empty role list acts in restricted mode (not off)', null === st_row( $st, 'author_archive_roles' )['reason'] && true === st_row( $st, 'author_archive_roles' )['acts'] );
+chk( 'authors: restricted archives act', null === st_row( $st, 'author_archives' )['reason'] );
+st_store( array( 'author_archives' => 'restricted', 'author_archive_roles' => array( 'author' ) ) );
+chk( 'authors: a filled role list acts in restricted mode', null === st_row( jpkcom_harden_trim_status(), 'author_archive_roles' )['reason'] );
+st_store( array( 'author_archive_roles' => array( 'author' ) ) );
+chk( 'authors: a filled role list is unused in core mode', 'unused' === st_row( jpkcom_harden_trim_status(), 'author_archive_roles' )['reason'] );
+
+st_store( array( 'author_slugs' => 'protected' ) );
+chk( 'authors: self service is not unused while slugs are protected, even when off', null === st_row( jpkcom_harden_trim_status(), 'author_slug_self_service' )['reason'] );
+st_store( array( 'author_slugs' => 'protected', 'author_slug_self_service' => true ) );
+chk( 'authors: self service acts while slugs are protected', null === st_row( jpkcom_harden_trim_status(), 'author_slug_self_service' )['reason'] );
+st_store( array( 'author_slug_self_service' => true ) );
+chk( 'authors: self service is unused while slugs are core', 'unused' === st_row( jpkcom_harden_trim_status(), 'author_slug_self_service' )['reason'] );
+
+// Reasons the ActivityPub pause and the kill switch give run in fixture-authors-activitypub.php
+// (called by test-authors-common.php); here the pause is driven through its filter.
+add_filter( 'jpkcom_harden_trim_authors_paused', static fn(): bool => true );
+st_store( array( 'author_archives' => 'restricted', 'author_slugs' => 'protected', 'author_slug_self_service' => true, 'byline_placeholders' => true ) );
+$st = jpkcom_harden_trim_status();
+chk( 'authors: paused → activitypub on all five keys, whatever their value', array( 'activitypub' ) === array_values( array_unique( array_map( static fn( string $k ): ?string => st_row( $st, $k )['reason'], $st_authors_keys ) ) ) );
+chk( 'authors: paused → acts false', array( false ) === array_values( array_unique( array_map( static fn( string $k ): bool => st_row( $st, $k )['acts'], $st_authors_keys ) ) ) );
+chk( 'authors: the pause leaves other groups alone', 'activitypub' !== st_row( $st, 'emoji' )['reason'] && 'off' === st_row( $st, 'asset_version' )['reason'] );
+$GLOBALS['jht_hooks'] = array();
+chk( 'authors: unpaused again → no activitypub reason', 'activitypub' !== st_row( jpkcom_harden_trim_status(), 'author_archives' )['reason'] );
 
 summary();

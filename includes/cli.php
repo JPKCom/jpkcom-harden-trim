@@ -54,8 +54,9 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 		 * Lists the effective value, where it comes from (default, stored,
 		 * constant, filter or a core constant), the constant that locks it, and
 		 * whether the feature acts. A switch can be on and still do nothing:
-		 * the reason column says why (kill_switch, core_constant, block_theme,
-		 * plain_permalinks, unsupported, unused, off). Role-scoped features additionally
+		 * the reason column says why (kill_switch, activitypub, core_constant,
+		 * block_theme, plain_permalinks, unsupported, unused, main_site, network,
+		 * off). Role-scoped features additionally
 		 * skip users holding an exempt role.
 		 *
 		 * ## OPTIONS

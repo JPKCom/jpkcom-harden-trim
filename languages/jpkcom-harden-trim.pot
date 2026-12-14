@@ -104,7 +104,7 @@ msgid "Whether the plugin's feature does something on this site."
 msgstr ""
 
 #: includes/abilities.php:353
-msgid "Why the feature does not act: kill_switch, core_constant (a WordPress core constant decides; see core_value), block_theme, plain_permalinks (the author-enumeration block needs pretty permalinks), unsupported (this WordPress version has no such feature, for example random content redirects before 7.2), unused (a role list nothing reads right now), off. Null when it acts."
+msgid "Why the feature does not act: kill_switch, activitypub (the authors feature is paused because the ActivityPub plugin was found), core_constant (a WordPress core constant decides; see core_value), block_theme, plain_permalinks (the author-enumeration block needs pretty permalinks), unsupported (this WordPress version has no such feature, for example random content redirects before 7.2), unused (a role list or switch nothing reads right now), main_site (on a sub-site the slug policy comes from the main site), network (slug protection needs the plugin to be network-active), off. Null when it acts."
 msgstr ""
 
 #: includes/abilities.php:354

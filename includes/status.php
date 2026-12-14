@@ -91,7 +91,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 	 *   `block_theme` (not available with a block theme), `plain_permalinks`
 	 *   (the author-enumeration block needs pretty permalinks), `unsupported`
 	 *   (WordPress has no such feature yet: random content redirects before
-	 *   7.2), `unused` (a role list nothing reads right now) or `off`.
+	 *   7.2), `activitypub` (the authors feature is paused because ActivityPub
+	 *   was found), `unused` (a role list or switch nothing reads right now),
+	 *   `main_site` (on a sub-site the slug policy comes from the main site),
+	 *   `network` (slug protection needs the plugin to be network-active) or
+	 *   `off`.
 	 *   Role-scoped features (`role_scoped`) still skip users holding an
 	 *   exempt role; that is decided per user and is not reflected in `acts`.
 	 *
@@ -114,6 +118,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 		$locked      = jpkcom_harden_trim_locked_keys();
 		$kill        = jpkcom_harden_trim_kill_switch_state();
 		$block_theme = jpkcom_harden_trim_is_block_theme();
+		$paused      = function_exists( function: 'jpkcom_harden_trim_authors_paused' ) && jpkcom_harden_trim_authors_paused();
 		$rows        = array();
 
 		$structure = function_exists( function: 'get_option' ) ? get_option( 'permalink_structure' ) : '';
@@ -138,10 +143,17 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 			// Every arm mirrors a gate in the feature code; see CLAUDE.md before adding one.
 			$reason = match ( true ) {
 				$kill['active']                                                          => 'kill_switch',
+				// authors.php: while ActivityPub is found the five authors keys register nothing.
+				$paused && 'authors' === $entry['group']                                 => 'activitypub',
 				null !== $core || null !== $late                                         => 'core_constant',
 				// features-security.php: the role list is read only in `roles` mode,
 				// and there an EMPTY list acts: nobody may use application passwords.
 				'app_password_roles' === $key                                            => 'roles' === $effective['app_passwords'] ? null : 'unused',
+				// Archive roles are read only in `restricted` mode, where an EMPTY list acts
+				// (nobody's archive is public by role). Before `off`: empty counts as off.
+				'author_archive_roles' === $key                                          => 'restricted' === $effective['author_archives'] ? null : 'unused',
+				// The self-service switch is read only while slugs are protected.
+				'author_slug_self_service' === $key                                      => 'protected' === $effective['author_slugs'] ? null : 'unused',
 				! jpkcom_harden_trim_is_active_value( $key, $value )                     => 'off',
 				$entry['block_theme_unavailable'] && $block_theme                        => 'block_theme',
 				// features-privacy.php: the author-enumeration block needs pretty permalinks.
