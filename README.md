@@ -258,7 +258,9 @@ only map users and switch the per-site author page of a placeholder on or off.
 Creating or editing a placeholder, or switching its author page, on the
 settings page and in WP-CLI, needs "Byline placeholders" switched on and is
 refused under the kill switch; deleting one also works with the switch off and
-under the kill switch. A placeholder in use cannot be deleted.
+under the kill switch. A placeholder in use cannot be deleted. Saving the
+per-user table (archive override and mapping) is refused under the kill switch
+too, as `wp harden-trim archive set` and `byline set` are.
 
 **Limits, stated plainly.** The rewrite changes what the site prints, not what
 the database holds, so some leaks remain:
@@ -593,7 +595,7 @@ rewrite rules back to WordPress, so `/random/` works again on WordPress 7.2.
 * Added: author URL slug protection. Slugs may not be, or contain, a login. The rules are enforced on the REST API, in WP-CLI and for every other code path that saves a user; new users get a random slug; the profile gets an "Author URL" field (self-service optional); a confirmed bulk action fixes existing users. Rewritten slugs are not restored when the switch is turned off. Closes the REST user search that found logins by substring. On multisite the main site's values decide, and only while the plugin is network-active; a sub-site shows them disabled, also under the kill switch, and its own stored values cost no extra work per request
 * Added: byline placeholders. Accounts that can never log in appear on the public site instead of mapped real authors: in the loop, feeds, author links, avatars, oEmbed, REST, `wp_list_authors()` and in Rank Math, Yoast SEO and The SEO Framework output. Display only; the stored author, wp-admin and the editor are untouched. Documented limits are listed in the description
 * Fixed: Rank Math's headless `rankmath/v1/getHead` REST route no longer maps an author ID to the author's name and archive URL: "Block author enumeration" now also answers `author=N` passed to that route as for a nonexistent author, as on the front end
-* Added: the login lock of placeholder accounts (no password, e-mail, cookie, application password, reset, user switching, post ownership or reassignment), always on, also with every switch off and under the kill switch. An application password a placeholder already holds can still be deleted. Under the kill switch the settings page and WP-CLI refuse to create or edit placeholders; deleting one stays possible
+* Added: the login lock of placeholder accounts (no password, e-mail, cookie, application password, reset, user switching, post ownership or reassignment), always on, also with every switch off and under the kill switch. An application password a placeholder already holds can still be deleted. Under the kill switch the settings page and WP-CLI refuse to create or edit placeholders and to change the per-user archive override and mapping; deleting a placeholder stays possible
 * Added: WP-CLI `wp harden-trim placeholder|byline|archive|slug` for the placeholder accounts, the per-site mapping and archive override, and slug audit and repair. `wp harden-trim status` and the ability report the new reasons `activitypub`, `unused`, `main_site` (the main site decides) and `network`, and the new group `authors`
 * Added: uninstall removes the per-user options, the marker and placeholders that own no posts; rewritten slugs stay
 * Added: German translations of the new texts (`de_DE`, `de_DE_formal`)

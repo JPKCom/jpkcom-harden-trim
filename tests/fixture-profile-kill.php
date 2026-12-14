@@ -70,6 +70,23 @@ ob_start();
 jpkcom_harden_trim_render_authors_users( jpkcom_harden_trim_settings() );
 $users_html = (string) ob_get_clean();
 
+// The user table under the kill switch (author_archives restricted): refused with
+// authors_disabled, no archive override written (as WP-CLI `archive set` / `byline set`).
+$GLOBALS['jht_options'][ jpkcom_harden_trim_option_name() ]['settings']['author_archives'] = 'restricted';
+jpkcom_harden_trim_settings_reset_cache();
+$ut_meta  = $GLOBALS['jht_usermeta'] ?? array();
+$_POST    = array( 'jht_users' => array( '201' => array( 'archive' => 'hidden' ), '202' => array( 'archive' => 'public' ) ) );
+$_REQUEST = array( '_wpnonce' => 'nonce-jpkcom_harden_trim_authors_users' );
+$ut_url   = 'returned';
+try {
+	jpkcom_harden_trim_handle_authors_users();
+} catch ( JhtRedirect $e ) {
+	$ut_url = $e->url;
+}
+$ut_kept = $ut_meta === ( $GLOBALS['jht_usermeta'] ?? array() );
+$GLOBALS['jht_options'][ jpkcom_harden_trim_option_name() ]['settings']['author_archives'] = 'core';
+jpkcom_harden_trim_settings_reset_cache();
+
 // Placeholders under the kill switch (byline_placeholders on): create, edit and
 // the page flag are refused with authors_disabled and write nothing; delete stays
 // allowed (clean-up path, as WP-CLI `placeholder delete`).
@@ -116,6 +133,8 @@ $ph_delete  = pk_run( 'jpkcom_harden_trim_handle_placeholder_delete', array( 'jh
 
 echo json_encode(
 	array(
+		'users_url'      => $ut_url,
+		'users_kept'     => $ut_kept,
 		'ph_create'      => $ph_create,
 		'ph_created'     => $ph_created,
 		'ph_edit'        => $ph_edit,

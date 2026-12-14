@@ -346,7 +346,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_authors_users' ) ) 
 	 * Per posted user, which must be a non-placeholder member of this site:
 	 * archive `role|public|hidden` (`role` deletes the flag) and, while
 	 * placeholders are on, `self` or a placeholder ID. Anything else is
-	 * rejected and counted; nothing is written while the section is paused.
+	 * rejected and counted; nothing is written under the kill switch
+	 * (`authors_disabled`, as WP-CLI) or while the section is paused.
 	 *
 	 * @since 1.3.0
 	 *
@@ -358,6 +359,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_authors_users' ) ) 
 		}
 
 		check_admin_referer( 'jpkcom_harden_trim_authors_users' );
+
+		// Like WP-CLI `archive set` / `byline set` under JPKCOM_HARDEN_TRIM_DISABLE_ALL: nothing is written.
+		if ( jpkcom_harden_trim_kill_switch() ) {
+			jpkcom_harden_trim_redirect_with_notice( 'authors_disabled' );
+		}
 
 		if ( jpkcom_harden_trim_authors_paused() ) {
 			jpkcom_harden_trim_redirect_with_notice( 'authors_paused' );
