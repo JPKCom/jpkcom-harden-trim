@@ -44,18 +44,23 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_ids' ) ) {
 	/**
 	 * The users an `author` query-var value references.
 	 *
-	 * Core strips the value to `[0-9,-]` first (so `5 6` reads as `56`),
-	 * URL-decodes it (class-wp-query.php:2413) and splits on commas and
-	 * whitespace. Both the stripped reading and a URL-decoded,
-	 * whitespace-split reading are evaluated here; the second is a
-	 * deliberate superset, not core behaviour: it can only name more users,
-	 * so the gate over-blocks rather than under-blocks.
+	 * Core strips the value to `[0-9,-]` (class-wp-query.php:863, so `5 6`
+	 * reads as `56` and `abc` as nothing), then URL-decodes it and splits on
+	 * commas and whitespace (:2412-2414). Whether there is a constraint and
+	 * whether a part is invalid is decided on that stripped reading only,
+	 * with core's own test: non-empty and not loosely equal to `'0'` (so
+	 * `00` and `-0` are no constraint either).
 	 *
-	 * A constraint exists when a reading is non-empty and not `0`. Every
-	 * part of a constraint must be a non-zero ID: an empty or zero part
+	 * Every part of a constraint must be a non-zero ID: an empty or zero part
 	 * (`N,`, `N,0`, `0,N`, `N,-`, `,`) makes core drop the whole list or
-	 * answer with every post, so it is reported as `invalid`. Negative IDs
-	 * are reported by absolute value.
+	 * answer with every post, so it is reported as `invalid`. So is a part
+	 * with more than 19 significant digits or one that casts to PHP_INT_MIN,
+	 * whose absolute value is no longer an int. Negative IDs are reported by
+	 * absolute value.
+	 *
+	 * A second, URL-decoded and whitespace-split reading of the raw value
+	 * may only add IDs to the checked set (a deliberate superset, not core
+	 * behaviour); it never creates a constraint or an invalid part.
 	 *
 	 * @since 1.3.0
 	 *
@@ -69,22 +74,27 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_ids' ) ) {
 			return $out;
 		}
 
-		$raw = (string) $value;
+		$raw      = (string) $value;
+		$stripped = (string) preg_replace( '|[^0-9,-]|', '', $raw );
 
-		foreach ( array( (string) preg_replace( '|[^0-9,-]|', '', $raw ), urldecode( $raw ) ) as $reading ) {
-			if ( '' === trim( $reading ) || '0' === trim( $reading ) ) {
-				continue;
-			}
+		// Core's own loose test (class-wp-query.php:2412): '00' and '-0' equal '0'.
+		if ( '' === $stripped || '0' == $stripped ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual
+			return $out;
+		}
 
-			$out['constraint'] = true;
+		$out['constraint'] = true;
 
+		foreach ( array( $stripped, urldecode( $raw ) ) as $index => $reading ) {
 			foreach ( (array) preg_split( '/[,\s]+/', $reading ) as $part ) {
-				$id = abs( (int) $part );
+				$part   = (string) $part;
+				$digits = preg_match( '/^[+-]?0*(\d*)/', $part, $match ) ? strlen( $match[1] ) : 0;
+				$int    = $digits > 19 ? 0 : (int) $part;
+				$id     = PHP_INT_MIN === $int ? 0 : abs( $int );
 
-				if ( 0 === $id ) {
-					$out['invalid'] = true;
-				} else {
+				if ( 0 !== $id ) {
 					$out['ids'][ $id ] = $id;
+				} elseif ( 0 === $index ) {
+					$out['invalid'] = true;
 				}
 			}
 		}
@@ -111,8 +121,13 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_archive_gate' ) ) {
 	 * `/random/author/<slug>/`.
 	 *
 	 * With a constraint the request is answered with a 404 unless every
-	 * referenced user (absolute value of each ID) exists, is a member of this
-	 * site and is public or previewable by the visitor. An empty or zero ID
+	 * referenced user (absolute value of each ID) exists and is public or
+	 * previewable by the visitor. Site membership is not required: a super
+	 * admin without a role on the site counts as administrator
+	 * (jpkcom_harden_trim_user_roles()), which core's
+	 * is_user_member_of_blog() does not know, and a user removed from the site
+	 * holds no role there, so the decision rules already hide them in
+	 * `restricted` mode and leave them to core otherwise. An empty or zero ID
 	 * part and a nonexistent `author_name` also 404, so a hidden and a
 	 * nonexistent author answer alike. Without a constraint nothing happens.
 	 *
@@ -165,7 +180,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_archive_gate' ) ) {
 		}
 
 		foreach ( $users as $user ) {
-			if ( ! $user instanceof WP_User || ! is_user_member_of_blog( (int) $user->ID ) || ! ( jpkcom_harden_trim_author_archive_public( $user, $settings ) || jpkcom_harden_trim_can_preview_author( (int) $user->ID ) ) ) {
+			if ( ! $user instanceof WP_User || ! ( jpkcom_harden_trim_author_archive_public( $user, $settings ) || jpkcom_harden_trim_can_preview_author( (int) $user->ID ) ) ) {
 				$block = true;
 				break;
 			}

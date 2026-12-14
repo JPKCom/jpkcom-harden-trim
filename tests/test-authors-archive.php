@@ -264,7 +264,7 @@ $q = jht_au_gate( array( 'author' => "-$pub" ), array( 'is_singular' => true ) )
 chk( 'compound -public (member): untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
 $GLOBALS['jht_nonmembers'] = array( $pub2 );
 $q = jht_au_gate( array( 'author' => "$pub,$pub2" ), array( 'is_singular' => true ) );
-chk( 'compound with a non-member of this blog: 404', true === $q->is_404 );
+chk( 'compound with a public non-member of this blog: untouched (R11, was 404: membership not required)', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
 $GLOBALS['jht_nonmembers'] = array();
 $q = jht_au_gate( array( 'author' => (string) $pub, 'author_name' => 'pub2' ), array( 'is_singular' => true ) );
 chk( 'author=public & author_name=public (members): untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
@@ -351,6 +351,68 @@ $q = jht_au_gate( array( 'author' => '' ) );
 chk( 'empty author: untouched', false === $q->is_404 );
 $q = jht_au_gate( array( 'p' => '7' ), array( 'is_singular' => true ) );
 chk( 'no author constraint: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+
+// R11: no membership requirement; constraint and invalid parts from the stripped reading only.
+$s = jht_au_setup( $restricted + array( 'author_archive_roles' => array( 'administrator' ) ) );
+$sa = jht_add_user( array( 'user_login' => 'root', 'roles' => array() ) );
+$GLOBALS['jht_state']['multisite']    = true;
+$GLOBALS['jht_state']['super_admins'] = array( $sa );
+$GLOBALS['jht_nonmembers']            = array( $sa );
+$GLOBALS['jht_user_id']               = 555;
+$q = jht_au_gate( array( 'author_name' => 'root' ), array( 'is_author' => true, 'is_archive' => true ), get_userdata( $sa ) );
+chk( 'super admin without a role on this site, public by the role rule: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+$q = jht_au_gate( array( 'author' => (string) $sa ) );
+chk( '?author=<super admin without site role>: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+$GLOBALS['jht_state']['multisite']    = false;
+$GLOBALS['jht_state']['super_admins'] = array();
+$GLOBALS['jht_nonmembers']            = array();
+
+$s = jht_au_setup( $restricted + array( 'author_archive_roles' => array( 'author' ) ) );
+$removed = jht_add_user( array( 'user_login' => 'removed', 'roles' => array() ) );
+$GLOBALS['jht_nonmembers'] = array( $removed );
+$GLOBALS['jht_user_id']    = 555;
+$q = jht_au_gate( array( 'author' => (string) $removed ) );
+chk( 'removed user (exists, no role), restricted: 404', true === $q->is_404 && 404 === ( $GLOBALS['jht_status'] ?? null ) );
+$s = jht_au_setup( array( 'byline_placeholders' => true ) );
+$removed = jht_add_user( array( 'user_login' => 'removed', 'roles' => array() ) );
+$GLOBALS['jht_nonmembers'] = array( $removed );
+$GLOBALS['jht_user_id']    = 555;
+$q = jht_au_gate( array( 'author' => (string) $removed ) );
+chk( 'removed user, core mode with placeholders on: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+$GLOBALS['jht_nonmembers'] = array();
+
+$s = jht_au_setup( $restricted + array( 'author_archive_roles' => array( 'author' ) ) );
+$pub = jht_add_user( array( 'user_login' => 'pub', 'roles' => array( 'author' ) ) );
+$GLOBALS['jht_user_id'] = 555;
+foreach ( array(
+	'5%20' => "$pub ",
+	'%205' => " $pub",
+	'5+'   => "$pub+",
+) as $label => $value ) {
+	$q = jht_au_gate( array( 'author' => $value ) );
+	chk( "author=$label of a public author: untouched (core strips to the ID)", false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+}
+$q = jht_au_gate( array( 'author' => 'abc' ) );
+chk( 'author=abc: untouched (no constraint after stripping)', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+chk( 'author_ids(abc): no constraint, not invalid, no IDs', array( 'constraint' => false, 'invalid' => false, 'ids' => array() ) === jpkcom_harden_trim_author_ids( 'abc' ) );
+foreach ( array( '00', '-0' ) as $value ) {
+	$q = jht_au_gate( array( 'author' => $value ) );
+	chk( "author=$value: untouched (core: '0' == value, no author clause)", false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+}
+jht_add_user( array( 'ID' => 1020, 'user_login' => 'pub1020', 'roles' => array( 'author' ) ) );
+jht_add_user( array( 'ID' => 10, 'user_login' => 'hid10', 'roles' => array( 'subscriber' ) ) );
+$q = jht_au_gate( array( 'author' => '1020' ) );
+chk( 'author=1020 (public): untouched', false === $q->is_404 );
+$q = jht_au_gate( array( 'author' => '10 20' ) );
+chk( 'author="10 20": core reads public 1020, the decoded reading adds hidden 10: 404', true === $q->is_404 );
+
+$au_before = count( $au_php_errors );
+$q = jht_au_gate( array( 'author' => '-9223372036854775808' ) );
+chk( 'author=PHP_INT_MIN: 404', true === $q->is_404 && 404 === ( $GLOBALS['jht_status'] ?? null ) );
+chk( 'author=PHP_INT_MIN: no deprecation', count( $au_php_errors ) === $au_before );
+$q = jht_au_gate( array( 'author' => "$pub,123456789012345678901" ) );
+chk( 'author part with more than 19 digits: 404', true === $q->is_404 && count( $au_php_errors ) === $au_before );
+chk( 'author_ids: PHP_INT_MIN part is invalid', true === jpkcom_harden_trim_author_ids( '-9223372036854775808' )['invalid'] && count( $au_php_errors ) === $au_before );
 
 
 restore_error_handler();
