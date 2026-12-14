@@ -66,6 +66,8 @@ function jht_reset_users(): void {
 	$GLOBALS['jht_deleted_users']   = array();
 	$GLOBALS['jht_cleaned_users']   = array();
 	$GLOBALS['jht_next_user_id']    = 100;
+	$GLOBALS['jht_blog_stack']      = array();
+	$GLOBALS['jht_switch_log']      = array();
 	$GLOBALS['jht_nonmembers']      = array();
 	$GLOBALS['jht_added_to_blog']   = array();
 	$GLOBALS['jht_user_queries']    = array();
@@ -134,7 +136,8 @@ if ( ! function_exists( function: 'get_user_by' ) ) {
 		}
 
 		foreach ( $GLOBALS['jht_users'] as $id => $row ) {
-			if ( null !== $column && (string) $value === (string) $row[ $column ] ) {
+			// MySQL's default collation compares login, nicename and e-mail case-insensitively.
+			if ( null !== $column && 0 === strcasecmp( string1: (string) $value, string2: (string) $row[ $column ] ) ) {
 				return new JHT_User( $id, $row );
 			}
 		}
@@ -552,6 +555,45 @@ if ( ! function_exists( function: 'get_sites' ) ) {
 	function get_sites( $args = array() ): array {
 		$GLOBALS['jht_get_sites_scan'][] = $args;
 		return array_keys( array: (array) ( $GLOBALS['jht_network']['sites'] ?? array() ) );
+	}
+}
+
+// Multisite switching: main site id, a blog stack, the rewrite object.
+
+if ( ! function_exists( function: 'get_main_site_id' ) ) {
+	function get_main_site_id(): int {
+		return (int) ( $GLOBALS['jht_state']['main_site'] ?? 1 );
+	}
+}
+
+if ( ! function_exists( function: 'switch_to_blog' ) ) {
+	function switch_to_blog( int $blog_id ): bool {
+		$GLOBALS['jht_blog_stack'][] = (int) ( $GLOBALS['jht_state']['blog_id'] ?? 1 );
+		$GLOBALS['jht_switch_log'][] = $blog_id;
+		jht_switch_site( $blog_id );
+		return true;
+	}
+}
+
+if ( ! function_exists( function: 'restore_current_blog' ) ) {
+	function restore_current_blog(): bool {
+		$back = array_pop( array: $GLOBALS['jht_blog_stack'] );
+		if ( null === $back ) {
+			return false;
+		}
+		jht_switch_site( (int) $back );
+		return true;
+	}
+}
+
+if ( ! class_exists( class: 'JhtRewrite' ) ) {
+	/** WP_Rewrite stub: the author base and, like core 7.2, a random base. */
+	class JhtRewrite {
+		public string $author_base = 'author';
+
+		public function get_random_base(): string {
+			return (string) ( $GLOBALS['jht_random_base'] ?? 'random' );
+		}
 	}
 }
 

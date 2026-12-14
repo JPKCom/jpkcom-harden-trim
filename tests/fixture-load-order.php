@@ -22,6 +22,7 @@ $jht_tmp = sys_get_temp_dir() . '/jht-load-order-' . getmypid();
 @mkdir( $jht_tmp . '/includes', 0777, true );
 file_put_contents( $jht_tmp . '/includes/features.php', "<?php\nfunction jht_shared_helper(): string { return 'shared'; }\nfunction jpkcom_harden_trim_register_features( array \$s ): void {}\n" );
 file_put_contents( $jht_tmp . '/includes/authors.php', "<?php\n\$GLOBALS['jht_order_authors'] = jht_shared_helper();\n" );
+file_put_contents( $jht_tmp . '/includes/authors-slugs.php', "<?php\n\$GLOBALS['jht_order_slugs'] = isset( \$GLOBALS['jht_order_authors'] );\n" );
 file_put_contents( $jht_tmp . '/includes/features-aaa.php', "<?php\n\$GLOBALS['jht_order_result'] = jht_shared_helper();\n\$GLOBALS['jht_order_authors_first'] = isset( \$GLOBALS['jht_order_authors'] );\n" );
 file_put_contents( $jht_tmp . '/includes/features-zzz.php', "<?php\n\$GLOBALS['jht_order_list'][] = 'zzz';\n" );
 
@@ -67,5 +68,6 @@ echo json_encode(
 		'zzz'    => $GLOBALS['jht_order_list'] ?? array(),
 		'authors'       => $GLOBALS['jht_order_authors'] ?? null,
 		'authors_first' => $GLOBALS['jht_order_authors_first'] ?? null,
+		'slugs_after_authors' => $GLOBALS['jht_order_slugs'] ?? null,
 	)
 );

@@ -121,6 +121,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 		$paused      = function_exists( function: 'jpkcom_harden_trim_authors_paused' ) && jpkcom_harden_trim_authors_paused();
 		$rows        = array();
 
+		// Slugs are network-wide: on a sub-site the main site's values decide (authors-slugs.php).
+		$slug_policy = function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) ? jpkcom_harden_trim_author_slug_policy() : null;
+
 		$structure = function_exists( function: 'get_option' ) ? get_option( 'permalink_structure' ) : '';
 		$plain     = '' === ( is_string( $structure ) ? $structure : '' );
 
@@ -129,6 +132,17 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 			$constant = jpkcom_harden_trim_constant_state( $key );
 			$value    = $effective[ $key ];
 			$late     = jpkcom_harden_trim_status_late_constant( $key, $value, $core );
+
+			// Both slug keys: reason `main_site` shows the main site's value, `network` its own.
+			$policy_reason = null;
+
+			if ( null !== $slug_policy && in_array( needle: $key, haystack: array( 'author_slugs', 'author_slug_self_service' ), strict: true ) ) {
+				$policy_reason = $slug_policy['reason'];
+
+				if ( 'main_site' === $policy_reason ) {
+					$value = 'author_slugs' === $key ? $slug_policy['mode'] : $slug_policy['self_service'];
+				}
+			}
 
 			// Same order as jpkcom_harden_trim_settings(): stored, then the plugin
 			// constant, then the filter, which may replace the constant's value.
@@ -152,9 +166,13 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 				// Archive roles are read only in `restricted` mode, where an EMPTY list acts
 				// (nobody's archive is public by role). Before `off`: empty counts as off.
 				'author_archive_roles' === $key                                          => 'restricted' === $effective['author_archives'] ? null : 'unused',
-				// The self-service switch is read only while slugs are protected; inside
-				// `protected` mode it falls through to the normal arms (false is `off`).
-				'author_slug_self_service' === $key && 'protected' !== $effective['author_slugs'] => 'unused',
+				// Multisite: the main site's slug policy governs this site; the plugin must be network-active.
+				'main_site' === $policy_reason                                           => 'main_site',
+				'network' === $policy_reason                                             => 'network',
+				// The self-service switch is read only while slugs are protected (by the
+				// POLICY: on a sub-site the main site's mode); inside `protected` mode it
+				// falls through to the normal arms (false is `off`).
+				'author_slug_self_service' === $key && 'protected' !== ( $slug_policy['mode'] ?? $effective['author_slugs'] ) => 'unused',
 				! jpkcom_harden_trim_is_active_value( $key, $value )                     => 'off',
 				$entry['block_theme_unavailable'] && $block_theme                        => 'block_theme',
 				// features-privacy.php: the author-enumeration block needs pretty permalinks.

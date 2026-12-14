@@ -119,6 +119,7 @@ $run = jht_run_fixture( __DIR__ . '/fixture-load-order.php' );
 $out = json_decode( json: $run['out'], associative: true );
 chk( 'load order: features.php is loaded before features-*.php (' . trim( string: $run['out'] ) . ')', 0 === $run['exit'] && 'shared' === ( $out['result'] ?? null ) );
 chk( 'load order: authors.php loads after features.php (its helper exists) and before every features-*.php', 'shared' === ( $out['authors'] ?? null ) && true === ( $out['authors_first'] ?? null ) );
+chk( 'load order: authors-slugs.php loads right after authors.php, on every request', true === ( $out['slugs_after_authors'] ?? null ) );
 chk( 'load order: every features-*.php still loaded', array( 'zzz' ) === ( $out['zzz'] ?? null ) );
 
 // Kill switch: parsed like every other boolean constant (filter_var), an unparseable value is ignored and named.

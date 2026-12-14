@@ -124,7 +124,7 @@ add_action( 'plugins_loaded', static function (): void {
 	// features.php holds the helpers the feature modules share, so it comes
 	// first; glob() alone would sort "features-*.php" before it ('-' < '.').
 	// authors.php (shared author-protection helpers) follows it and must load on
-	// every request, not only in wp-admin.
+	// every request, not only in wp-admin; authors-slugs.php (slug rules and policy) right after it.
 	$modules = array(
 		'includes/settings-schema.php',
 		'includes/settings-store.php',
@@ -132,6 +132,7 @@ add_action( 'plugins_loaded', static function (): void {
 		'includes/abilities.php',
 		'includes/features.php',
 		'includes/authors.php',
+		'includes/authors-slugs.php',
 	);
 
 	$feature_files = glob( JPKCOM_HARDEN_TRIM_PATH . 'includes/features-*.php' ) ?: array();
