@@ -615,30 +615,103 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_guard_app_passwords' ) ) {
 if ( ! function_exists( function: 'jpkcom_harden_trim_guard_app_password_meta' ) ) {
 
 	/**
-	 * `add_user_metadata` and `update_user_metadata` @PHP_INT_MAX (3 args): no
-	 * application password is stored for a placeholder.
+	 * `add_user_metadata` and `update_user_metadata` @PHP_INT_MAX (4 args): no
+	 * application password is added for a placeholder.
 	 *
 	 * WP-CLI `wp user application-password create` calls
 	 * WP_Application_Passwords::create_new_application_password() without the
 	 * availability check, and that stores the list as the user meta
 	 * `_application_passwords` (class-wp-application-passwords.php:116, :464).
 	 * A non-null return short-circuits the write (meta.php:90, :250), so core answers
-	 * `db_error` and nothing is stored. Any other key, or any other user,
-	 * returns the incoming value unchanged.
+	 * `db_error` and nothing is stored.
+	 *
+	 * Only a write that adds a password is refused: an `add_` of a non-empty
+	 * list (a first row, or a second row next to the stored one), or an
+	 * `update_` whose list is longer than the stored one or holds a UUID the
+	 * stored list does not (or a stored UUID with another password hash).
+	 * Shrinking and equal updates pass, so core can
+	 * still delete a password a placeholder already holds
+	 * (delete_application_password() :386, delete_all_application_passwords()
+	 * :421, e.g. one created before the guard existed) and record its use. A
+	 * value that is not a list (or an entry without a UUID) is refused, fail
+	 * closed. Any other key, or any other user, returns the incoming value
+	 * unchanged.
 	 *
 	 * @since 1.3.0
 	 *
-	 * @param mixed $check     Null, or an earlier short-circuit value.
-	 * @param mixed $object_id User ID.
-	 * @param mixed $meta_key  Meta key.
-	 * @return mixed False for a placeholder's application passwords, else `$check`.
+	 * @param mixed $check      Null, or an earlier short-circuit value.
+	 * @param mixed $object_id  User ID.
+	 * @param mixed $meta_key   Meta key.
+	 * @param mixed $meta_value The new value (core passes it unslashed).
+	 * @return mixed False for a write that adds a placeholder's application password, else `$check`.
 	 */
-	function jpkcom_harden_trim_guard_app_password_meta( mixed $check, mixed $object_id = 0, mixed $meta_key = '' ): mixed {
-		if ( '_application_passwords' !== $meta_key || ! is_numeric( $object_id ) ) {
+	function jpkcom_harden_trim_guard_app_password_meta( mixed $check, mixed $object_id = 0, mixed $meta_key = '', mixed $meta_value = null ): mixed {
+		if ( '_application_passwords' !== $meta_key || ! is_numeric( $object_id ) || ! jpkcom_harden_trim_is_placeholder( (int) $object_id ) ) {
 			return $check;
 		}
 
-		return jpkcom_harden_trim_is_placeholder( (int) $object_id ) ? false : $check;
+		$new = jpkcom_harden_trim_app_password_hashes( $meta_value );
+
+		if ( null === $new ) {
+			return false;
+		}
+
+		if ( 'add_user_metadata' === current_filter() ) {
+			return array() === $new ? $check : false;
+		}
+
+		$stored = jpkcom_harden_trim_app_password_hashes( get_user_meta( (int) $object_id, '_application_passwords', true ) ) ?? array();
+
+		if ( count( $new ) > count( $stored ) ) {
+			return false;
+		}
+
+		foreach ( $new as $entry ) {
+			// A new UUID, or a stored UUID with another hash, is a password the placeholder did not hold.
+			if ( ! in_array( needle: $entry, haystack: $stored, strict: true ) ) {
+				return false;
+			}
+		}
+
+		return $check;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_app_password_hashes' ) ) {
+
+	/**
+	 * UUID and password hash of each entry of an `_application_passwords` list.
+	 *
+	 * An empty value is an empty list (core reads a non-array as no
+	 * passwords). Null for anything else that is not a list of entries with
+	 * a string UUID, so the guard can refuse it.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $value Meta value.
+	 * @return list<array{0: string, 1: mixed}>|null
+	 */
+	function jpkcom_harden_trim_app_password_hashes( mixed $value ): ?array {
+		if ( null === $value || '' === $value || false === $value ) {
+			return array();
+		}
+
+		if ( ! is_array( $value ) ) {
+			return null;
+		}
+
+		$entries = array();
+
+		foreach ( $value as $item ) {
+			if ( ! is_array( $item ) || ! isset( $item['uuid'] ) || ! is_string( $item['uuid'] ) ) {
+				return null;
+			}
+
+			$entries[] = array( $item['uuid'], $item['password'] ?? null );
+		}
+
+		return $entries;
 	}
 
 }
@@ -1069,8 +1142,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_placeholder_guard
 		add_action( 'remove_user_from_blog', 'jpkcom_harden_trim_guard_remove_reassign', 1, 3 );
 		add_action( 'wp_set_password', 'jpkcom_harden_trim_guard_set_password', PHP_INT_MAX, 3 );
 		add_action( 'set_current_user', 'jpkcom_harden_trim_guard_set_current_user', PHP_INT_MAX, 0 );
-		add_filter( 'add_user_metadata', 'jpkcom_harden_trim_guard_app_password_meta', PHP_INT_MAX, 3 );
-		add_filter( 'update_user_metadata', 'jpkcom_harden_trim_guard_app_password_meta', PHP_INT_MAX, 3 );
+		add_filter( 'add_user_metadata', 'jpkcom_harden_trim_guard_app_password_meta', PHP_INT_MAX, 4 );
+		add_filter( 'update_user_metadata', 'jpkcom_harden_trim_guard_app_password_meta', PHP_INT_MAX, 4 );
 
 		jpkcom_harden_trim_reset_placeholder_session();
 	}

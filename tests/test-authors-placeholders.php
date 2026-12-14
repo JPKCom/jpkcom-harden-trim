@@ -242,8 +242,9 @@ $pl_table = array(
 	array( 'wp_set_password', 'jpkcom_harden_trim_guard_set_password', PHP_INT_MAX, 3 ),
 	array( 'set_current_user', 'jpkcom_harden_trim_guard_set_current_user', PHP_INT_MAX, 0 ),
 	// WP_Application_Passwords stores through update_user_meta() (class-wp-application-passwords.php:464).
-	array( 'add_user_metadata', 'jpkcom_harden_trim_guard_app_password_meta', PHP_INT_MAX, 3 ),
-	array( 'update_user_metadata', 'jpkcom_harden_trim_guard_app_password_meta', PHP_INT_MAX, 3 ),
+	// Four arguments: the guard compares the new list (the fourth) with the stored one.
+	array( 'add_user_metadata', 'jpkcom_harden_trim_guard_app_password_meta', PHP_INT_MAX, 4 ),
+	array( 'update_user_metadata', 'jpkcom_harden_trim_guard_app_password_meta', PHP_INT_MAX, 4 ),
 );
 
 foreach ( $pl_table as $pl_row_def ) {
@@ -288,11 +289,86 @@ chk( 'determine_current_user: a logged-in user costs exactly one meta read', 1 =
 chk( 'app passwords: placeholder false', false === jpkcom_harden_trim_guard_app_passwords( true, $pl_ph_user ) );
 chk( 'app passwords: normal user keeps the incoming value', true === jpkcom_harden_trim_guard_app_passwords( true, $pl_real_user ) && false === jpkcom_harden_trim_guard_app_passwords( false, $pl_real_user ) );
 // WP-CLI `user application-password create` skips the availability check and stores the meta directly.
-chk( 'app password meta: storing _application_passwords for a placeholder is refused (false short-circuits the write)', false === jpkcom_harden_trim_guard_app_password_meta( null, $pl_ph, '_application_passwords' ) );
-chk( 'app password meta: a normal user is unchanged (null lets core write)', null === jpkcom_harden_trim_guard_app_password_meta( null, $pl_real, '_application_passwords' ) );
-chk( 'app password meta: another key of a placeholder is unchanged', null === jpkcom_harden_trim_guard_app_password_meta( null, $pl_ph, 'description' ) );
-chk( 'app password meta: an earlier short-circuit of another key is kept', true === jpkcom_harden_trim_guard_app_password_meta( true, $pl_ph, 'nickname' ) );
-chk( 'app password meta: a numeric-string object ID counts', false === jpkcom_harden_trim_guard_app_password_meta( null, (string) $pl_ph, '_application_passwords' ) );
+$pl_pw = static fn( string $uuid ): array => array( 'uuid' => $uuid, 'app_id' => '', 'name' => 'App ' . $uuid, 'password' => 'hash-' . $uuid, 'created' => 1, 'last_used' => null, 'last_ip' => null );
+chk( 'app password meta: storing a first _application_passwords list for a placeholder is refused (false short-circuits the write)', false === jpkcom_harden_trim_guard_app_password_meta( null, $pl_ph, '_application_passwords', array( $pl_pw( 'u1' ) ) ) );
+chk( 'app password meta: a normal user is unchanged (null lets core write)', null === jpkcom_harden_trim_guard_app_password_meta( null, $pl_real, '_application_passwords', array( $pl_pw( 'u1' ) ) ) );
+chk( 'app password meta: another key of a placeholder is unchanged', null === jpkcom_harden_trim_guard_app_password_meta( null, $pl_ph, 'description', 'x' ) );
+chk( 'app password meta: an earlier short-circuit of another key is kept', true === jpkcom_harden_trim_guard_app_password_meta( true, $pl_ph, 'nickname', 'x' ) );
+chk( 'app password meta: a numeric-string object ID counts', false === jpkcom_harden_trim_guard_app_password_meta( null, (string) $pl_ph, '_application_passwords', array( $pl_pw( 'u1' ) ) ) );
+
+/**
+ * update_user_meta() the way core's update_metadata() runs (meta.php:196-300):
+ * the update short-circuit, then add_metadata() (with its own short-circuit)
+ * when no row exists yet, else the row is replaced. Returns what core returns.
+ *
+ * @param int    $user_id User ID.
+ * @param string $key     Meta key.
+ * @param mixed  $value   New value (already unslashed, as the filters see it).
+ * @return mixed
+ */
+function pl_core_update_meta( int $user_id, string $key, mixed $value ): mixed {
+	$check = apply_filters( 'update_user_metadata', null, $user_id, $key, $value, '' );
+	if ( null !== $check ) {
+		return (bool) $check;
+	}
+	if ( ! array_key_exists( key: $key, array: $GLOBALS['jht_usermeta'][ $user_id ] ?? array() ) ) {
+		$check = apply_filters( 'add_user_metadata', null, $user_id, $key, $value, false );
+		if ( null !== $check ) {
+			return $check;
+		}
+		$GLOBALS['jht_usermeta'][ $user_id ][ $key ] = $value;
+		return 1;
+	}
+	if ( $GLOBALS['jht_usermeta'][ $user_id ][ $key ] === $value ) {
+		return false;
+	}
+	$GLOBALS['jht_usermeta'][ $user_id ][ $key ] = $value;
+	return true;
+}
+
+/**
+ * WP_Application_Passwords::delete_application_password() (class-wp-application-passwords.php:380).
+ *
+ * @param int    $user_id User ID.
+ * @param string $uuid    Password UUID.
+ * @return true|WP_Error
+ */
+function pl_core_delete_app_password( int $user_id, string $uuid ): bool|WP_Error {
+	$passwords = (array) ( $GLOBALS['jht_usermeta'][ $user_id ]['_application_passwords'] ?? array() );
+	foreach ( $passwords as $i => $item ) {
+		if ( $item['uuid'] === $uuid ) {
+			unset( $passwords[ $i ] );
+			return pl_core_update_meta( $user_id, '_application_passwords', $passwords ) ? true : new WP_Error( 'db_error', 'Could not delete application password.' );
+		}
+	}
+	return new WP_Error( 'application_password_not_found', 'x' );
+}
+
+// Core's own write path (class-wp-application-passwords.php:116, :386, :421, :464) for a
+// placeholder that already holds passwords, e.g. created by WP-CLI before the guard existed.
+$GLOBALS['jht_usermeta'][ $pl_ph ]['_application_passwords'] = array( $pl_pw( 'u1' ), $pl_pw( 'u2' ) );
+chk( 'app password meta: deleting one existing password of a placeholder works (core: true, not db_error)', true === pl_core_delete_app_password( $pl_ph, 'u1' ) && array( 'u2' ) === array_values( array_column( $GLOBALS['jht_usermeta'][ $pl_ph ]['_application_passwords'], 'uuid' ) ) );
+$GLOBALS['jht_usermeta'][ $pl_ph ]['_application_passwords'] = array( $pl_pw( 'u1' ), $pl_pw( 'u2' ) );
+chk( 'app password meta: deleting all passwords of a placeholder works (empty list stored)', true === pl_core_update_meta( $pl_ph, '_application_passwords', array() ) && array() === $GLOBALS['jht_usermeta'][ $pl_ph ]['_application_passwords'] );
+$GLOBALS['jht_usermeta'][ $pl_ph ]['_application_passwords'] = array( $pl_pw( 'u1' ) );
+$pl_used                = $pl_pw( 'u1' );
+$pl_used['last_used']   = 2;
+$pl_used['last_ip']     = '127.0.0.1';
+chk( 'app password meta: an equal-length update of the same password (usage record, rename) passes', true === pl_core_update_meta( $pl_ph, '_application_passwords', array( $pl_used ) ) );
+$GLOBALS['jht_usermeta'][ $pl_ph ]['_application_passwords'] = array( $pl_pw( 'u1' ) );
+chk( 'app password meta: adding a second password to a placeholder that holds one is refused, the stored list unchanged', false === pl_core_update_meta( $pl_ph, '_application_passwords', array( $pl_pw( 'u1' ), $pl_pw( 'u3' ) ) ) && array( 'u1' ) === array_column( $GLOBALS['jht_usermeta'][ $pl_ph ]['_application_passwords'], 'uuid' ) );
+chk( 'app password meta: swapping a stored password for a new one (equal length, new uuid) is refused', false === pl_core_update_meta( $pl_ph, '_application_passwords', array( $pl_pw( 'u9' ) ) ) && array( 'u1' ) === array_column( $GLOBALS['jht_usermeta'][ $pl_ph ]['_application_passwords'], 'uuid' ) );
+$pl_swap             = $pl_pw( 'u1' );
+$pl_swap['password'] = 'hash-of-a-new-secret';
+chk( 'app password meta: replacing the hash of a stored password (same uuid) is refused', false === pl_core_update_meta( $pl_ph, '_application_passwords', array( $pl_swap ) ) && 'hash-u1' === $GLOBALS['jht_usermeta'][ $pl_ph ]['_application_passwords'][0]['password'] );
+chk( 'app password meta: a non-list value for a placeholder is refused (fail closed)', false === pl_core_update_meta( $pl_ph, '_application_passwords', 'garbage' ) );
+unset( $GLOBALS['jht_usermeta'][ $pl_ph ]['_application_passwords'] );
+chk( 'app password meta: a first password for a placeholder without one is refused (update falls through to add_)', false === pl_core_update_meta( $pl_ph, '_application_passwords', array( $pl_pw( 'u1' ) ) ) && ! isset( $GLOBALS['jht_usermeta'][ $pl_ph ]['_application_passwords'] ) );
+$GLOBALS['jht_usermeta'][ $pl_ph ]['_application_passwords'] = array( $pl_pw( 'u1' ), $pl_pw( 'u2' ) );
+chk( 'app password meta: add_ of a non-empty list on a placeholder is refused even while it holds more (a second row adds)', false === apply_filters( 'add_user_metadata', null, $pl_ph, '_application_passwords', array( $pl_pw( 'u1' ) ), false ) );
+chk( 'app password meta: add_ of an empty list adds nothing and passes', null === apply_filters( 'add_user_metadata', null, $pl_ph, '_application_passwords', array(), false ) );
+chk( 'app password meta: a normal user may add through core\'s path', 1 === pl_core_update_meta( $pl_real, '_application_passwords', array( $pl_pw( 'r1' ) ) ) && true === pl_core_update_meta( $pl_real, '_application_passwords', array( $pl_pw( 'r1' ), $pl_pw( 'r2' ) ) ) );
+unset( $GLOBALS['jht_usermeta'][ $pl_ph ]['_application_passwords'], $GLOBALS['jht_usermeta'][ $pl_real ]['_application_passwords'] );
 
 chk( 'allow_password_reset: placeholder false', false === jpkcom_harden_trim_guard_password_reset( true, $pl_ph ) );
 chk( 'allow_password_reset: normal user keeps the incoming value (also a WP_Error)', true === jpkcom_harden_trim_guard_password_reset( true, $pl_real ) && $pl_e === jpkcom_harden_trim_guard_password_reset( $pl_e, $pl_real ) );
