@@ -199,7 +199,7 @@ chk( 'render: no <script> tag', ! str_contains( haystack: strtolower( string: $h
 
 preg_match_all( '/<h2[^>]*>(.*?)<\/h2>/s', $html, $jht_h2 );
 $jht_sections = array_map( static fn( string $h ): string => trim( string: html_entity_decode( string: strip_tags( string: $h ) ) ), $jht_h2[1] );
-chk( 'render: sections in settings-page order (' . implode( separator: ' | ', array: $jht_sections ) . ')', array( 'Performance', 'Clean up <head>', 'Privacy', 'Security', 'Roles', 'Presets' ) === $jht_sections );
+chk( 'render: sections in settings-page order (' . implode( separator: ' | ', array: $jht_sections ) . ')', array( 'Performance', 'Clean up <head>', 'Privacy', 'Authors', 'Security', 'Roles', 'Presets' ) === $jht_sections );
 
 $jht_emoji = jht_field_tags( $html, 'emoji' );
 chk( 'render: bool sends 0 via a hidden input before the checkbox', 2 === count( $jht_emoji ) && str_contains( haystack: $jht_emoji[0], needle: 'type="hidden"' ) && str_contains( haystack: $jht_emoji[0], needle: 'value="0"' ) && str_contains( haystack: $jht_emoji[1], needle: 'type="checkbox"' ) && str_contains( haystack: $jht_emoji[1], needle: 'value="1"' ) );

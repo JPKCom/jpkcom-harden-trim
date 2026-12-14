@@ -57,6 +57,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_field_label' ) ) {
 			'post_revisions'      => __( 'Post revisions to keep', 'jpkcom-harden-trim' ),
 			'autosave_interval'   => __( 'Autosave interval', 'jpkcom-harden-trim' ),
 			'head_shortlink'      => __( 'Remove shortlink', 'jpkcom-harden-trim' ),
+			'author_archives'     => __( 'Author archives', 'jpkcom-harden-trim' ),
+			'author_archive_roles' => __( 'Roles with public author archives', 'jpkcom-harden-trim' ),
+			'author_slugs'        => __( 'Author URL slugs', 'jpkcom-harden-trim' ),
+			'author_slug_self_service' => __( 'Let users change their own slug', 'jpkcom-harden-trim' ),
+			'byline_placeholders' => __( 'Byline placeholders', 'jpkcom-harden-trim' ),
 			'head_rsd'            => __( 'Remove RSD link', 'jpkcom-harden-trim' ),
 			'head_rest_links'     => __( 'Remove REST API links', 'jpkcom-harden-trim' ),
 			'head_feed_links'     => __( 'Remove feed links', 'jpkcom-harden-trim' ),
@@ -117,6 +122,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_field_description' ) ) {
 			'post_revisions'      => __( 'How many revisions WordPress keeps per post; Site Editor templates, template parts, global styles and navigation keep their full history. Warning: with a limit, older revisions are deleted the next time a post is saved with changes; 0 stops new revisions but keeps existing ones.', 'jpkcom-harden-trim' ),
 			'autosave_interval'   => __( 'How often the editor autosaves a post; WordPress autosaves every 60 seconds. A longer interval means more unsaved work can be lost if the browser crashes.', 'jpkcom-harden-trim' ),
 			'head_shortlink'      => __( 'Removes the ?p=123 shortlink from the page head and the Link HTTP header.', 'jpkcom-harden-trim' ),
+			'author_archives'     => __( 'Core leaves author archives as WordPress has them. Restricted makes an author archive public only for users whose role is selected below or whose profile says public; every other author archive answers 404. Users without posts, and the placeholder accounts, are handled by their own rules.', 'jpkcom-harden-trim' ),
+			'author_archive_roles' => __( 'Only used when author archives are restricted: users with one of these roles keep a public archive. With no role selected, every author archive without a public override answers 404.', 'jpkcom-harden-trim' ),
+			'author_slugs'        => __( 'Protected gives every author a URL slug that is not the login name, and keeps it that way when users are created, edited or imported. Warning: this rewrites stored data (the slug of every existing user) and cannot be undone by switching it off again; old author URLs then stop working.', 'jpkcom-harden-trim' ),
+			'author_slug_self_service' => __( 'Only used with protected slugs: users may change their own slug on their profile, within the same rules (not the login name, not another user\'s slug).', 'jpkcom-harden-trim' ),
+			'byline_placeholders' => __( 'Lets you show a placeholder account instead of the real author in the byline, so the real person\'s name is not published. Placeholder accounts cannot log in. Warning: author URLs that contain the real name in the permalink structure are not hidden by this.', 'jpkcom-harden-trim' ),
 			'head_rsd'            => __( 'Removes the Really Simple Discovery link to xmlrpc.php, which only old blogging clients use.', 'jpkcom-harden-trim' ),
 			'head_rest_links'     => __( 'Removes the REST API discovery links from the page head and the Link HTTP header; the REST API itself keeps working.', 'jpkcom-harden-trim' ),
 			'head_feed_links'     => __( 'Removes the feed links from the page head; the feeds themselves stay available. Warning: feed readers can no longer find your feeds from the site address alone.', 'jpkcom-harden-trim' ),
@@ -220,6 +230,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_choice_label' ) ) {
 			'heartbeat:enabled'      => __( 'Unchanged', 'jpkcom-harden-trim' ),
 			'heartbeat:optimized'    => __( 'Optimized (every 120 seconds)', 'jpkcom-harden-trim' ),
 			'heartbeat:disabled'     => __( 'Disabled', 'jpkcom-harden-trim' ),
+			'author_archives:core'       => __( 'WordPress decides', 'jpkcom-harden-trim' ),
+			'author_archives:restricted' => __( 'Restricted to the roles below', 'jpkcom-harden-trim' ),
+			'author_slugs:core'          => __( 'WordPress decides', 'jpkcom-harden-trim' ),
+			'author_slugs:protected'     => __( 'Protected (not the login name)', 'jpkcom-harden-trim' ),
 			'app_passwords:unchanged' => __( 'Unchanged', 'jpkcom-harden-trim' ),
 			'app_passwords:disabled' => __( 'Disabled for everyone', 'jpkcom-harden-trim' ),
 			'app_passwords:roles'    => __( 'Only for the roles selected below', 'jpkcom-harden-trim' ),
@@ -930,6 +944,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_field' ) ) {
 			$badges['editors'] = __( 'Affects editors', 'jpkcom-harden-trim' );
 		}
 
+		if ( in_array( 'irreversible', $entry['flags'], true ) ) {
+			$badges['irreversible'] = __( 'Rewrites stored data', 'jpkcom-harden-trim' );
+		}
+
 		if ( $entry['block_theme_unavailable'] ) {
 			$badges['block-theme'] = __( 'Not available with block themes', 'jpkcom-harden-trim' );
 		}
@@ -1154,6 +1172,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_page' ) ) {
 				__( 'Privacy', 'jpkcom-harden-trim' ),
 				__( 'Send less data to third parties and reveal less about the site and its users.', 'jpkcom-harden-trim' ),
 			),
+			'authors'     => array(
+				__( 'Authors', 'jpkcom-harden-trim' ),
+				__( 'Show less about who writes on this site: restrict author archives, replace login-based author URLs and use placeholder bylines. Everything here is off by default and applies to everyone.', 'jpkcom-harden-trim' ),
+			),
 			'security'    => array(
 				__( 'Security', 'jpkcom-harden-trim' ),
 				__( 'Security headers are sent by PHP on front-end pages. A header that WordPress or another plugin already set in PHP is left alone, but headers added by the web server, a proxy or a CDN cannot be seen from PHP and would be sent twice: if the server sends one of these headers, switch it off here. Pages delivered from a page cache may not carry the headers from PHP at all.', 'jpkcom-harden-trim' ),
@@ -1187,6 +1209,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_page' ) ) {
 			}
 
 			echo '</tbody></table>';
+
+			if ( 'authors' === $group && function_exists( function: 'jpkcom_harden_trim_render_authors_extras' ) ) {
+				jpkcom_harden_trim_render_authors_extras( $effective );
+			}
 
 			if ( 'roles' === $group ) {
 				jpkcom_harden_trim_render_role_scope();
