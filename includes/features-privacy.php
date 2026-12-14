@@ -34,6 +34,12 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_privacy_features'
 		if ( true === ( $settings['block_author_enum'] ?? false ) ) {
 			// Priority 0: before redirect_canonical() (10) sends ?author=N to /author/<nicename>/.
 			add_action( 'template_redirect', 'jpkcom_harden_trim_block_author_enum', 0 );
+
+			// Rank Math's opt-in headless head route runs wp() for any URL without running template_redirect
+			// (the same filter the archive part adds, so it is added once).
+			if ( class_exists( class: '\RankMath\Helper' ) && function_exists( function: 'jpkcom_harden_trim_rank_math_head_gate' ) && false === has_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_rank_math_head_gate' ) ) {
+				add_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_rank_math_head_gate', 10, 4 );
+			}
 		}
 
 		if ( true === ( $settings['hide_rest_users'] ?? false ) ) {
@@ -412,6 +418,49 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_block_author_enum' ) ) {
 
 		if ( $wp_query instanceof WP_Query ) {
 			// Also drops the author's posts and an author feed (?author=N&feed=rss2).
+			jpkcom_harden_trim_force_404( $wp_query );
+		}
+
+		status_header( 404 );
+		nocache_headers();
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_block_author_enum_head' ) ) {
+
+	/**
+	 * `block_author_enum` inside Rank Math's headless head route: answer `author=N` with a 404.
+	 *
+	 * `GET rankmath/v1/getHead?url=` runs wp() but never `template_redirect`
+	 * (see jpkcom_harden_trim_rank_math_head_gate()); parse_request() reads an
+	 * `author` argument of the REST request from `$_GET` (class-wp.php:331),
+	 * so `getHead?url=<any URL with a path>&author=N` became that author's
+	 * archive and Rank Math's head named them: the ID-to-name-and-slug mapping
+	 * the front end answers with a 404. Called on `pre_handle_404` inside that
+	 * run, while jpkcom_harden_trim_block_author_enum() is registered. Same
+	 * request rule (jpkcom_harden_trim_is_author_enum_request(): `author` set,
+	 * logged out, pretty permalinks, not admin), same 404. There is no
+	 * exemption here, and the filter `jpkcom_harden_trim_author_enum_exempt`
+	 * is not asked: the exemption exists so that ActivityPub can answer with
+	 * the actor document at `template_include`, which this route never
+	 * reaches.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return void
+	 */
+	function jpkcom_harden_trim_block_author_enum_head(): void {
+		global $wp, $wp_query;
+
+		$query     = is_object( $wp ) && isset( $wp->query_vars ) && is_array( $wp->query_vars ) ? $wp->query_vars : array();
+		$structure = get_option( 'permalink_structure' );
+
+		if ( ! jpkcom_harden_trim_is_author_enum_request( $query, is_user_logged_in(), is_string( $structure ) ? $structure : '', is_admin() ) ) {
+			return;
+		}
+
+		if ( $wp_query instanceof WP_Query ) {
 			jpkcom_harden_trim_force_404( $wp_query );
 		}
 

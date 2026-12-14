@@ -43,8 +43,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_seo' ) ) 
 		if ( class_exists( class: '\RankMath\Helper' ) ) {
 			add_filter( 'rank_math/sitemap/author/query', 'jpkcom_harden_trim_filter_rank_math_author_query' );
 			add_filter( 'rank_math/sitemap/entry', 'jpkcom_harden_trim_filter_sitemap_entry', 10, 3 );
-			// Rank Math's opt-in headless head route runs wp() for any URL without running template_redirect.
-			add_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_rank_math_head_gate', 10, 4 );
+			// Rank Math's opt-in headless head route runs wp() for any URL without running template_redirect
+			// (block_author_enum adds the same filter, so it is added once).
+			if ( false === has_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_rank_math_head_gate' ) ) {
+				add_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_rank_math_head_gate', 10, 4 );
+			}
 		}
 
 		if ( class_exists( class: '\WPSEO_Options' ) ) {
@@ -304,7 +307,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_user_head' ) ) {
 if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_head_gate' ) ) {
 
 	/**
-	 * `rest_dispatch_request` (4 args): arm the archive gate for Rank Math's headless head route.
+	 * `rest_dispatch_request` (4 args): arm the author guards for Rank Math's headless head route.
 	 *
 	 * `GET /wp-json/rankmath/v1/getHead?url=` exists while Rank Math's
 	 * "Headless CMS Support" is on (`general.headless_support`) and is public
@@ -312,14 +315,16 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_head_gate' ) ) {
 	 * Its callback sets `$_SERVER['REQUEST_URI']` to the URL's path, removes
 	 * every `wp` and `parse_request` action and runs wp(), then fires `wp`
 	 * (which builds the Paper) and `rank_math/head` (:101-135), but never
-	 * `template_redirect`, so the archive gate never saw it: for a hidden
-	 * author the head named the display name and canonical. Unlike Yoast's
-	 * route, it resolves the URL through core's own request parsing and main
-	 * query, so the gate itself is armed for that run instead of re-deriving
-	 * the author: jpkcom_harden_trim_rank_math_head_404() runs it on
+	 * `template_redirect`, so neither the archive gate nor `block_author_enum`
+	 * saw it: for a hidden author, or for `author=N` passed to the route, the
+	 * head named the display name and canonical. Unlike Yoast's route, it
+	 * resolves the URL through core's own request parsing and main query, so
+	 * the guards themselves are armed for that run instead of re-deriving the
+	 * author: jpkcom_harden_trim_rank_math_head_404() runs them on
 	 * `pre_handle_404` inside that wp(). That covers every spelling core
 	 * parses, also an `author` or `author_name` argument of the REST request
 	 * itself, which parse_request() reads from `$_GET` (class-wp.php:331).
+	 * Added by the archive part and by `block_author_enum`, once.
 	 * This filter runs after routing, validation and the permission check
 	 * (class-wp-rest-server.php:1489); `$route` is the registered pattern,
 	 * compared case-insensitively. An earlier result means the callback does
@@ -350,15 +355,21 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_head_gate' ) ) {
 if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_head_404' ) ) {
 
 	/**
-	 * `pre_handle_404` (armed for one getHead request): run the archive gate on the head's main query.
+	 * `pre_handle_404` (armed for one getHead request): run the author guards on the head's main query.
+	 *
+	 * Each guard runs only while it is registered on `template_redirect`
+	 * for the front end: the archive gate
+	 * (jpkcom_harden_trim_author_archive_gate()) and the enumeration guard
+	 * (jpkcom_harden_trim_block_author_enum_head(), the route's variant of
+	 * `block_author_enum`).
 	 *
 	 * WP::handle_404() applies the filter after the main query ran
 	 * (class-wp.php:995) and bails on an issued 404 (:1000), so the gate's
 	 * 404 stands and register_globals() and Rank Math's Paper see it:
 	 * jpkcom_harden_trim_force_404() clears posts and queried object and
 	 * rebuilds the Paper as Error_404, which is what Rank Math answers for a
-	 * nonexistent author URL (a nonexistent `author_name` is gated alike, so
-	 * hidden and nonexistent answer the same). Its status and no-cache
+	 * nonexistent author URL (a nonexistent `author_name` or `author` is
+	 * gated alike, so hidden and nonexistent answer the same). Its status and no-cache
 	 * headers are those core's own 404 sends; the REST server sets the
 	 * response's 200 afterwards, as for any URL. One-shot: removes itself
 	 * first. `$preempt` is returned unchanged.
@@ -372,7 +383,14 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_head_404' ) ) {
 	function jpkcom_harden_trim_rank_math_head_404( mixed $preempt, mixed $wp_query = null ): mixed {
 		remove_filter( 'pre_handle_404', 'jpkcom_harden_trim_rank_math_head_404', PHP_INT_MAX );
 
-		jpkcom_harden_trim_author_archive_gate();
+		// Each guard only while it is registered for the front end (it is what template_redirect would run).
+		if ( false !== has_action( 'template_redirect', 'jpkcom_harden_trim_author_archive_gate' ) ) {
+			jpkcom_harden_trim_author_archive_gate();
+		}
+
+		if ( false !== has_action( 'template_redirect', 'jpkcom_harden_trim_block_author_enum' ) && function_exists( function: 'jpkcom_harden_trim_block_author_enum_head' ) ) {
+			jpkcom_harden_trim_block_author_enum_head();
+		}
 
 		return $preempt;
 	}

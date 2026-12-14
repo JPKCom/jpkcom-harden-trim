@@ -644,6 +644,44 @@ jpkcom_harden_trim_set_user_flag( 9, 'jpkcom_harden_trim_placeholder_page', '1' 
 jpkcom_harden_trim_hidden_author_ids( true );
 chk( 'rank math head: a placeholder with its page is untouched', str_contains( haystack: $rm_head( $rm( 'https://example.test/author/redaktion/' ) ), needle: 'Redaktion, Author at' ) );
 
+// block_author_enum on the same route: no template_redirect runs there, so an `author=N` argument of the REST
+// request mapped the ID to the name and canonical archive URL that the front end's ?author=N answers with a 404.
+// The archive part is off here (author_archives core, placeholders off), so only the enumeration guard decides.
+$rm_enum = static function ( array $settings ): array {
+	$s = jht_sx_setup( $settings );
+	$GLOBALS['jht_users'][6]['roles']              = array( 'author' );
+	$GLOBALS['jht_options']['permalink_structure'] = '/%postname%/';
+	jht_sx_ctx( 'front' );
+	jpkcom_harden_trim_register_authors_features( $s );
+	jpkcom_harden_trim_register_privacy_features( $s );
+	return $s;
+};
+$rm_enum( array( 'block_author_enum' => true ) );
+chk( 'rank math head enum: block_author_enum hooks the route without the archive part', 10 === has_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_rank_math_head_gate' ) && false === has_action( 'template_redirect', 'jpkcom_harden_trim_author_archive_gate' ) );
+chk( 'rank math head enum: ?author=N of the REST request with a path answers as a nonexistent author URL', $rm_same( $rm_nobody, $rm( 'https://example.test/page/1', array( 'author' => '6' ) ) ) );
+chk( 'rank math head enum: the hook is disarmed after the request', ! $rm_armed() );
+chk( 'rank math head enum: ?author=N of the REST request with the home URL answers as a nonexistent author URL', $rm_same( $rm_nobody, $rm( 'https://example.test/', array( 'author' => '6' ) ) ) );
+chk( 'rank math head enum: a nonexistent ID answers the same', $rm_same( $rm_nobody, $rm( 'https://example.test/page/1', array( 'author' => '77' ) ) ) );
+chk( 'rank math head enum: author_name is no enumeration probe (as on the front end)', str_contains( haystack: $rm_head( $rm( 'https://example.test/', array( 'author_name' => 'real-six' ) ) ), needle: 'Real Six, Author at' ) );
+chk( 'rank math head enum: a pretty author URL is Rank Math\'s business', str_contains( haystack: $rm_head( $rm( 'https://example.test/author/real-six/' ) ), needle: 'Real Six, Author at' ) );
+chk( 'rank math head enum: the home page is Rank Math\'s business', $rm_same( $rm_home, $rm( 'https://example.test/' ) ) );
+add_filter( 'jpkcom_harden_trim_author_enum_exempt', '__return_true' );
+chk( 'rank math head enum: no exemption on the route (ActivityPub never answers it)', $rm_same( $rm_nobody, $rm( 'https://example.test/page/1', array( 'author' => '6' ) ) ) );
+remove_filter( 'jpkcom_harden_trim_author_enum_exempt', '__return_true' );
+$GLOBALS['jht_state']['logged_in'] = true;
+chk( 'rank math head enum: a logged-in request gets Rank Math\'s answer (as on the front end)', str_contains( haystack: $rm_head( $rm( 'https://example.test/page/1', array( 'author' => '6' ) ) ), needle: 'Real Six, Author at' ) );
+$GLOBALS['jht_state']['logged_in']             = false;
+$GLOBALS['jht_options']['permalink_structure'] = '';
+chk( 'rank math head enum: plain permalinks get Rank Math\'s answer (as on the front end)', str_contains( haystack: $rm_head( $rm( 'https://example.test/page/1', array( 'author' => '6' ) ) ), needle: 'Real Six, Author at' ) );
+$rm_enum( array( 'block_author_enum' => false ) );
+chk( 'rank math head enum: switched off, nothing hooks the route', false === has_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_rank_math_head_gate' ) );
+chk( 'rank math head enum: switched off, Rank Math answers as before', str_contains( haystack: $rm_head( $rm( 'https://example.test/page/1', array( 'author' => '6' ) ) ), needle: 'Real Six, Author at' ) );
+// Both parts on: each decides by its own rules inside the one run.
+$rm_enum( array( 'block_author_enum' => true, 'author_archives' => 'restricted', 'author_archive_roles' => array( 'author' ) ) );
+chk( 'rank math head enum: with the archive part, a hidden author\'s URL still answers as a nonexistent one', $rm_same( $rm_nobody, $rm( 'https://example.test/author/real-five/' ) ) );
+chk( 'rank math head enum: with the archive part, ?author=N of a public author answers as a nonexistent one', $rm_same( $rm_nobody, $rm( 'https://example.test/page/1', array( 'author' => '6' ) ) ) );
+chk( 'rank math head enum: with the archive part, a public author\'s pretty URL is Rank Math\'s business', str_contains( haystack: $rm_head( $rm( 'https://example.test/author/real-six/' ) ), needle: 'Real Six, Author at' ) );
+
 // Yoast's REST fields yoast_head and yoast_head_json on users (src/routes/yoast-head-rest-field.php:111, :194-199; read in Yoast 28.8):
 // registered with register_rest_field() while its headless REST endpoints are on; core adds them in
 // prepare_item_for_response() (class-wp-rest-users-controller.php:1132) before rest_prepare_user (:1151).
