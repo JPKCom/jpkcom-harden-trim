@@ -15,6 +15,15 @@ require_once __DIR__ . '/stubs-query.php';
 
 $root = dirname( path: __DIR__ );
 
+// Any notice, warning or deprecation is a failure (checked at the end).
+$au_php_errors = array();
+set_error_handler( static function ( int $no, string $str, string $file, int $line ) use ( &$au_php_errors ): bool {
+	if ( $no & ( E_NOTICE | E_WARNING | E_DEPRECATED | E_USER_NOTICE | E_USER_WARNING | E_USER_DEPRECATED ) ) {
+		$au_php_errors[] = "$str ($file:$line)";
+	}
+	return true;
+} );
+
 if ( ! defined( constant_name: 'JPKCOM_HARDEN_TRIM_URL' ) ) {
 	define( constant_name: 'JPKCOM_HARDEN_TRIM_URL', value: 'https://example.test/wp-content/plugins/jpkcom-harden-trim/' );
 }
@@ -212,7 +221,7 @@ chk( 'unknown author ID: untouched (core decides)', false === $q->is_404 && ! is
 $q = jht_au_gate( array( 'author_name' => 'nobody' ) );
 chk( 'unknown author_name: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
 $q = jht_au_gate( array( 'author' => '1,2' ) );
-chk( 'author list: untouched', false === $q->is_404 );
+chk( 'author list of nonexistent users: 404 (compound, no hidden-vs-nonexistent oracle)', true === $q->is_404 );
 $q = jht_au_gate( array() );
 chk( 'no author request: untouched', false === $q->is_404 );
 
@@ -220,7 +229,7 @@ jpkcom_harden_trim_set_user_flag( $hidden, 'jpkcom_harden_trim_author_archive', 
 $q = jht_au_gate( array( 'author_name' => 'anna' ), $flags, $hu );
 chk( 'public archive: untouched', false === $q->is_404 );
 
-// Fix round 1: singular requests, core's author parser, sanitize_title_for_query.
+// Fix rounds: singular requests, author list parsing, sanitize_title_for_query.
 $s = jht_au_setup( $restricted + array( 'author_archive_roles' => array( 'author' ) ) );
 $pub  = jht_add_user( array( 'user_login' => 'pub', 'roles' => array( 'author' ) ) );
 $hid  = jht_add_user( array( 'user_login' => 'hid', 'roles' => array( 'subscriber' ) ) );
@@ -228,16 +237,53 @@ $hid2 = jht_add_user( array( 'user_login' => 'hid2', 'roles' => array( 'subscrib
 $pub2 = jht_add_user( array( 'user_login' => 'pub2', 'roles' => array( 'author' ) ) );
 $GLOBALS['jht_user_id'] = 555;
 
+$GLOBALS['jht_cache_users_calls'] = array();
 $q = jht_au_gate( array( 'author' => (string) $hid ), array( 'is_singular' => true, 'is_single' => true ) );
-chk( 'singular + ?author=<hidden ID>: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) && array() !== $q->posts );
+chk( 'singular + ?author=<hidden ID>: 404 (core applies the author clause to singular queries too)', true === $q->is_404 && 404 === ( $GLOBALS['jht_status'] ?? null ) );
 $q = jht_au_gate( array( 'author_name' => 'hid' ), array( 'is_singular' => true ) );
-chk( 'singular + ?author_name=<hidden slug>: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+chk( 'singular + ?author_name=<hidden slug>: 404', true === $q->is_404 );
+$q = jht_au_gate( array( 'author' => (string) $pub2 ), array( 'is_singular' => true, 'is_single' => true ) );
+chk( 'singular + ?author=<public non-author>: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+$q = jht_au_gate( array( 'author' => '9999' ), array( 'is_singular' => true ) );
+chk( 'single nonexistent ID: untouched (core decides)', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+
+// Compound constraints: every referenced user must exist, be a member and be public.
+foreach ( array(
+	'public,nonexistent'      => "$pub,9999",
+	'public,hidden'           => "$pub,$hid",
+	'-hidden'                 => "-$hid",
+	'-nonexistent'            => '-9999',
+	'public,-nonexistent'     => "$pub,-9999",
+) as $label => $value ) {
+	$q = jht_au_gate( array( 'author' => $value ), array( 'is_singular' => true ) );
+	chk( "compound ($label): 404", true === $q->is_404 && 404 === ( $GLOBALS['jht_status'] ?? null ) );
+}
+$q = jht_au_gate( array( 'author' => "$pub,$pub2" ), array( 'is_singular' => true ) );
+chk( 'compound public,public (members): untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+$q = jht_au_gate( array( 'author' => "-$pub" ), array( 'is_singular' => true ) );
+chk( 'compound -public (member): untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+$GLOBALS['jht_nonmembers'] = array( $pub2 );
+$q = jht_au_gate( array( 'author' => "$pub,$pub2" ), array( 'is_singular' => true ) );
+chk( 'compound with a non-member of this blog: 404', true === $q->is_404 );
+$GLOBALS['jht_nonmembers'] = array();
+$q = jht_au_gate( array( 'author' => (string) $pub, 'author_name' => 'pub2' ), array( 'is_singular' => true ) );
+chk( 'author=public & author_name=public (members): untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+$q = jht_au_gate( array( 'author' => '9999', 'author_name' => 'pub2' ), array( 'is_singular' => true ) );
+chk( 'author=nonexistent & public author_name: 404', true === $q->is_404 );
+$q = jht_au_gate( array( 'author' => (string) $pub, 'author_name' => 'nobodyxyz' ), array( 'is_singular' => true ) );
+chk( 'author=public & nonexistent author_name: 404', true === $q->is_404 );
+$q = jht_au_gate( array( 'author' => (string) $pub, 'author_name' => 'hid' ), array( 'is_singular' => true ) );
+chk( 'author=public & hidden author_name: 404', true === $q->is_404 );
+
+$GLOBALS['jht_cache_users_calls'] = array();
+jht_au_gate( array( 'author' => "$pub,$pub2,$hid" ) );
+chk( 'cache_users() primes the whole ID list once', array( array( $pub, $pub2, $hid ) ) === $GLOBALS['jht_cache_users_calls'] );
 
 $pu = get_userdata( $pub );
 foreach ( array(
 	'list 5,6'          => "$pub,$hid",
 	'negative -5,6'     => "-$pub,$hid",
-	'whitespace'        => "$hid $pub2",
+	'whitespace (deliberate over-block, core would read 56)' => "$hid $pub2",
 	'encoded comma'     => "$pub%2C$hid",
 	'hidden first'      => "$hid,$pub",
 	'second hidden'     => "$pub,$pub2,$hid2",
@@ -250,7 +296,7 @@ chk( 'author list -5,6 without queried object: 404', true === $q->is_404 );
 $q = jht_au_gate( array( 'author' => "$pub,$pub2" ), array( 'is_author' => true ), $pu );
 chk( 'author list of public authors only: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
 $q = jht_au_gate( array( 'author' => "-$hid,$pub" ), array( 'is_author' => true ), $pu );
-chk( 'negative (excluded) hidden ID does not 404', false === $q->is_404 );
+chk( 'negative hidden ID: 404 (no which-post-did-H-write oracle)', true === $q->is_404 );
 
 $GLOBALS['jht_stfq_calls'] = array();
 jht_au_gate( array( 'author_name' => 'hid' ) );
@@ -270,5 +316,8 @@ chk( 'mapped to a live placeholder: mapped', $gone === jpkcom_harden_trim_byline
 $GLOBALS['jht_usermeta'][ $gone ]['jpkcom_harden_trim_placeholder'] = '1';
 unset( $GLOBALS['jht_users'][ $real ] );
 chk( 'the real user is gone (placeholder still valid): byline_for 0 via get_userdata', 0 === jpkcom_harden_trim_byline_for( $real ) );
+
+restore_error_handler();
+chk( 'no PHP notice, warning or deprecation: ' . implode( ' | ', $au_php_errors ), array() === $au_php_errors );
 
 summary();

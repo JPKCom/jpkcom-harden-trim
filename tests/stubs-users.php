@@ -66,6 +66,7 @@ function jht_reset_users(): void {
 	$GLOBALS['jht_deleted_users']   = array();
 	$GLOBALS['jht_cleaned_users']   = array();
 	$GLOBALS['jht_next_user_id']    = 100;
+	$GLOBALS['jht_nonmembers']      = array();
 }
 
 /**
@@ -209,6 +210,19 @@ if ( ! function_exists( function: 'get_users' ) ) {
 		}
 
 		return array_map( static fn( int $id ) => new JHT_User( $id, $GLOBALS['jht_users'][ $id ] ), $out );
+	}
+}
+
+if ( ! function_exists( function: 'is_user_member_of_blog' ) ) {
+	function is_user_member_of_blog( $user_id = 0, $blog_id = 0 ): bool {
+		$user_id = (int) $user_id;
+		return isset( $GLOBALS['jht_users'][ $user_id ] ) && ! in_array( needle: $user_id, haystack: (array) ( $GLOBALS['jht_nonmembers'] ?? array() ), strict: true );
+	}
+}
+
+if ( ! function_exists( function: 'cache_users' ) ) {
+	function cache_users( array $user_ids ): void {
+		$GLOBALS['jht_cache_users_calls'][] = array_values( array: $user_ids );
 	}
 }
 

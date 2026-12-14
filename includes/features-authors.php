@@ -42,31 +42,34 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_features'
 if ( ! function_exists( function: 'jpkcom_harden_trim_author_ids' ) ) {
 
 	/**
-	 * The positive author IDs a query-var value names, the way core reads them.
+	 * The signed author IDs a query-var value names.
 	 *
-	 * Core strips the value to `[0-9,-]`, URL-decodes it, splits on commas and
-	 * whitespace and takes intval() of each part; negative IDs exclude.
-	 * Both the decoded and the stripped reading are returned, so the gate
-	 * never sees fewer IDs than any core step would use.
+	 * Core strips the value to `[0-9,-]` first (so `5 6` reads as `56`),
+	 * URL-decodes at class-wp-query.php:2412 and splits on commas and
+	 * whitespace. This function returns the IDs of both the stripped reading
+	 * and a URL-decoded, whitespace-split reading. The second one is a
+	 * deliberate superset, not core behaviour: it can only name more users,
+	 * so the gate over-blocks rather than under-blocks. A negative ID
+	 * excludes that author in core.
 	 *
 	 * @since 1.3.0
 	 *
 	 * @param mixed $value The `author` query var.
-	 * @return int[] Positive, unique IDs.
+	 * @return int[] Unique, non-zero IDs; negatives keep their sign.
 	 */
 	function jpkcom_harden_trim_author_ids( mixed $value ): array {
 		if ( ! is_scalar( $value ) ) {
 			return array();
 		}
 
-		$raw   = (string) $value;
-		$ids   = array();
+		$raw = (string) $value;
+		$ids = array();
 
-		foreach ( array( urldecode( $raw ), (string) preg_replace( '|[^0-9,-]|', '', $raw ) ) as $reading ) {
+		foreach ( array( (string) preg_replace( '|[^0-9,-]|', '', $raw ), urldecode( $raw ) ) as $reading ) {
 			foreach ( (array) preg_split( '/[,\s]+/', $reading ) as $part ) {
 				$id = (int) $part;
 
-				if ( $id > 0 ) {
+				if ( 0 !== $id ) {
 					$ids[ $id ] = $id;
 				}
 			}
@@ -80,13 +83,22 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_ids' ) ) {
 if ( ! function_exists( function: 'jpkcom_harden_trim_author_archive_gate' ) ) {
 
 	/**
-	 * `template_redirect` callback: 404 the archive of an author whose archive is hidden.
+	 * `template_redirect` callback: 404 a request that touches a hidden author.
 	 *
-	 * The author is resolved, never guessed from the URL: the queried object
-	 * of an author archive, otherwise the parsed request's `author` (a plain
-	 * ID) or `author_name` (a slug, as core resolves it). That covers
-	 * `/author/<slug>/` (paging, feed, embed), `?author_name=`, `?author=N` and
-	 * `/random/author/<slug>/`. An unknown author is left to core.
+	 * Core applies the author constraint to singular queries too
+	 * (class-wp-query.php:2260, :2293, :2411-2461), so archives and posts are
+	 * handled alike. The constraint is read from the queried object, every ID
+	 * of `author` and `author_name`, never from the URL. It covers
+	 * `/author/<slug>/` (paging, feed, embed), `?author_name=`, `?author=N`
+	 * and `/random/author/<slug>/`.
+	 *
+	 * Single constraint (one user): 404 when that user's archive is hidden and
+	 * the visitor may not preview it; a nonexistent user is left to core.
+	 * Compound constraint (more than one ID, any negative ID, or `author`
+	 * together with `author_name`): 404 unless every referenced user (absolute
+	 * value of a negative ID) exists, is a member of this site and is public
+	 * or previewable. A hidden and a nonexistent user then answer alike and
+	 * no negative ID can reveal which posts a hidden author wrote.
 	 *
 	 * @since 1.3.0
 	 *
@@ -99,53 +111,75 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_archive_gate' ) ) {
 			return;
 		}
 
-		// Core sets is_author only on non-singular requests (class-wp-query.php:1009-1017): a post URL with ?author= is no archive.
-		if ( $wp_query->is_singular || $wp_query->is_single || $wp_query->is_page ) {
+		$vars     = is_object( $wp ) && isset( $wp->query_vars ) && is_array( $wp->query_vars ) ? $wp->query_vars : array();
+		$settings = jpkcom_harden_trim_settings();
+		$ids      = jpkcom_harden_trim_author_ids( $vars['author'] ?? '' );
+		$name     = isset( $vars['author_name'] ) && is_string( $vars['author_name'] ) ? $vars['author_name'] : '';
+		$object   = null;
+
+		if ( $wp_query->is_author ) {
+			$queried = method_exists( $wp_query, 'get_queried_object' ) ? $wp_query->get_queried_object() : $wp_query->queried_object;
+			$object  = $queried instanceof WP_User ? $queried : null;
+		}
+
+		if ( array() === $ids && '' === $name && null === $object ) {
 			return;
 		}
 
-		$vars     = is_object( $wp ) && isset( $wp->query_vars ) && is_array( $wp->query_vars ) ? $wp->query_vars : array();
-		$settings = jpkcom_harden_trim_settings();
-		$users    = array();
+		$compound = count( $ids ) > 1 || array() !== array_filter( $ids, static fn( int $id ): bool => $id < 0 ) || ( array() !== $ids && '' !== $name );
+		$abs      = array_values( array_unique( array_map( 'abs', $ids ) ) );
 
-		if ( $wp_query->is_author ) {
-			$object = method_exists( $wp_query, 'get_queried_object' ) ? $wp_query->get_queried_object() : $wp_query->queried_object;
-
-			if ( $object instanceof WP_User ) {
-				$users[ (int) $object->ID ] = $object;
-			}
+		if ( array() !== $abs && function_exists( function: 'cache_users' ) ) {
+			cache_users( $abs );
 		}
 
-		// Every positive ID of the list, parsed the way core does (class-wp-query.php:863, :2412-2420);
-		// the queried object only holds the first one.
-		foreach ( jpkcom_harden_trim_author_ids( $vars['author'] ?? '' ) as $id ) {
-			$found = get_userdata( $id );
+		$refs = array();
 
-			if ( $found instanceof WP_User ) {
-				$users[ $id ] = $found;
-			}
+		foreach ( $abs as $id ) {
+			$found      = get_userdata( $id );
+			$refs[ $id ] = $found instanceof WP_User ? $found : false;
 		}
 
-		if ( isset( $vars['author_name'] ) && is_string( $vars['author_name'] ) && '' !== $vars['author_name'] ) {
+		$name_ref = null;
+
+		if ( '' !== $name ) {
 			// As WP_Query (:2456): a hierarchical value counts by its last segment.
-			$slug  = sanitize_title_for_query( basename( $vars['author_name'] ) );
-			$found = '' !== $slug ? get_user_by( 'slug', $slug ) : false;
+			$slug     = sanitize_title_for_query( basename( $name ) );
+			$found    = '' !== $slug ? get_user_by( 'slug', $slug ) : false;
+			$name_ref = $found instanceof WP_User ? $found : false;
+		}
 
-			if ( $found instanceof WP_User ) {
-				$users[ (int) $found->ID ] = $found;
+		$allowed = static function ( WP_User $user ) use ( $settings ): bool {
+			return jpkcom_harden_trim_author_archive_public( $user, $settings ) || jpkcom_harden_trim_can_preview_author( (int) $user->ID );
+		};
+
+		$block = false;
+
+		if ( $compound ) {
+			$all = $refs;
+
+			if ( null !== $name_ref ) {
+				$all[] = $name_ref;
+			}
+
+			foreach ( $all as $user ) {
+				if ( false === $user || ! is_user_member_of_blog( (int) $user->ID ) || ! $allowed( $user ) ) {
+					$block = true;
+					break;
+				}
+			}
+		} else {
+			$single = array_filter( array_merge( array_values( $refs ), array( $name_ref, $object ) ), static fn( mixed $user ): bool => $user instanceof WP_User );
+
+			foreach ( $single as $user ) {
+				if ( ! $allowed( $user ) ) {
+					$block = true;
+					break;
+				}
 			}
 		}
 
-		$hidden = false;
-
-		foreach ( $users as $id => $user ) {
-			if ( ! jpkcom_harden_trim_author_archive_public( $user, $settings ) && ! jpkcom_harden_trim_can_preview_author( $id ) ) {
-				$hidden = true;
-				break;
-			}
-		}
-
-		if ( ! $hidden ) {
+		if ( ! $block ) {
 			return;
 		}
 
