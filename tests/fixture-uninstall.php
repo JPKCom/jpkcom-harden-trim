@@ -34,6 +34,21 @@ function delete_site_transient( string $transient ): bool {
 }
 
 
+function delete_metadata( string $meta_type, int $object_id, string $meta_key, mixed $meta_value = '', bool $delete_all = false ): bool {
+	$GLOBALS['jht_log'][] = array( 'delete_metadata', $GLOBALS['jht_ms']['blog'], $meta_type, $object_id, $meta_key, $meta_value, $delete_all );
+	return true;
+}
+
+function wp_delete_user( int $id, ?int $reassign = null ): bool {
+	$GLOBALS['jht_log'][] = array( 'wp_delete_user', $GLOBALS['jht_ms']['blog'], $id, $reassign );
+	return true;
+}
+
+function wpmu_delete_user( int $id ): bool {
+	$GLOBALS['jht_log'][] = array( 'wpmu_delete_user', $GLOBALS['jht_ms']['blog'], $id );
+	return true;
+}
+
 function get_sites( $args = array() ): array {
 	$GLOBALS['jht_log'][] = array( 'get_sites', $args );
 	return array( 1, '2', 3 );
@@ -57,6 +72,32 @@ function restore_current_blog(): bool {
  */
 class JhtWpdb {
 	public string $options = 'wp_options';
+	public string $usermeta = 'wp_usermeta';
+
+	public function get_blog_prefix( ?int $blog_id = null ): string {
+		$blog = (int) ( $blog_id ?? $GLOBALS['jht_ms']['blog'] );
+		return 1 === $blog ? 'wp_' : 'wp_' . $blog . '_';
+	}
+
+	public function __get( string $name ): string {
+		// $wpdb->posts: the current site's posts table.
+		return 'posts' === $name ? $this->get_blog_prefix() . 'posts' : '';
+	}
+
+	public function get_var( string $query ): string {
+		// Placeholders' post counts: JHT_POSTS = "user:blog,user:blog".
+		preg_match( '/post_author = (\d+)/', $query, $m );
+		$user = (int) ( $m[1] ?? 0 );
+		$GLOBALS['jht_log'][] = array( 'count_posts', $GLOBALS['jht_ms']['blog'], $user, $query );
+		$n = 0;
+		foreach ( array_filter( explode( ',', (string) getenv( 'JHT_POSTS' ) ) ) as $pair ) {
+			[ $u, $b ] = array_map( 'intval', explode( ':', $pair ) );
+			if ( $u === $user && $b === (int) $GLOBALS['jht_ms']['blog'] ) {
+				++$n;
+			}
+		}
+		return (string) $n;
+	}
 
 	public function esc_like( string $text ): string {
 		return addcslashes( string: $text, characters: '_%\\' );
@@ -67,12 +108,34 @@ class JhtWpdb {
 	}
 
 	public function get_col( string $query ): array {
+		if ( str_contains( haystack: $query, needle: 'usermeta' ) ) {
+			$GLOBALS['jht_log'][] = array( 'placeholder_query', $GLOBALS['jht_ms']['blog'], $query );
+			return array_map( 'strval', array_filter( explode( ',', (string) getenv( 'JHT_PLACEHOLDERS' ) ) ) );
+		}
 		$GLOBALS['jht_log'][] = array( 'get_col', $GLOBALS['jht_ms']['blog'], $query );
 		return array( '_transient_jpkcom_harden_trim_notice_' . $GLOBALS['jht_ms']['blog'] );
 	}
 }
 
 $GLOBALS['wpdb'] = new JhtWpdb();
+
+// A scratch ABSPATH whose wp-admin includes only record that they were loaded.
+$jht_abspath = sys_get_temp_dir() . '/jht-abspath-' . getmypid() . '/';
+mkdir( $jht_abspath . 'wp-admin/includes', 0777, true );
+foreach ( array( 'user', 'ms' ) as $jht_inc ) {
+	file_put_contents( $jht_abspath . 'wp-admin/includes/' . $jht_inc . '.php', "<?php\n\$GLOBALS['jht_log'][] = array( 'require', '" . $jht_inc . ".php' );\n" );
+}
+define( 'ABSPATH', $jht_abspath );
+register_shutdown_function(
+	static function () use ( $jht_abspath ): void {
+		foreach ( array( 'user', 'ms' ) as $inc ) {
+			@unlink( $jht_abspath . 'wp-admin/includes/' . $inc . '.php' );
+		}
+		@rmdir( $jht_abspath . 'wp-admin/includes' );
+		@rmdir( $jht_abspath . 'wp-admin' );
+		@rmdir( $jht_abspath );
+	}
+);
 
 require_once __DIR__ . '/bootstrap.php';
 

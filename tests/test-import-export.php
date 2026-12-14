@@ -141,6 +141,20 @@ chk( 'export: filtered (effective) values are not exported', false === $payload[
 chk( 'export: every schema key present', array_keys( array: jpkcom_harden_trim_schema() ) === array_keys( array: $payload['settings'] ) );
 $jht_json = (string) wp_json_encode( $payload );
 chk( 'export: no home/siteurl key or value in the JSON', ! str_contains( haystack: $jht_json, needle: 'home' ) && ! str_contains( haystack: $jht_json, needle: 'siteurl' ) && ! str_contains( haystack: $jht_json, needle: 'http' ) && ! str_contains( haystack: $jht_json, needle: 'example.test' ) );
+// Authors data on the site (mappings, a placeholder, an archive override) never travels.
+jht_store( array( 'author_archives' => 'restricted', 'author_archive_roles' => array( 'editor' ), 'author_slugs' => 'protected', 'author_slug_self_service' => true, 'byline_placeholders' => true ) );
+$GLOBALS['jht_usermeta'] = array(
+	5 => array( 'wp_jpkcom_harden_trim_byline' => '9', 'wp_jpkcom_harden_trim_author_archive' => 'show', 'user_nicename' => 'secret-nice-slug' ),
+	9 => array( 'jpkcom_harden_trim_placeholder' => '1', 'wp_jpkcom_harden_trim_placeholder_page' => '1' ),
+);
+$jht_a_payload = jpkcom_harden_trim_export_payload();
+$jht_a_json    = (string) wp_json_encode( $jht_a_payload );
+chk( 'export authors: settings hold exactly the schema keys', array_keys( array: jpkcom_harden_trim_schema() ) === array_keys( array: $jht_a_payload['settings'] ) );
+chk( 'export authors: the five author keys carry the stored values', 'restricted' === $jht_a_payload['settings']['author_archives'] && array( 'editor' ) === $jht_a_payload['settings']['author_archive_roles'] && 'protected' === $jht_a_payload['settings']['author_slugs'] && true === $jht_a_payload['settings']['author_slug_self_service'] && true === $jht_a_payload['settings']['byline_placeholders'] );
+chk( 'export authors: no user option, marker or slug in the JSON', ! str_contains( haystack: $jht_a_json, needle: 'jpkcom_harden_trim_byline' ) && ! str_contains( haystack: $jht_a_json, needle: 'jpkcom_harden_trim_placeholder' ) && ! str_contains( haystack: $jht_a_json, needle: 'jpkcom_harden_trim_author_archive' ) && ! str_contains( haystack: $jht_a_json, needle: 'secret-nice-slug' ) );
+chk( 'export authors: top level still plugin, schema, version, settings', array( 'plugin', 'schema', 'version', 'settings' ) === array_keys( array: $jht_a_payload ) );
+$GLOBALS['jht_usermeta'] = array();
+
 $GLOBALS['jht_hooks']['jpkcom_harden_trim_settings'] = array();
 jpkcom_harden_trim_settings_reset_cache();
 
