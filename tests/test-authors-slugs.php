@@ -339,18 +339,21 @@ $sl_user = static function ( string $login, string $slug, string $role = 'subscr
 $sl_rest = static fn( string $method, string $route, array $json = array(), array $query = array() ): WP_REST_Request => new WP_REST_Request( $method, $route, $query, $json );
 $sl_pass = new stdClass();
 $guard   = static fn( WP_REST_Request $r ) => jpkcom_harden_trim_rest_slug_guard( $sl_pass, array(), $r );
+$sl_code = static fn( mixed $r ): string => $r instanceof WP_Error ? (string) $r->get_error_code() : 'pass';
 
+// Single site, self-service on: a subscriber may edit the own profile (edit_user).
 sl_enforce_setup( array( 'author_slug_self_service' => true ) );
 $sub = $sl_user( 'sub-user', 'xyz-sub' );
 $GLOBALS['jht_user_id'] = $sub;
+$GLOBALS['jht_caps']    = array( 'edit_user' => true );
 $err = $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'sub-user' ) ) );
-chk( 'rest: self-update to the own login: 400 rest_invalid_param', $err instanceof WP_Error && 'rest_invalid_param' === $err->get_error_code() && 400 === ( $err->get_error_data()['status'] ?? 0 ) );
-chk( 'rest: the error names the rule in params.slug', $err instanceof WP_Error && jpkcom_harden_trim_slug_rule_message( 'login' ) === ( $err->get_error_data()['params']['slug'] ?? '' ) && jpkcom_harden_trim_slug_rule_message( 'login' ) === $err->get_error_message() );
+chk( 'rest: self-update to the own login: 400 rest_invalid_param', 'rest_invalid_param' === $sl_code( $err ) && 400 === ( $err->get_error_data()['status'] ?? 0 ) );
+chk( 'rest: the error names the login rule in params.slug and as message', jpkcom_harden_trim_slug_rule_message( 'login' ) === ( $err->get_error_data()['params']['slug'] ?? '' ) && jpkcom_harden_trim_slug_rule_message( 'login' ) === $err->get_error_message() );
 $err = $guard( $sl_rest( 'PUT', '/wp/v2/users/' . $sub, array( 'slug' => 'the-sub-user-x' ) ) );
-chk( 'rest: a slug containing the own login: own_login message', $err instanceof WP_Error && jpkcom_harden_trim_slug_rule_message( 'own_login' ) === $err->get_error_message() );
+chk( 'rest: a slug containing the own login: 400 with the own_login message', 'rest_invalid_param' === $sl_code( $err ) && jpkcom_harden_trim_slug_rule_message( 'own_login' ) === $err->get_error_message() );
 chk( 'rest: a good slug passes (response unchanged)', $sl_pass === $guard( $sl_rest( 'PATCH', '/wp/v2/users/me', array( 'slug' => 'nice-author-name' ) ) ) );
-chk( 'rest: /me resolves to the current user (own_login uses the current user)', $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'a-sub-user' ) ) ) instanceof WP_Error );
-chk( 'rest: route match is case-insensitive', $guard( $sl_rest( 'POST', '/WP/V2/Users/ME', array( 'slug' => 'sub-user' ) ) ) instanceof WP_Error );
+chk( 'rest: /me resolves to the current user (own_login uses the current user)', 'rest_invalid_param' === $sl_code( $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'a-sub-user' ) ) ) ) );
+chk( 'rest: route match is case-insensitive', 'rest_invalid_param' === $sl_code( $guard( $sl_rest( 'POST', '/WP/V2/Users/ME', array( 'slug' => 'sub-user' ) ) ) ) );
 chk( 'rest: GET untouched', $sl_pass === $guard( $sl_rest( 'GET', '/wp/v2/users/me', array( 'slug' => 'sub-user' ) ) ) );
 chk( 'rest: another route untouched', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/posts/5', array( 'slug' => 'sub-user' ) ) ) );
 chk( 'rest: a sub-route untouched', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me/application-passwords', array( 'slug' => 'sub-user' ) ) ) );
@@ -359,63 +362,92 @@ $earlier = new WP_Error( 'x', 'early' );
 chk( 'rest: an earlier WP_Error comes back unchanged', $earlier === jpkcom_harden_trim_rest_slug_guard( $earlier, array(), $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'sub-user' ) ) ) );
 chk( 'rest: an unchanged slug is no change (no rule check)', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'xyz-sub' ) ) ) );
 
-// Create.
-$GLOBALS['jht_user_id'] = $ed;
-jht_add_user( array( 'user_login' => 'jdoe' ) );
-$err = $guard( $sl_rest( 'POST', '/wp/v2/users', array( 'slug' => 'jdoe', 'username' => 'newone' ) ) );
-chk( 'rest create: a slug equal to a login: 400 rest_invalid_param', $err instanceof WP_Error && 'rest_invalid_param' === $err->get_error_code() );
-chk( 'rest create: a good slug passes, never a self-change', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users', array( 'slug' => 'fine-name', 'username' => 'newone' ) ) ) );
-chk( 'rest create: the own-login rule uses the username of the new user', $guard( $sl_rest( 'POST', '/wp/v2/users', array( 'slug' => 'the-newone-x', 'username' => 'newone' ) ) ) instanceof WP_Error );
+// No login oracle before authorisation (core runs this filter before permission_callback).
+$jd_login = jht_add_user( array( 'user_login' => 'admin', 'user_nicename' => 'redaktion-x', 'roles' => array( 'administrator' ) ) );
+$victim   = $sl_user( 'victim', 'victim-slug' );
+foreach ( array( 'anonymous (user 0)' => 0, 'subscriber without the caps' => $sub ) as $who => $uid ) {
+	$GLOBALS['jht_user_id'] = $uid;
+	$GLOBALS['jht_caps']    = array();
+	foreach ( array( 'POST /users' => '/wp/v2/users', 'POST /users/<other>' => '/wp/v2/users/' . $victim, 'POST /users/me' => '/wp/v2/users/me', 'POST /users/<unknown>' => '/wp/v2/users/99999' ) as $label => $route ) {
+		chk( "oracle: $who, $label, slug = an existing login: response unchanged", $sl_pass === $guard( $sl_rest( 'POST', $route, array( 'slug' => 'admin' ) ) ) );
+	}
+}
 $GLOBALS['jht_user_id'] = $sub;
+$GLOBALS['jht_caps']    = array( 'edit_user' => true );
+chk( 'oracle: an id override to 0 returns the response unchanged', $sl_pass === $guard( new WP_REST_Request( 'POST', '/wp/v2/users/' . $sub, array(), array( 'slug' => 'admin', 'id' => '0' ) ) ) );
+chk( 'oracle: an id override to an unknown user returns the response unchanged', $sl_pass === $guard( new WP_REST_Request( 'POST', '/wp/v2/users/' . $sub, array(), array( 'slug' => 'admin', 'id' => '99999' ) ) ) );
+chk( 'oracle: a non-numeric id override returns the response unchanged', $sl_pass === $guard( new WP_REST_Request( 'POST', '/wp/v2/users/' . $sub, array(), array( 'slug' => 'admin', 'id' => 'x' ) ) ) );
+
+// Create (single site: managing slugs of other users needs manage_options).
+$GLOBALS['jht_user_id'] = $ed;
+$GLOBALS['jht_caps']    = array( 'create_users' => true );
+chk( 'rest create: create_users alone may not choose a slug: 403', 'rest_cannot_edit_slug' === $sl_code( $guard( $sl_rest( 'POST', '/wp/v2/users', array( 'slug' => 'fine-name', 'username' => 'newone' ) ) ) ) );
+$GLOBALS['jht_caps'] = array( 'create_users' => true, 'manage_options' => true );
+$err = $guard( $sl_rest( 'POST', '/wp/v2/users', array( 'slug' => 'admin', 'username' => 'newone' ) ) );
+chk( 'rest create: a slug equal to a login: 400 rest_invalid_param', 'rest_invalid_param' === $sl_code( $err ) && 400 === ( $err->get_error_data()['status'] ?? 0 ) );
+chk( 'rest create: a good slug passes', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users', array( 'slug' => 'fine-name', 'username' => 'newone' ) ) ) );
+chk( 'rest create: the own-login rule uses the username of the new user', 'rest_invalid_param' === $sl_code( $guard( $sl_rest( 'POST', '/wp/v2/users', array( 'slug' => 'the-newone-x', 'username' => 'newone' ) ) ) ) );
 
 // Self-service off.
 sl_enforce_setup( array( 'author_slug_self_service' => false ) );
 $sub = $sl_user( 'sub-user', 'xyz-sub' );
 $oth = $sl_user( 'other-user', 'abc-other' );
 $GLOBALS['jht_user_id'] = $sub;
+$GLOBALS['jht_caps']    = array( 'edit_user' => true );
 $err = $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'fine-name' ) ) );
-chk( 'rest: subscriber, self-service off: 403 rest_cannot_edit_slug', $err instanceof WP_Error && 'rest_cannot_edit_slug' === $err->get_error_code() && 403 === ( $err->get_error_data()['status'] ?? 0 ) );
-$err = $guard( $sl_rest( 'POST', '/wp/v2/users/' . $sub, array( 'slug' => 'fine-name' ) ) );
-chk( 'rest: the numeric own route is a self-change too', $err instanceof WP_Error && 'rest_cannot_edit_slug' === $err->get_error_code() );
+chk( 'rest: subscriber, self-service off: 403 rest_cannot_edit_slug', 'rest_cannot_edit_slug' === $sl_code( $err ) && 403 === ( $err->get_error_data()['status'] ?? 0 ) );
+chk( 'rest: the numeric own route is a self-change too', 'rest_cannot_edit_slug' === $sl_code( $guard( $sl_rest( 'POST', '/wp/v2/users/' . $sub, array( 'slug' => 'fine-name' ) ) ) ) );
 chk( 'rest: an unchanged slug is fine with self-service off', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'xyz-sub' ) ) ) );
-$err = $guard( $sl_rest( 'POST', '/wp/v2/users/' . $oth, array( 'slug' => 'fine-name' ), array() ) );
-chk( 'rest: the id parameter overriding the route id still hits the self-change check', $sl_pass !== $guard( new WP_REST_Request( 'POST', '/wp/v2/users/' . $oth, array(), array( 'slug' => 'fine-name', 'id' => (string) $sub ) ) ) );
+chk( 'rest: the id parameter overriding the route id still hits the self-change check', 'rest_cannot_edit_slug' === $sl_code( $guard( new WP_REST_Request( 'POST', '/wp/v2/users/' . $oth, array(), array( 'slug' => 'fine-name', 'id' => (string) $sub ) ) ) ) );
 $GLOBALS['jht_user_id'] = $ed;
-$GLOBALS['jht_caps']    = array( 'edit_users' => true );
-chk( 'rest: another user\'s slug (no self-change) is only rule-checked', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/' . $oth, array( 'slug' => 'fine-name' ) ) ) && $guard( $sl_rest( 'POST', '/wp/v2/users/' . $oth, array( 'slug' => 'other-user' ) ) ) instanceof WP_Error );
+$GLOBALS['jht_caps']    = array( 'edit_user' => true );
+chk( 'rest: another user\'s slug without manage_options: 403 rest_cannot_edit_slug', 'rest_cannot_edit_slug' === $sl_code( $guard( $sl_rest( 'POST', '/wp/v2/users/' . $oth, array( 'slug' => 'fine-name' ) ) ) ) );
+$GLOBALS['jht_caps'] = array( 'edit_user' => true, 'manage_options' => true );
+chk( 'rest: another user\'s slug with manage_options is rule-checked only', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/' . $oth, array( 'slug' => 'fine-name' ) ) ) && 'rest_invalid_param' === $sl_code( $guard( $sl_rest( 'POST', '/wp/v2/users/' . $oth, array( 'slug' => 'other-user' ) ) ) ) );
 $GLOBALS['jht_user_id'] = $sub;
-$GLOBALS['jht_caps']    = array( 'manage_options' => true );
+$GLOBALS['jht_caps']    = array( 'edit_user' => true, 'manage_options' => true );
 chk( 'rest: manage_options may change the own slug with self-service off', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'fine-name' ) ) ) );
-chk( 'rest: manage_options is still bound by the rules', $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'sub-user' ) ) ) instanceof WP_Error );
-$GLOBALS['jht_caps'] = array();
+chk( 'rest: manage_options is still bound by the rules', 'rest_invalid_param' === $sl_code( $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'sub-user' ) ) ) ) );
 
 // Placeholder target.
 $php = $sl_user( 'ph-login', 'redaktion-3' );
 update_user_meta( $php, 'jpkcom_harden_trim_placeholder', '1' );
-$GLOBALS['jht_user_id'] = $sub;
 chk( 'rest: a placeholder target is untouched by this guard', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/' . $php, array( 'slug' => 'ph-login' ) ) ) );
 
-// Multisite: super admins count like manage_options.
-sl_enforce_setup( array( 'author_slug_self_service' => false ) );
-$GLOBALS['jht_state']['multisite']    = true;
-$GLOBALS['jht_state']['main_site']    = 1;
-$GLOBALS['jht_network']['sitewide']   = array( 'jpkcom-harden-trim/jpkcom-harden-trim.php' );
+// Multisite (R15): super admins only, self-service is not offered.
+sl_enforce_setup( array( 'author_slug_self_service' => true ) );
+$GLOBALS['jht_state']['multisite']  = true;
+$GLOBALS['jht_state']['main_site']  = 1;
+$GLOBALS['jht_network']['sitewide'] = array( 'jpkcom-harden-trim/jpkcom-harden-trim.php' );
 jpkcom_harden_trim_author_slug_policy_reset();
+chk( 'multisite setup: the main-site policy has self-service on', true === jpkcom_harden_trim_author_slug_policy()['self_service'] );
 $sub = $sl_user( 'sub-user', 'xyz-sub' );
+$oth = $sl_user( 'other-user', 'abc-other' );
 $GLOBALS['jht_user_id'] = $sub;
-chk( 'multisite: a regular user is refused', $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'fine-name' ) ) ) instanceof WP_Error );
+$GLOBALS['jht_caps']    = array( 'edit_user' => true );
+chk( 'multisite: a subscriber with main-site self-service on: 403', 'rest_cannot_edit_slug' === $sl_code( $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'fine-name' ) ) ) ) );
+$GLOBALS['jht_caps'] = array( 'edit_user' => true, 'manage_options' => true );
+chk( 'multisite: a sub-site admin (manage_options) changing the own slug: 403', 'rest_cannot_edit_slug' === $sl_code( $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'fine-name' ) ) ) ) );
+chk( 'multisite: a sub-site admin changing another user\'s slug: 403', 'rest_cannot_edit_slug' === $sl_code( $guard( $sl_rest( 'POST', '/wp/v2/users/' . $oth, array( 'slug' => 'fine-name' ) ) ) ) );
 $GLOBALS['jht_state']['super_admins'] = array( $sub );
-chk( 'multisite: a super admin may change the own slug', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'fine-name' ) ) ) );
+chk( 'multisite: a super admin passes with a good slug', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'fine-name' ) ) ) );
+chk( 'multisite: a super admin is still bound by the rules', 'rest_invalid_param' === $sl_code( $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'sub-user' ) ) ) ) );
+chk( 'multisite: a super admin changing another user\'s slug: rules apply', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/' . $oth, array( 'slug' => 'fine-name' ) ) ) );
 
-// Login search oracle.
-sl_enforce_setup();
+// Login search oracle: a process without WP_CLI (this suite loads the WP-CLI stubs).
+$run = jht_run_fixture( __DIR__ . '/fixture-authors-search.php' );
+$out = json_decode( json: $run['out'], associative: true );
+chk( 'search fixture ran (' . trim( string: $run['out'] ) . ')', 0 === $run['exit'] && is_array( $out ) && false === ( $out['wp_cli'] ?? null ) );
+chk( 'search: user_login replaced by ID without list_users', array( 'ID' ) === ( $out['plain'] ?? null ) );
+chk( 'search: the other columns keep their order', array( 'ID', 'user_email' ) === ( $out['mixed'] ?? null ) );
+chk( 'search: no duplicate ID', array( 'ID', 'user_email' ) === ( $out['dedupe'] ?? null ) );
+chk( 'search: a list without user_login is unchanged', array( 'user_url' ) === ( $out['without'] ?? null ) );
+chk( 'search: an empty list stays as it is (nothing to replace)', array() === ( $out['empty'] ?? null ) );
+chk( 'search: REST search_columns=[user_login] without list_users becomes [ID]', array( 'ID' ) === ( $out['rest'] ?? null ) );
+chk( 'search: unchanged with list_users', array( 'user_login' ) === ( $out['list_users'] ?? null ) );
+
+// WP-CLI is trusted: here (WP_CLI defined) the filter does nothing.
 $GLOBALS['jht_caps'] = array();
-chk( 'search: user_login replaced by ID without list_users', array( 'ID' ) === jpkcom_harden_trim_filter_user_search_columns( array( 'user_login' ), 'x', null ) );
-chk( 'search: the other columns keep their order', array( 'ID', 'user_email' ) === jpkcom_harden_trim_filter_user_search_columns( array( 'user_login', 'user_email' ), 'x', null ) );
-chk( 'search: no duplicate ID', array( 'ID', 'user_email' ) === jpkcom_harden_trim_filter_user_search_columns( array( 'ID', 'user_login', 'user_email' ), 'x', null ) );
-chk( 'search: a list without user_login is unchanged', array( 'user_url' ) === jpkcom_harden_trim_filter_user_search_columns( array( 'user_url' ), 'x', null ) );
-chk( 'search: an empty list stays as it is (nothing to replace)', array() === jpkcom_harden_trim_filter_user_search_columns( array(), 'x', null ) );
-$GLOBALS['jht_caps'] = array( 'list_users' => true );
-chk( 'search: unchanged with list_users', array( 'user_login' ) === jpkcom_harden_trim_filter_user_search_columns( array( 'user_login' ), 'x', null ) );
+chk( 'search: under WP-CLI user_login stays', defined( 'WP_CLI' ) && array( 'user_login' ) === jpkcom_harden_trim_filter_user_search_columns( array( 'user_login' ), 'x', null ) );
 
 summary();

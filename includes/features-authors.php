@@ -665,9 +665,14 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rest_slug_guard' ) ) {
 	 * that carry a `slug`. A slug equal to the stored one is no change. The
 	 * target is the route ID, or the `id` parameter when one overrides it (the
 	 * controller reads `$request['id']`); `me` is the current user. A
-	 * placeholder target is left alone (own path). A user changing their own
-	 * slug needs self-service, or `manage_options` (on multisite also a super
-	 * admin): otherwise 403 `rest_cannot_edit_slug`. A rule break is a 400
+	 * placeholder target is left alone (own path). Core runs this filter before
+	 * `permission_callback`, so the response is returned UNCHANGED unless the
+	 * caller is authorised for the operation (create: `create_users`; update:
+	 * logged in, an existing target, `edit_user` on it), which keeps the rule
+	 * messages from becoming a login oracle. Then: multisite, super admins
+	 * only (self-service is not offered); single site, the own slug needs
+	 * self-service or `manage_options`, another user's slug or a new user's
+	 * needs `manage_options`: otherwise 403 `rest_cannot_edit_slug`. A rule break is a 400
 	 * `rest_invalid_param` naming the rule in `params.slug`. Everything else,
 	 * including an earlier WP_Error, is returned unchanged.
 	 *
@@ -696,8 +701,15 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rest_slug_guard' ) ) {
 		$policy  = jpkcom_harden_trim_author_slug_policy();
 		$current = (int) get_current_user_id();
 		$target  = 0;
+		$create  = ! isset( $match[1] );
 
-		if ( isset( $match[1] ) ) {
+		// Core applies this filter BEFORE permission_callback and a WP_Error here skips it,
+		// so nothing below may answer a caller who is not authorised for the operation.
+		if ( $create ) {
+			if ( ! current_user_can( 'create_users' ) ) {
+				return $response;
+			}
+		} else {
 			if ( 'me' === strtolower( $match[1] ) ) {
 				$target = $current;
 			} else {
@@ -705,31 +717,42 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rest_slug_guard' ) ) {
 				$param  = $request->get_param( 'id' );
 
 				// The controller reads $request['id'], which a body or query value overrides.
-				if ( null !== $param && is_scalar( $param ) && ctype_digit( text: (string) $param ) ) {
+				if ( null !== $param ) {
+					if ( ! is_scalar( $param ) || ! ctype_digit( text: (string) $param ) ) {
+						return $response;
+					}
+
 					$target = (int) $param;
 				}
 			}
-		}
 
-		$user = null;
+			if ( $current <= 0 || $target <= 0 || ! get_userdata( $target ) || ! current_user_can( 'edit_user', $target ) ) {
+				return $response;
+			}
 
-		if ( $target > 0 ) {
 			if ( jpkcom_harden_trim_is_placeholder( $target ) ) {
 				return $response;
 			}
-
-			$user = get_userdata( $target );
-
-			if ( ! $user ) {
-				return $response;
-			}
 		}
+
+		$user = $create ? null : get_userdata( $target );
 
 		if ( null !== $user && is_string( $slug ) && $slug === (string) $user->user_nicename ) {
 			return $response;
 		}
 
-		if ( null !== $user && $target === $current && $current > 0 && true !== $policy['self_service'] && ! current_user_can( 'manage_options' ) && ! ( is_multisite() && is_super_admin( $current ) ) ) {
+		// Who may change a slug. Multisite: super admins only, self-service is not offered
+		// (the slug is network-wide). Single site: the own slug with self-service or
+		// manage_options; anyone else's (and a new user's) with manage_options.
+		if ( is_multisite() ) {
+			$allowed = is_super_admin( $current );
+		} elseif ( ! $create && $target === $current ) {
+			$allowed = true === $policy['self_service'] || current_user_can( 'manage_options' );
+		} else {
+			$allowed = current_user_can( 'manage_options' );
+		}
+
+		if ( ! $allowed ) {
 			return new WP_Error(
 				'rest_cannot_edit_slug',
 				__( 'You are not allowed to change your author URL.', 'jpkcom-harden-trim' ),
@@ -767,7 +790,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_user_search_columns
 	 *
 	 * Without `list_users` the `user_login` column is replaced by `ID`, which
 	 * cannot match a non-numeric term; the list never becomes empty (that
-	 * would build `AND ()`).
+	 * would build `AND ()`). WP-CLI is trusted (the operator has shell access
+	 * and the database anyway): under `WP_CLI` the columns stay as they are.
 	 *
 	 * @since 1.3.0
 	 *
@@ -777,7 +801,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_user_search_columns
 	 * @return mixed
 	 */
 	function jpkcom_harden_trim_filter_user_search_columns( mixed $columns, mixed $search = '', mixed $query = null ): mixed {
-		if ( ! is_array( $columns ) || ! in_array( needle: 'user_login', haystack: $columns, strict: true ) || current_user_can( 'list_users' ) ) {
+		if ( ! is_array( $columns ) || ! in_array( needle: 'user_login', haystack: $columns, strict: true ) || ( defined( constant_name: 'WP_CLI' ) && WP_CLI ) || current_user_can( 'list_users' ) ) {
 			return $columns;
 		}
 
