@@ -674,6 +674,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_is_active_value' ) ) {
 			'asset_version' => 'off',
 			'heartbeat'     => 'enabled',
 			'app_passwords' => 'unchanged',
+			'author_archives' => 'core',
+			'author_slugs'  => 'core',
 		);
 
 		return match ( $entry['type'] ) {

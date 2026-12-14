@@ -73,6 +73,7 @@ $expected_order = array(
 	'head_shortlink', 'head_rsd', 'head_rest_links', 'head_feed_links', 'head_generator',
 	'block_author_enum', 'hide_rest_users', 'oembed_author', 'sitemap_users', 'browse_happy', 'dashboard_events',
 	'local_avatars', 'comment_ip', 'embed_privacy', 'editor_remote', 'ai_features',
+	'author_archives', 'author_archive_roles', 'author_slugs', 'author_slug_self_service', 'byline_placeholders',
 	'login_errors', 'fingerprint_headers', 'header_nosniff', 'header_referrer', 'header_frame', 'header_permissions',
 	'header_hsts', 'rest_jsonp', 'random_content', 'file_edit', 'app_passwords', 'app_password_roles', 'xmlrpc', 'comments',
 	'exempt_roles',
@@ -120,7 +121,19 @@ $jht_block = array_keys( array: array_filter( array: $schema, callback: static f
 chk( 'block_theme_unavailable keys', array( 'block_library_css', 'global_styles' ) === $jht_block );
 
 $jht_groups = array_count_values( array: array_column( array: $schema, column_key: 'group' ) );
-chk( 'group sizes 11/5/11/14/1', array( 'performance' => 11, 'head' => 5, 'privacy' => 11, 'security' => 14, 'roles' => 1 ) === $jht_groups );
+chk( 'group sizes 11/5/11/5/14/1', array( 'performance' => 11, 'head' => 5, 'privacy' => 11, 'authors' => 5, 'security' => 14, 'roles' => 1 ) === $jht_groups );
+
+$jht_author_keys = array( 'author_archives', 'author_archive_roles', 'author_slugs', 'author_slug_self_service', 'byline_placeholders' );
+$jht_d           = jpkcom_harden_trim_defaults();
+chk( 'authors keys in schema order after privacy', $jht_author_keys === array_values( array_filter( array_keys( $schema ), static fn( $k ) => 'authors' === $schema[ $k ]['group'] ) ) );
+$jht_sk = array_keys( $schema );
+chk( 'authors keys sit between ai_features and login_errors', array_slice( $jht_sk, (int) array_search( 'ai_features', $jht_sk, true ), 7 ) === array_merge( array( 'ai_features' ), $jht_author_keys, array( 'login_errors' ) ) );
+chk( 'authors defaults are off', array( 'core', array(), 'core', false, false ) === array( $jht_d['author_archives'], $jht_d['author_archive_roles'], $jht_d['author_slugs'], $jht_d['author_slug_self_service'], $jht_d['byline_placeholders'] ) );
+chk( 'author_slugs irreversible + global', array( 'global', 'irreversible' ) === $schema['author_slugs']['flags'] );
+chk( 'other authors keys are global', array( 'global' ) === $schema['author_archives']['flags'] && array( 'global' ) === $schema['author_archive_roles']['flags'] && array( 'global' ) === $schema['author_slug_self_service']['flags'] && array( 'global' ) === $schema['byline_placeholders']['flags'] );
+chk( 'author enum choices', array( 'core', 'restricted' ) === $schema['author_archives']['choices'] && array( 'core', 'protected' ) === $schema['author_slugs']['choices'] );
+chk( 'core enum values are inactive', ! jpkcom_harden_trim_is_active_value( 'author_archives', 'core' ) && ! jpkcom_harden_trim_is_active_value( 'author_slugs', 'core' ) && jpkcom_harden_trim_is_active_value( 'author_archives', 'restricted' ) && jpkcom_harden_trim_is_active_value( 'author_slugs', 'protected' ) );
+chk( 'sanitiser rejects unknown enum', 'core' === jpkcom_harden_trim_sanitize_settings( array( 'author_archives' => 'open' ) )['settings']['author_archives'] );
 
 $jht_global_ok = true;
 foreach ( $schema as $key => $entry ) {

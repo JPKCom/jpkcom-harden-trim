@@ -26,7 +26,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_schema_entry' ) ) {
 	 *
 	 * @param string               $type    One of bool, enum, int, roles.
 	 * @param mixed                $default Default value on activation.
-	 * @param string               $group   Section: performance, head, privacy, security, roles.
+	 * @param string               $group   Section: performance, head, privacy, authors, security, roles.
 	 * @param array<string, mixed> $extra   Overrides for choices, nullable, role_scoped,
 	 *                                      core_constant, block_theme_unavailable, flags.
 	 * @return array<string, mixed> The complete entry.
@@ -53,7 +53,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_schema_entry' ) ) {
 if ( ! function_exists( function: 'jpkcom_harden_trim_schema' ) ) {
 
 	/**
-	 * Every setting, in settings-page order (performance, head, privacy, security, roles).
+	 * Every setting, in settings-page order (performance, head, privacy, authors, security, roles).
 	 *
 	 * Flags drive the badges on the settings page: `appearance` (changes how
 	 * the site looks), `editors` (changes the editing workflow), `global` (the
@@ -135,6 +135,19 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_schema' ) ) {
 				'core_constant' => 'WP_AI_SUPPORT',
 				'flags'         => array( 'editors', 'global' ),
 			) ),
+
+			// 4.3b Authors (opt-in: author archive visibility, login-safe slugs, byline placeholders).
+			'author_archives'    => jpkcom_harden_trim_schema_entry( 'enum', 'core', 'authors', array(
+				'choices' => array( 'core', 'restricted' ),
+				'flags'   => array( 'global' ),
+			) ),
+			'author_archive_roles' => jpkcom_harden_trim_schema_entry( 'roles', array(), 'authors', $global ),
+			'author_slugs'       => jpkcom_harden_trim_schema_entry( 'enum', 'core', 'authors', array(
+				'choices' => array( 'core', 'protected' ),
+				'flags'   => array( 'global', 'irreversible' ),
+			) ),
+			'author_slug_self_service' => jpkcom_harden_trim_schema_entry( 'bool', false, 'authors', $global ),
+			'byline_placeholders' => jpkcom_harden_trim_schema_entry( 'bool', false, 'authors', $global ),
 
 			// 4.4 Security.
 			'login_errors'       => jpkcom_harden_trim_schema_entry( 'bool', true, 'security', $global ),
@@ -253,7 +266,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_preset_managed_keys' ) ) {
 	 * @return list<string> Keys in schema order.
 	 */
 	function jpkcom_harden_trim_preset_managed_keys(): array {
-		$never = array( 'block_library_css', 'global_styles', 'header_hsts', 'head_feed_links', 'app_passwords', 'app_password_roles', 'comments', 'exempt_roles' );
+		$never = array( 'block_library_css', 'global_styles', 'header_hsts', 'head_feed_links', 'app_passwords', 'app_password_roles', 'comments', 'exempt_roles', 'author_archives', 'author_archive_roles', 'author_slugs', 'author_slug_self_service', 'byline_placeholders' );
 
 		return array_values( array: array_diff( array_keys( array: jpkcom_harden_trim_schema() ), $never ) );
 	}

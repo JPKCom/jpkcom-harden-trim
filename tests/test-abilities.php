@@ -152,6 +152,7 @@ chk( 'execute with null input (core passes null before normalising)', is_array( 
 // Every field the status returns is declared, and nothing declared is missing.
 ab_store();
 $ab_row_keys = array_keys( jpkcom_harden_trim_status()['settings'][0] );
+chk( 'output schema group enum has authors', in_array( 'authors', $ab['output_schema']['properties']['settings']['items']['properties']['group']['enum'], true ) );
 chk( 'output schema item properties = status row fields', $ab_row_keys === array_keys( $ab['output_schema']['properties']['settings']['items']['properties'] ) );
 chk( 'output schema top-level properties = status fields', array_keys( jpkcom_harden_trim_status() ) === array_keys( $ab['output_schema']['properties'] ) );
 chk( 'the validator itself rejects a wrong type (self-test)', array() !== ab_validate( array( 'acts' => 'yes' ), array( 'type' => 'object', 'properties' => array( 'acts' => array( 'type' => 'boolean' ) ) ) ) );

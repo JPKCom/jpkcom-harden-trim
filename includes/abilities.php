@@ -341,7 +341,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_get_ability_definitions' )
 								'type'       => 'object',
 								'properties' => array(
 									'key'         => array( 'type' => 'string', 'description' => __( 'Setting key, as used by the plugin constant JPKCOM_HARDEN_TRIM_<KEY> and by wp harden-trim.', 'jpkcom-harden-trim' ) ),
-									'group'       => array( 'type' => 'string', 'enum' => array( 'performance', 'head', 'privacy', 'security', 'roles' ) ),
+									'group'       => array( 'type' => 'string', 'enum' => array( 'performance', 'head', 'privacy', 'authors', 'security', 'roles' ) ),
 									'type'        => array( 'type' => 'string', 'enum' => array( 'bool', 'enum', 'int', 'roles' ) ),
 									'value'       => array( 'type' => $value_types, 'description' => __( 'The plugin\'s effective value. For post_revisions and autosave_interval null means the WordPress default.', 'jpkcom-harden-trim' ) ),
 									'stored'      => array( 'type' => $value_types, 'description' => __( 'The value stored on the settings page.', 'jpkcom-harden-trim' ) ),
