@@ -34,6 +34,19 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_features'
 		if ( 'restricted' === ( $settings['author_archives'] ?? 'core' ) || true === ( $settings['byline_placeholders'] ?? false ) ) {
 			// Priority 0: before redirect_canonical() (10) would 301 ?author=N to the slug, and before the random redirect (100).
 			add_action( 'template_redirect', 'jpkcom_harden_trim_author_archive_gate', 0 );
+
+			// Hidden authors leave links, lists and sitemaps (the archive itself is the gate above).
+			add_filter( 'wp_sitemaps_users_query_args', 'jpkcom_harden_trim_filter_sitemap_users_args' );
+			add_filter( 'the_author_posts_link', 'jpkcom_harden_trim_filter_author_posts_link', 10, 3 );
+			add_filter( 'wp_list_authors_args', 'jpkcom_harden_trim_filter_list_authors_args' );
+
+			foreach ( array( 'core/post-author', 'core/post-author-name', 'core/avatar' ) as $block_name ) {
+				add_filter( 'render_block_' . $block_name, 'jpkcom_harden_trim_filter_author_block_link', 10, 3 );
+			}
+
+			if ( function_exists( function: 'jpkcom_harden_trim_register_authors_seo' ) ) {
+				jpkcom_harden_trim_register_authors_seo( $settings );
+			}
 		}
 	}
 
@@ -193,6 +206,264 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_archive_gate' ) ) {
 		jpkcom_harden_trim_force_404( $wp_query );
 		status_header( 404 );
 		nocache_headers();
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_hidden_author_ids' ) ) {
+
+	/**
+	 * The users of this site that have published posts and a hidden archive.
+	 *
+	 * Judged by jpkcom_harden_trim_author_archive_public() against the
+	 * effective settings, never by preview rights: a sitemap or a list must
+	 * not differ by viewer. Memoised per request and blog.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param bool $reset Only drop the memo and return an empty list (tests, code that changes users mid-request).
+	 * @return int[]
+	 */
+	function jpkcom_harden_trim_hidden_author_ids( bool $reset = false ): array {
+		static $memo = array();
+
+		if ( $reset ) {
+			$memo = array();
+
+			return array();
+		}
+
+		$blog = function_exists( function: 'get_current_blog_id' ) ? (int) get_current_blog_id() : 0;
+
+		if ( isset( $memo[ $blog ] ) ) {
+			return $memo[ $blog ];
+		}
+
+		$settings = jpkcom_harden_trim_settings();
+		$hidden   = array();
+		$ids      = array_map( 'intval', (array) get_users( array( 'has_published_posts' => true, 'fields' => 'ids' ) ) );
+
+		if ( array() !== $ids && function_exists( function: 'cache_users' ) ) {
+			cache_users( $ids );
+		}
+
+		foreach ( $ids as $id ) {
+			$user = get_userdata( $id );
+
+			if ( $user instanceof WP_User && ! jpkcom_harden_trim_author_archive_public( $user, $settings ) ) {
+				$hidden[] = $id;
+			}
+		}
+
+		$memo[ $blog ] = $hidden;
+
+		return $hidden;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_id_list' ) ) {
+
+	/**
+	 * A user ID list given as array or comma/space separated string, as ints without 0.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $value Array, string or empty.
+	 * @return int[]
+	 */
+	function jpkcom_harden_trim_id_list( mixed $value ): array {
+		if ( is_string( $value ) ) {
+			$value = preg_split( '/[\s,]+/', $value, -1, PREG_SPLIT_NO_EMPTY );
+		}
+
+		$ids = array();
+
+		foreach ( is_array( $value ) ? $value : array() as $part ) {
+			if ( is_scalar( $part ) && (int) $part > 0 ) {
+				$ids[ (int) $part ] = (int) $part;
+			}
+		}
+
+		return array_values( $ids );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_filter_sitemap_users_args' ) ) {
+
+	/**
+	 * `wp_sitemaps_users_query_args`: exclude hidden authors.
+	 *
+	 * Only `exclude` is touched. `include` and `exclude` exclude each other in
+	 * WP_User_Query, and `include` is ANDed with `has_published_posts`.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $args Query args of the users sitemap provider.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_filter_sitemap_users_args( mixed $args ): mixed {
+		if ( ! is_array( $args ) ) {
+			return $args;
+		}
+
+		$hidden = jpkcom_harden_trim_hidden_author_ids();
+
+		if ( array() !== $hidden ) {
+			$args['exclude'] = array_values( array_unique( array_merge( jpkcom_harden_trim_id_list( $args['exclude'] ?? array() ), $hidden ) ) );
+		}
+
+		return $args;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_filter_author_posts_link' ) ) {
+
+	/**
+	 * `the_author_posts_link`: the plain name for a hidden author.
+	 *
+	 * The link is built for the global `$authordata`.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed  $link   HTML link.
+	 * @param string $author Display name.
+	 * @param string $title  Title text (unused).
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_filter_author_posts_link( mixed $link, mixed $author = '', mixed $title = '' ): mixed {
+		global $authordata;
+
+		if ( ! is_object( $authordata ) || ! isset( $authordata->ID ) || ! in_array( (int) $authordata->ID, jpkcom_harden_trim_hidden_author_ids(), true ) ) {
+			return $link;
+		}
+
+		return esc_html( (string) $author );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_block_author_id' ) ) {
+
+	/**
+	 * The user a core author block renders, as the block's own render function decides.
+	 *
+	 * `core/avatar` (a comment avatar is no author link: 0): `userId` attribute,
+	 * else the post's author, else the `author` query var. `core/post-author`
+	 * and `core/post-author-name`: the post's author, else the query var.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param string               $name       Block name.
+	 * @param array<string, mixed> $attributes Block attributes.
+	 * @param object|null          $block      The WP_Block (its `context`).
+	 * @return int 0 when there is none.
+	 */
+	function jpkcom_harden_trim_block_author_id( string $name, array $attributes, ?object $block ): int {
+		$context = $block instanceof WP_Block || ( is_object( $block ) && isset( $block->context ) ) ? (array) $block->context : array();
+
+		if ( 'core/avatar' === $name ) {
+			if ( isset( $context['commentId'] ) ) {
+				return 0;
+			}
+
+			if ( isset( $attributes['userId'] ) ) {
+				return (int) $attributes['userId'];
+			}
+		}
+
+		if ( isset( $context['postId'] ) ) {
+			return (int) get_post_field( 'post_author', $context['postId'] );
+		}
+
+		return (int) get_query_var( 'author' );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_filter_author_block_link' ) ) {
+
+	/**
+	 * `render_block_core/post-author`, `…/post-author-name`, `…/avatar`: unwrap the author link.
+	 *
+	 * Core wraps the name or the avatar in an anchor to get_author_posts_url()
+	 * (esc_url'd, so no `>` inside an attribute). Only an anchor whose `href`
+	 * is that exact URL is removed; its content stays, and so does any other
+	 * link (a bio's, say). WP_HTML_Tag_Processor cannot unwrap an element, so
+	 * the known block markup is matched literally instead.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed                $content Rendered block.
+	 * @param array<string, mixed> $parsed  Parsed block (`blockName`, `attrs`).
+	 * @param object|null          $block   The WP_Block instance.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_filter_author_block_link( mixed $content, mixed $parsed = array(), mixed $block = null ): mixed {
+		if ( ! is_string( $content ) || ! is_array( $parsed ) || false === stripos( $content, '<a ' ) ) {
+			return $content;
+		}
+
+		$id = jpkcom_harden_trim_block_author_id(
+			(string) ( $parsed['blockName'] ?? '' ),
+			is_array( $parsed['attrs'] ?? null ) ? $parsed['attrs'] : array(),
+			is_object( $block ) ? $block : null
+		);
+
+		if ( $id <= 0 || ! in_array( $id, jpkcom_harden_trim_hidden_author_ids(), true ) ) {
+			return $content;
+		}
+
+		$href = preg_quote( esc_url( get_author_posts_url( $id ) ), '#' );
+
+		return (string) preg_replace( '#<a\s+href="' . $href . '"[^>]*>(.*?)</a>#is', '$1', $content );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_filter_list_authors_args' ) ) {
+
+	/**
+	 * `wp_list_authors_args`: leave hidden authors out of the list.
+	 *
+	 * Adds to `exclude`; where the caller passed `include`, removes the hidden
+	 * IDs from it instead (the two exclude each other in WP_User_Query). An
+	 * include that ends up empty becomes `array( 0 )`, because an empty one
+	 * would list everybody.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $args Query args.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_filter_list_authors_args( mixed $args ): mixed {
+		if ( ! is_array( $args ) ) {
+			return $args;
+		}
+
+		$hidden = jpkcom_harden_trim_hidden_author_ids();
+
+		if ( array() === $hidden ) {
+			return $args;
+		}
+
+		$include = jpkcom_harden_trim_id_list( $args['include'] ?? array() );
+
+		if ( array() !== $include ) {
+			$args['include'] = array_values( array_diff( $include, $hidden ) );
+
+			if ( array() === $args['include'] ) {
+				$args['include'] = array( 0 );
+			}
+
+			return $args;
+		}
+
+		$args['exclude'] = array_values( array_unique( array_merge( jpkcom_harden_trim_id_list( $args['exclude'] ?? array() ), $hidden ) ) );
+
+		return $args;
 	}
 
 }

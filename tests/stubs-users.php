@@ -192,6 +192,9 @@ if ( ! function_exists( function: 'get_users' ) ) {
 			if ( isset( $args['exclude'] ) && in_array( needle: $id, haystack: array_map( 'intval', (array) $args['exclude'] ), strict: true ) ) {
 				continue;
 			}
+			if ( ! empty( $args['has_published_posts'] ) && (int) ( $GLOBALS['jht_post_counts'][ $id ] ?? 0 ) < 1 ) {
+				continue;
+			}
 			if ( isset( $args['meta_key'] ) ) {
 				$meta = $GLOBALS['jht_usermeta'][ $id ] ?? array();
 				if ( ! array_key_exists( key: $args['meta_key'], array: $meta ) ) {
