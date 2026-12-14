@@ -239,7 +239,7 @@ foreach ( array( 'constant', 'killswitch' ) as $mode ) {
 		chk( 'constant: wp-config value wins over the main site, no switch needed for both keys', 'protected' === ( $out['mode'] ?? null ) && false === ( $out['self_service'] ?? null ) && 'main_site' === ( $out['reason'] ?? null ) && array() === ( $out['switched'] ?? null ) );
 		chk( 'constant: a constant for one key only: that key from wp-config, the other from the main site', true === ( $out['partial_self_service'] ?? null ) && 'protected' === ( $out['partial_mode'] ?? null ) );
 	} else {
-		chk( 'kill switch on multisite: core, no reason, no switch', 'core' === ( $out['mode'] ?? null ) && array_key_exists( 'reason', (array) $out ) && null === $out['reason'] && array() === ( $out['switched'] ?? null ) );
+		chk( 'kill switch on a multisite sub-site: core, reason main_site (a sub-site never decides), no switch', 'core' === ( $out['mode'] ?? null ) && 'main_site' === ( $out['reason'] ?? null ) && array() === ( $out['switched'] ?? null ) );
 	}
 }
 

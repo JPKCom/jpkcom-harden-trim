@@ -334,12 +334,14 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) ) {
 	 *
 	 * Users and their slugs are network-wide, so on multisite the main site's
 	 * effective `author_slugs` and `author_slug_self_service` decide for every
-	 * site: the kill switch first (mode `core`), then, when the plugin is not
-	 * network-active, mode `core` with reason `network` (a site without the
-	 * plugin would let users set any slug), else a valid plugin constant (wp-config
-	 * is shared by every site) and for the rest the main site's settings,
-	 * read after `switch_to_blog()`. `reason` is `main_site` when the current
-	 * site is not the main site. Network activation is read from the
+	 * site: when the plugin is not network-active, mode `core` with reason
+	 * `network` (a site without the plugin would let users set any slug);
+	 * under the kill switch mode `core` without reading the main site; else a
+	 * valid plugin constant (wp-config is shared by every site) and for the
+	 * rest the main site's settings, read after `switch_to_blog()`. `reason`
+	 * is `main_site` when the current site is not the main site, also under
+	 * the kill switch: a sub-site never decides the slug settings, so the
+	 * settings page keeps them disabled and unsaved there. Network activation is read from the
 	 * `active_sitewide_plugins` network option directly, so no wp-admin file
 	 * is needed on the front end. Single site: the effective values, no reason.
 	 * Memoised per request and site.
@@ -358,14 +360,15 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) ) {
 		if ( ! is_multisite() ) {
 			$settings = jpkcom_harden_trim_settings();
 			$policy   = array( 'mode' => (string) $settings['author_slugs'], 'self_service' => (bool) $settings['author_slug_self_service'], 'reason' => null );
-		} elseif ( jpkcom_harden_trim_kill_switch() ) {
-			$policy = array( 'mode' => 'core', 'self_service' => false, 'reason' => null );
 		} else {
 			$file    = defined( constant_name: 'JPKCOM_HARDEN_TRIM_FILE' ) ? plugin_basename( JPKCOM_HARDEN_TRIM_FILE ) : 'jpkcom-harden-trim/jpkcom-harden-trim.php';
 			$network = get_site_option( 'active_sitewide_plugins', array() );
 
 			if ( ! is_array( $network ) || ! array_key_exists( key: $file, array: $network ) ) {
 				$policy = array( 'mode' => 'core', 'self_service' => false, 'reason' => 'network' );
+			} elseif ( jpkcom_harden_trim_kill_switch() ) {
+				// Nothing acts, so the main site's values are not read; a sub-site still never decides.
+				$policy = array( 'mode' => 'core', 'self_service' => false, 'reason' => (int) get_current_blog_id() === (int) get_main_site_id() ? null : 'main_site' );
 			} else {
 				$mode_constant = jpkcom_harden_trim_constant_state( 'author_slugs' );
 				$self_constant = jpkcom_harden_trim_constant_state( 'author_slug_self_service' );

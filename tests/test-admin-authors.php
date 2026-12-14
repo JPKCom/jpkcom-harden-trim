@@ -1038,4 +1038,22 @@ $GLOBALS['jht_state']['blog_id']   = 1;
 $_POST    = array();
 $_REQUEST = array();
 
+// Item 1 (open items): under the kill switch a sub-site still never decides the slug settings.
+$sk_run = jht_run_fixture( __DIR__ . '/fixture-subsite-kill.php' );
+$sk     = json_decode( json: $sk_run['out'], associative: true );
+chk( 'kill switch sub-site fixture ran (' . trim( string: $sk_run['out'] ) . ')', 0 === $sk_run['exit'] && is_array( $sk ) );
+$sk = is_array( $sk ) ? $sk : array();
+chk( 'kill switch, sub-site: both slug fields disabled', true === ( $sk['sub_disabled'] ?? null ) );
+chk( 'kill switch, sub-site: main-site badge and note on both', true === ( $sk['sub_badge_note'] ?? null ) );
+chk( 'kill switch, sub-site: the fields show the value in effect, the core default (neither its own nor the main site\'s protected)', true === ( $sk['sub_shows_core'] ?? null ) );
+chk( 'kill switch, sub-site: the kill-switch notice is shown', true === ( $sk['sub_kill_notice'] ?? null ) );
+chk( 'kill switch, sub-site: other authors fields stay editable', true === ( $sk['sub_other_enabled'] ?? null ) );
+chk( 'kill switch, sub-site: policy core, reason main_site, no switch_to_blog', 'core' === ( $sk['policy']['mode'] ?? null ) && false === ( $sk['policy']['self_service'] ?? null ) && 'main_site' === ( $sk['policy']['reason'] ?? null ) && array() === ( $sk['switched'] ?? null ) );
+chk( 'kill switch, sub-site: status reason kill_switch for both, value the policy\'s (core, false), stored its own', array( 'kill_switch', 'kill_switch' ) === ( $sk['status_reason'] ?? null ) && array( 'core', false ) === ( $sk['status_value'] ?? null ) && array( 'protected', true ) === ( $sk['status_stored'] ?? null ) );
+chk( 'kill switch, sub-site save: redirected with saved', str_contains( (string) ( $sk['save_url'] ?? '' ), 'jht_msg=saved' ) );
+chk( 'kill switch, sub-site save: both slug keys keep the stored value', true === ( $sk['save_kept'] ?? null ) );
+chk( 'kill switch, sub-site save: the other keys are saved', true === ( $sk['save_others'] ?? null ) );
+chk( 'kill switch, not network-active: reason network, field editable, status kill_switch', 'network' === ( $sk['net_reason'] ?? null ) && true === ( $sk['net_editable'] ?? null ) && 'kill_switch' === ( $sk['net_status'] ?? null ) );
+chk( 'kill switch, main site: both editable, no reason, saved as submitted', true === ( $sk['main_editable'] ?? null ) && array_key_exists( 'main_reason', $sk ) && null === $sk['main_reason'] && true === ( $sk['main_saved'] ?? null ) );
+
 summary();
