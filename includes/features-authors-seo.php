@@ -5,8 +5,9 @@
  * Part 1: hidden authors leave the Rank Math and Yoast author sitemaps.
  * (The core provider is handled in features-authors.php; The SEO Framework
  * has no author sitemap of its own and uses core's.) Yoast's public REST
- * route `yoast/v1/get_head` answers a hidden author's archive URL as it
- * answers a nonexistent URL.
+ * route `yoast/v1/get_head` and Rank Math's headless route
+ * `rankmath/v1/getHead` answer a hidden author's archive URL as they answer
+ * a nonexistent URL.
  *
  * Part 2: while the byline rewrite is on, Rank Math, Yoast SEO and The SEO
  * Framework show a mapped author's placeholder instead. All three read
@@ -41,6 +42,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_seo' ) ) 
 		if ( class_exists( class: '\RankMath\Helper' ) ) {
 			add_filter( 'rank_math/sitemap/author/query', 'jpkcom_harden_trim_filter_rank_math_author_query' );
 			add_filter( 'rank_math/sitemap/entry', 'jpkcom_harden_trim_filter_sitemap_entry', 10, 3 );
+			// Rank Math's opt-in headless head route runs wp() for any URL without running template_redirect.
+			add_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_rank_math_head_gate', 10, 4 );
 		}
 
 		if ( class_exists( class: '\WPSEO_Options' ) ) {
@@ -231,6 +234,103 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_head_gate' ) ) {
 		}
 
 		return new WP_REST_Response( $data, (int) $data->status );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_head_gate' ) ) {
+
+	/**
+	 * `rest_dispatch_request` (4 args): arm the archive gate for Rank Math's headless head route.
+	 *
+	 * `GET /wp-json/rankmath/v1/getHead?url=` exists while Rank Math's
+	 * "Headless CMS Support" is on (`general.headless_support`) and is public
+	 * (includes/rest/class-headless.php:47, :57; read in Rank Math 1.0.284).
+	 * Its callback sets `$_SERVER['REQUEST_URI']` to the URL's path, removes
+	 * every `wp` and `parse_request` action and runs wp(), then fires `wp`
+	 * (which builds the Paper) and `rank_math/head` (:101-135), but never
+	 * `template_redirect`, so the archive gate never saw it: for a hidden
+	 * author the head named the display name and canonical. Unlike Yoast's
+	 * route, it resolves the URL through core's own request parsing and main
+	 * query, so the gate itself is armed for that run instead of re-deriving
+	 * the author: jpkcom_harden_trim_rank_math_head_404() runs it on
+	 * `pre_handle_404` inside that wp(). That covers every spelling core
+	 * parses, also an `author` or `author_name` argument of the REST request
+	 * itself, which parse_request() reads from `$_GET` (class-wp.php:331).
+	 * This filter runs after routing, validation and the permission check
+	 * (class-wp-rest-server.php:1489); `$route` is the registered pattern,
+	 * compared case-insensitively. An earlier result means the callback does
+	 * not run, so nothing is armed. Always returns `$result`.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $result  Null, or an earlier dispatch result.
+	 * @param mixed $request The request (unused).
+	 * @param mixed $route   The matched route.
+	 * @param mixed $handler The route handler (unused).
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_rank_math_head_gate( mixed $result, mixed $request = null, mixed $route = '', mixed $handler = array() ): mixed {
+		if ( null !== $result || ! is_string( $route ) || '/rankmath/v1/gethead' !== strtolower( $route ) ) {
+			return $result;
+		}
+
+		add_filter( 'pre_handle_404', 'jpkcom_harden_trim_rank_math_head_404', PHP_INT_MAX, 2 );
+		// Disarmed right after the callback (class-wp-rest-server.php:1522), whether or not it ran wp().
+		add_filter( 'rest_request_after_callbacks', 'jpkcom_harden_trim_rank_math_head_disarm', PHP_INT_MAX );
+
+		return $result;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_head_404' ) ) {
+
+	/**
+	 * `pre_handle_404` (armed for one getHead request): run the archive gate on the head's main query.
+	 *
+	 * WP::handle_404() applies the filter after the main query ran
+	 * (class-wp.php:995) and bails on an issued 404 (:1000), so the gate's
+	 * 404 stands and register_globals() and Rank Math's Paper see it:
+	 * jpkcom_harden_trim_force_404() clears posts and queried object and
+	 * rebuilds the Paper as Error_404, which is what Rank Math answers for a
+	 * nonexistent author URL (a nonexistent `author_name` is gated alike, so
+	 * hidden and nonexistent answer the same). Its status and no-cache
+	 * headers are those core's own 404 sends; the REST server sets the
+	 * response's 200 afterwards, as for any URL. One-shot: removes itself
+	 * first. `$preempt` is returned unchanged.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $preempt  Whether an earlier callback short-circuits core's handling.
+	 * @param mixed $wp_query The main query (the gate reads the globals).
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_rank_math_head_404( mixed $preempt, mixed $wp_query = null ): mixed {
+		remove_filter( 'pre_handle_404', 'jpkcom_harden_trim_rank_math_head_404', PHP_INT_MAX );
+
+		jpkcom_harden_trim_author_archive_gate();
+
+		return $preempt;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_head_disarm' ) ) {
+
+	/**
+	 * `rest_request_after_callbacks` (armed with the gate): drop the one-shot `pre_handle_404` callback.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $response The response, unchanged.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_rank_math_head_disarm( mixed $response ): mixed {
+		remove_filter( 'pre_handle_404', 'jpkcom_harden_trim_rank_math_head_404', PHP_INT_MAX );
+		remove_filter( 'rest_request_after_callbacks', 'jpkcom_harden_trim_rank_math_head_disarm', PHP_INT_MAX );
+
+		return $response;
 	}
 
 }

@@ -35,6 +35,7 @@ if ( ! class_exists( class: 'WP_Query' ) ) {
 		public bool $is_comment_feed    = false;
 		public bool $is_404             = false;
 		public bool $is_embed           = false;
+		public bool $is_home            = false;
 
 		/**
 		 * Core's set_404(): flags reset except is_embed, is_feed kept, posts kept.

@@ -464,6 +464,14 @@ if ( ! class_exists( class: 'WP_REST_Response' ) ) {
 		public function get_status(): int {
 			return $this->status;
 		}
+
+		public function set_status( int $code ): void {
+			$this->status = $code;
+		}
+
+		public function set_data( mixed $data ): void {
+			$this->data = $data;
+		}
 	}
 }
 
@@ -539,6 +547,102 @@ chk( 'yoast head: placeholders on, an unmapped user is untouched', null === $yh(
 jpkcom_harden_trim_set_user_flag( 9, 'jpkcom_harden_trim_placeholder_page', '1' );
 jpkcom_harden_trim_hidden_author_ids( true );
 chk( 'yoast head: a placeholder with its page is untouched', null === $yh( 'https://example.test/author/redaktion/' ) );
+
+// Rank Math's opt-in headless route /rankmath/v1/getHead?url= (includes/rest/class-headless.php, read in Rank Math 1.0.284):
+// it runs wp() for the URL but never template_redirect, so the archive gate must decide inside that wp() run.
+// A hidden author's URL answers exactly what Rank Math answers for a nonexistent author URL.
+require_once __DIR__ . '/stubs-rankmath.php';
+require_once __DIR__ . '/stubs-rankmath-headless.php';
+if ( ! function_exists( function: 'status_header' ) ) {
+	function status_header( int $code, string $description = '' ): void {
+		$GLOBALS['jht_status'] = $code;
+	}
+}
+if ( ! function_exists( function: 'nocache_headers' ) ) {
+	function nocache_headers(): void {
+		$GLOBALS['jht_nocache'] = true;
+	}
+}
+
+$rm_paper = new ReflectionProperty( \RankMath\Paper\Paper::class, 'instance' );
+// One REST request: WP_REST_Server::respond_to_request() (class-wp-rest-server.php:1489, :1522) around Rank Math's callback.
+$rm = static function ( string $url, array $get = array(), mixed $earlier = null, string $route = '/rankmath/v1/getHead' ) use ( $rm_paper ): mixed {
+	$rm_paper->setValue( null, null );
+	unset( $GLOBALS['jht_hooks']['rank_math/head'], $GLOBALS['jht_status'], $GLOBALS['jht_nocache'] );
+	$GLOBALS['wp'] = new WP();
+	$saved_get     = $_GET;
+	$saved_uri     = $_SERVER['REQUEST_URI'] ?? null;
+	$_GET          = array( 'url' => $url ) + $get;
+	$request       = new WP_REST_Request( 'GET', $route, array( 'url' => $url ) + $get );
+	$handler       = array( 'callback' => array( new \RankMath\Rest\Headless(), 'get_head' ), 'permission_callback' => '__return_true' );
+	$result        = apply_filters( 'rest_dispatch_request', $earlier, $request, $route, $handler );
+	if ( null === $result ) {
+		$result = call_user_func( $handler['callback'], $request );
+	}
+	$result = apply_filters( 'rest_request_after_callbacks', $result, $handler, $request );
+	$_GET   = $saved_get;
+	if ( null === $saved_uri ) {
+		unset( $_SERVER['REQUEST_URI'] );
+	} else {
+		$_SERVER['REQUEST_URI'] = $saved_uri;
+	}
+	return $result;
+};
+$rm_head  = static fn( mixed $r ): string => $r instanceof WP_REST_Response && is_array( $r->get_data() ) ? (string) ( $r->get_data()['head'] ?? '' ) : '';
+$rm_same  = static fn( mixed $a, mixed $b ): bool => $a instanceof WP_REST_Response && $b instanceof WP_REST_Response && $a->get_status() === $b->get_status() && $a->get_data() === $b->get_data();
+$rm_armed = static fn(): bool => false !== has_filter( 'pre_handle_404', 'jpkcom_harden_trim_rank_math_head_404' );
+
+// Rank Math alone (no hook of this plugin): its answers to compare with.
+$s = jht_sx_setup( array( 'author_archives' => 'restricted', 'author_archive_roles' => array( 'author' ) ) );
+$rm_nobody = $rm( 'https://example.test/author/nobody/' );
+$rm_home   = $rm( 'https://example.test/' );
+chk( 'rank math head: a nonexistent author URL is Rank Math\'s 404 head with 200 (the reference)', $rm_nobody instanceof WP_REST_Response && 200 === $rm_nobody->get_status() && '<title>Page Not Found - Example Site</title>' === $rm_head( $rm_nobody ) );
+chk( 'rank math head: without the gate a hidden author\'s URL names them (the leak)', str_contains( haystack: $rm_head( $rm( 'https://example.test/author/real-five/' ) ), needle: 'Real Five, Author at' ) );
+
+$s = jht_sx_setup( array() );
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'rank math head: default settings do not hook the REST route', false === has_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_rank_math_head_gate' ) );
+
+// Restricted: 5 (subscriber) hidden, 6 (author) public.
+$s = jht_sx_setup( array( 'author_archives' => 'restricted', 'author_archive_roles' => array( 'author' ) ) );
+$GLOBALS['jht_users'][6]['roles'] = array( 'author' );
+jht_sx_ctx( 'front' );
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'rank math head: restricted hooks rest_dispatch_request', 10 === has_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_rank_math_head_gate' ) );
+chk( 'rank math head: nothing is armed outside the route', ! $rm_armed() );
+$rm_r = $rm( 'https://example.test/author/real-five/' );
+chk( 'rank math head: a hidden author\'s URL answers exactly as a nonexistent author URL', $rm_same( $rm_nobody, $rm_r ) );
+chk( 'rank math head: the hook is disarmed after the request', ! $rm_armed() );
+chk( 'rank math head: without trailing slash', $rm_same( $rm_nobody, $rm( 'https://example.test/author/real-five' ) ) );
+chk( 'rank math head: with query and fragment', $rm_same( $rm_nobody, $rm( 'https://example.test/author/real-five/?x=1#y' ) ) );
+chk( 'rank math head: a later page', $rm_same( $rm_nobody, $rm( 'https://example.test/author/real-five/page/2/' ) ) );
+chk( 'rank math head: ?author=N of the REST request reaches wp() and is gated', $rm_same( $rm_nobody, $rm( 'https://example.test/', array( 'author' => '5' ) ) ) );
+chk( 'rank math head: ?author_name= of the REST request reaches wp() and is gated', $rm_same( $rm_nobody, $rm( 'https://example.test/', array( 'author_name' => 'real-five' ) ) ) );
+chk( 'rank math head: ?author=N inside the url is ignored by Rank Math (home head, untouched)', $rm_same( $rm_home, $rm( 'https://example.test/?author=5' ) ) );
+chk( 'rank math head: a nonexistent author URL keeps Rank Math\'s answer', $rm_same( $rm_nobody, $rm( 'https://example.test/author/nobody/' ) ) );
+chk( 'rank math head: a public author is Rank Math\'s business', str_contains( haystack: $rm_head( $rm( 'https://example.test/author/real-six/' ) ), needle: 'Real Six, Author at' ) );
+chk( 'rank math head: the home page is Rank Math\'s business', $rm_same( $rm_home, $rm( 'https://example.test/' ) ) );
+$rm_earlier = new WP_REST_Response( array( 'x' ), 418 );
+chk( 'rank math head: an earlier dispatch result is kept and nothing is armed', $rm_earlier === $rm( 'https://example.test/author/real-five/', array(), $rm_earlier ) && ! $rm_armed() );
+chk( 'rank math head: another route is untouched', str_contains( haystack: $rm_head( $rm( 'https://example.test/author/real-five/', array(), null, '/rankmath/v1/other' ) ), needle: 'Real Five, Author at' ) );
+// The archive gate's audience: the author themself and manage_options still see it.
+$GLOBALS['jht_user_id'] = 5;
+chk( 'rank math head: the hidden author themself gets Rank Math\'s answer', str_contains( haystack: $rm_head( $rm( 'https://example.test/author/real-five/' ) ), needle: 'Real Five, Author at' ) );
+$GLOBALS['jht_user_id']                = 0;
+$GLOBALS['jht_caps']['manage_options'] = true;
+chk( 'rank math head: an administrator gets Rank Math\'s answer', str_contains( haystack: $rm_head( $rm( 'https://example.test/author/real-five/' ) ), needle: 'Real Five, Author at' ) );
+$GLOBALS['jht_caps']['manage_options'] = false;
+
+// Byline placeholders only: a mapped user and a placeholder without page flag are hidden.
+$s = jht_sx_setup( array( 'byline_placeholders' => true ) );
+jht_sx_ctx( 'front' );
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'rank math head: placeholders on, a mapped user\'s URL answers as a nonexistent one', $rm_same( $rm_nobody, $rm( 'https://example.test/author/real-five/' ) ) );
+chk( 'rank math head: placeholders on, a placeholder without its page answers as a nonexistent one', $rm_same( $rm_nobody, $rm( 'https://example.test/author/redaktion/' ) ) );
+chk( 'rank math head: placeholders on, an unmapped user is untouched', str_contains( haystack: $rm_head( $rm( 'https://example.test/author/real-six/' ) ), needle: 'Real Six, Author at' ) );
+jpkcom_harden_trim_set_user_flag( 9, 'jpkcom_harden_trim_placeholder_page', '1' );
+jpkcom_harden_trim_hidden_author_ids( true );
+chk( 'rank math head: a placeholder with its page is untouched', str_contains( haystack: $rm_head( $rm( 'https://example.test/author/redaktion/' ) ), needle: 'Redaktion, Author at' ) );
 
 chk( 'no PHP notice, warning or deprecation', array() === $sx_php_errors );
 if ( array() !== $sx_php_errors ) {
