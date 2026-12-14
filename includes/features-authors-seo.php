@@ -491,9 +491,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_person_user_id' ) ) 
 	 * Person piece (person.php:77, `site_user_id`) share this one filter and
 	 * pass no context. The site-representation Person is never rewritten
 	 * (WebSite, publisher and `about` reference its real `@id`), so the swap
-	 * happens only for the ID that is the global post's mapped real author and
-	 * not the site user. When the site Person is that user, Yoast's graph keeps
-	 * the real user (documented leak).
+	 * happens for any mapped real ID except the site user (no global post is
+	 * needed: REST `get_head` builds the graph from `context->post`). When the
+	 * site Person is that user, Yoast's graph keeps the real user (documented leak).
 	 *
 	 * @since 1.3.0
 	 *
@@ -505,15 +505,31 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_person_user_id' ) ) 
 			return $user_id;
 		}
 
-		$mapped = jpkcom_harden_trim_seo_mapped();
+		$placeholder = jpkcom_harden_trim_byline_target( $user_id );
 
-		if ( array() === $mapped || $user_id !== $mapped['real'] ) {
-			return $user_id;
+		return $placeholder > 0 && jpkcom_harden_trim_yoast_site_user() !== $user_id ? $placeholder : $user_id;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_site_user' ) ) {
+
+	/**
+	 * The user the site represents as a Person in Yoast, or 0.
+	 *
+	 * Yoast keeps `company_or_person_user_id` after switching to Organization,
+	 * so it counts only while `company_or_person` is `person`.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return int
+	 */
+	function jpkcom_harden_trim_yoast_site_user(): int {
+		if ( ! method_exists( object_or_class: '\\WPSEO_Options', method: 'get' ) || 'person' !== \WPSEO_Options::get( 'company_or_person', '' ) ) {
+			return 0;
 		}
 
-		$site_user = method_exists( object_or_class: '\WPSEO_Options', method: 'get' ) ? (int) \WPSEO_Options::get( 'company_or_person_user_id', 0 ) : 0;
-
-		return $site_user === $user_id ? $user_id : $mapped['placeholder'];
+		return (int) \WPSEO_Options::get( 'company_or_person_user_id', 0 );
 	}
 
 }
@@ -532,6 +548,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_seo_blank_author_meta' ) )
 	 */
 	function jpkcom_harden_trim_seo_blank_author_meta( mixed $value, mixed $user_id = 0, mixed $original = false ): mixed {
 		if ( ! is_string( $value ) || '' === $value || ! is_scalar( $user_id ) ) {
+			return $value;
+		}
+
+		// Site-level handles (twitter:site, article:publisher, the site Person's sameAs) come from the site user: never blanked.
+		if ( (int) $user_id === jpkcom_harden_trim_yoast_site_user() ) {
 			return $value;
 		}
 

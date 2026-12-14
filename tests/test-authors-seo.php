@@ -108,7 +108,7 @@ if ( ! function_exists( function: 'YoastSEO' ) ) {
 }
 
 eval( 'namespace RankMath; class Helper {}' );
-eval( 'class WPSEO_Options { public static function get( $key, $default = null ) { return $GLOBALS["jht_site_user"] ?? $default; } }' );
+eval( 'class WPSEO_Options { public static function get( $key, $default = null ) { return $GLOBALS["jht_wpseo"][ $key ] ?? $default; } }' );
 if ( ! function_exists( function: 'is_singular' ) ) {
 	function is_singular(): bool {
 		return $GLOBALS['jht_singular'] ?? true;
@@ -289,16 +289,18 @@ chk( 'rank math replacements: a set without the keys is identical', array( '%sep
 // Yoast.
 
 // Author piece on a mapped post: the incoming id is the post's mapped author, not the site user.
-$GLOBALS['jht_site_user'] = 6;
+$GLOBALS['jht_wpseo'] = array( 'company_or_person' => 'person', 'company_or_person_user_id' => 6 );
 chk( 'yoast person id: the Author piece of a mapped post becomes the placeholder', 9 === jpkcom_harden_trim_yoast_person_user_id( 5 ) );
 chk( 'yoast person id: the site Person (another user) on a mapped post stays', 6 === jpkcom_harden_trim_yoast_person_user_id( 6 ) );
-$GLOBALS['jht_site_user'] = 5;
+$GLOBALS['jht_wpseo'] = array( 'company_or_person' => 'person', 'company_or_person_user_id' => 5 );
 chk( 'yoast person id: the site Person being the mapped user is never rewritten', 5 === jpkcom_harden_trim_yoast_person_user_id( 5 ) );
-unset( $GLOBALS['jht_site_user'] );
+$GLOBALS['jht_wpseo'] = array( 'company_or_person' => 'company', 'company_or_person_user_id' => 5 );
+chk( 'yoast person id: company mode with a leftover user id still swaps the Author piece', 9 === jpkcom_harden_trim_yoast_person_user_id( 5 ) );
+unset( $GLOBALS['jht_wpseo'] );
 $GLOBALS['post']->post_author = 6;
-chk( 'yoast person id: an unmapped post leaves a mapped id alone (home page, site Person)', 5 === jpkcom_harden_trim_yoast_person_user_id( 5 ) && 6 === jpkcom_harden_trim_yoast_person_user_id( 6 ) );
+chk( 'yoast person id: an unmapped id stays', 6 === jpkcom_harden_trim_yoast_person_user_id( 6 ) );
 unset( $GLOBALS['post'] );
-chk( 'yoast person id: no global post (home page) leaves a mapped id alone', 5 === jpkcom_harden_trim_yoast_person_user_id( 5 ) );
+chk( 'yoast person id: no global post (REST get_head), mapped author: the placeholder', 9 === jpkcom_harden_trim_yoast_person_user_id( 5 ) && 6 === jpkcom_harden_trim_yoast_person_user_id( 6 ) );
 $GLOBALS['post'] = (object) array( 'ID' => 100, 'post_author' => 5 );
 chk( 'yoast person id: false and 0 pass through', false === jpkcom_harden_trim_yoast_person_user_id( false ) && 0 === jpkcom_harden_trim_yoast_person_user_id( 0 ) );
 jht_sx_ctx( 'cron' );
@@ -389,6 +391,11 @@ chk( 'yoast author meta: a mapped user has no twitter handle, no global post nee
 chk( 'yoast author meta: facebook too', '' === jpkcom_harden_trim_seo_blank_author_meta( 'https://facebook.com/real', 5, 5 ) );
 chk( 'yoast author meta: an unmapped user keeps it', 'six' === jpkcom_harden_trim_seo_blank_author_meta( 'six', 6 ) );
 chk( 'yoast author meta: a placeholder keeps its own', 'team' === jpkcom_harden_trim_seo_blank_author_meta( 'team', 9 ) );
+$GLOBALS['jht_wpseo'] = array( 'company_or_person' => 'person', 'company_or_person_user_id' => 5 );
+chk( 'yoast author meta: the site-representation user keeps site-level handles', 'real' === jpkcom_harden_trim_seo_blank_author_meta( 'real', 5 ) );
+$GLOBALS['jht_wpseo'] = array( 'company_or_person' => 'company', 'company_or_person_user_id' => 5 );
+chk( 'yoast author meta: company mode with a leftover id still blanks', '' === jpkcom_harden_trim_seo_blank_author_meta( 'real', 5 ) );
+unset( $GLOBALS['jht_wpseo'] );
 jht_sx_ctx( 'cron' );
 chk( 'yoast author meta: not applied in cron', 'real' === jpkcom_harden_trim_seo_blank_author_meta( 'real', 5 ) );
 jht_sx_ctx( 'front' );
