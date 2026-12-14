@@ -648,6 +648,7 @@ if ( ! function_exists( function: 'sanitize_user' ) ) {
 
 if ( ! function_exists( function: 'get_site_transient' ) ) {
 	function get_site_transient( string $transient ) {
+		$GLOBALS['jht_site_transient_reads'][] = $transient;
 		return $GLOBALS['jht_site_transients'][ $transient ]['value'] ?? false;
 	}
 }
@@ -655,7 +656,17 @@ if ( ! function_exists( function: 'get_site_transient' ) ) {
 if ( ! function_exists( function: 'set_site_transient' ) ) {
 	function set_site_transient( string $transient, $value, int $expiration = 0 ): bool {
 		$GLOBALS['jht_site_transients'][ $transient ] = array( 'value' => $value, 'expiration' => $expiration );
+		$GLOBALS['jht_site_transient_log'][]          = array( 'set', $transient );
 		return true;
+	}
+}
+
+if ( ! function_exists( function: 'delete_site_transient' ) ) {
+	function delete_site_transient( string $transient ): bool {
+		$existed = isset( $GLOBALS['jht_site_transients'][ $transient ] );
+		unset( $GLOBALS['jht_site_transients'][ $transient ] );
+		$GLOBALS['jht_site_transient_log'][] = array( 'delete', $transient );
+		return $existed;
 	}
 }
 

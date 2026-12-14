@@ -4,7 +4,9 @@
  *
  * Registered through jpkcom_harden_trim_register_features() by the group name
  * `authors`. Nothing is hooked with the default settings, nor while the
- * feature is paused because ActivityPub is found.
+ * feature is paused because ActivityPub is found; on multisite only the three
+ * slug callbacks, which decide lazily (the main site's policy), so a request
+ * with every switch off reads neither the main site nor the ActivityPub cache.
  *
  * @package JPKCom_Harden_Trim
  * @since   1.3.0
@@ -21,24 +23,43 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_features'
 	/**
 	 * Register the hooks of the authors group.
 	 *
+	 * With every Authors key of this site off it returns before the
+	 * ActivityPub pause is read (harmless defaults: no per-request cost). On
+	 * multisite the slug callbacks are added whatever this site's keys say,
+	 * because the main site's policy governs them; they check the policy and
+	 * the pause themselves (jpkcom_harden_trim_slug_protection_active()).
+	 *
 	 * @since 1.3.0
 	 *
 	 * @param array<string, mixed> $settings Effective settings.
 	 * @return void
 	 */
 	function jpkcom_harden_trim_register_authors_features( array $settings ): void {
+		$gate  = 'restricted' === ( $settings['author_archives'] ?? 'core' ) || true === ( $settings['byline_placeholders'] ?? false );
+		$slugs = 'protected' === ( $settings['author_slugs'] ?? 'core' );
+
+		// Slug protection: on multisite the main site decides (the policy resolver). Resolving it here
+		// would switch to the main site and read the ActivityPub cache on every request of every site,
+		// also with every switch off, so the three callbacks are added and decide lazily
+		// (jpkcom_harden_trim_slug_protection_active()): they fire only on user writes and user searches.
+		if ( is_multisite() ) {
+			jpkcom_harden_trim_add_slug_hooks();
+		}
+
+		// Every Authors key of this site is off: nothing else to register, and nothing is read.
+		if ( ! $gate && ! $slugs ) {
+			return;
+		}
+
 		if ( jpkcom_harden_trim_authors_paused() ) {
 			return;
 		}
 
-		// Slug protection: the mode comes from the policy resolver (on multisite the main site decides), not from this site's setting.
-		if ( function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) && 'protected' === jpkcom_harden_trim_author_slug_policy()['mode'] ) {
-			add_filter( 'wp_pre_insert_user_data', 'jpkcom_harden_trim_enforce_slug_on_save', 10, 4 );
-			add_filter( 'rest_request_before_callbacks', 'jpkcom_harden_trim_rest_slug_guard', 10, 3 );
-			add_filter( 'user_search_columns', 'jpkcom_harden_trim_filter_user_search_columns', 10, 3 );
+		if ( $slugs && ! is_multisite() ) {
+			jpkcom_harden_trim_add_slug_hooks();
 		}
 
-		if ( 'restricted' === ( $settings['author_archives'] ?? 'core' ) || true === ( $settings['byline_placeholders'] ?? false ) ) {
+		if ( $gate ) {
 			// Priority 0: before redirect_canonical() (10) would 301 ?author=N to the slug, and before the random redirect (100).
 			add_action( 'template_redirect', 'jpkcom_harden_trim_author_archive_gate', 0 );
 
@@ -59,6 +80,43 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_features'
 		if ( true === ( $settings['byline_placeholders'] ?? false ) ) {
 			jpkcom_harden_trim_register_byline_hooks();
 		}
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_add_slug_hooks' ) ) {
+
+	/**
+	 * Add the three slug-protection callbacks (write backstop, REST guard, search columns).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return void
+	 */
+	function jpkcom_harden_trim_add_slug_hooks(): void {
+		add_filter( 'wp_pre_insert_user_data', 'jpkcom_harden_trim_enforce_slug_on_save', 10, 4 );
+		add_filter( 'rest_request_before_callbacks', 'jpkcom_harden_trim_rest_slug_guard', 10, 3 );
+		add_filter( 'user_search_columns', 'jpkcom_harden_trim_filter_user_search_columns', 10, 3 );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_slug_protection_active' ) ) {
+
+	/**
+	 * Whether slug protection acts in this request: the policy's mode is `protected` and the section is not paused.
+	 *
+	 * The gate of the three slug callbacks, evaluated lazily inside them (the
+	 * status reasons `main_site`, `network` and `activitypub` mirror it). The
+	 * policy is memoised per request and site; the pause is read only when
+	 * the mode is `protected`.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return bool
+	 */
+	function jpkcom_harden_trim_slug_protection_active(): bool {
+		return function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) && 'protected' === jpkcom_harden_trim_author_slug_policy()['mode'] && ! jpkcom_harden_trim_authors_paused();
 	}
 
 }
@@ -647,7 +705,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_enforce_slug_on_save' ) ) 
 	 * @return mixed `$data`, with `user_nicename` possibly replaced.
 	 */
 	function jpkcom_harden_trim_enforce_slug_on_save( mixed $data, mixed $update = false, mixed $user_id = null, mixed $userdata = array() ): mixed {
-		if ( ! is_array( $data ) || array() === $data || ! function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) || 'protected' !== jpkcom_harden_trim_author_slug_policy()['mode'] ) {
+		if ( ! is_array( $data ) || array() === $data || ! jpkcom_harden_trim_slug_protection_active() ) {
 			return $data;
 		}
 
@@ -737,7 +795,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rest_slug_guard' ) ) {
 
 		$slug = $request->get_param( 'slug' );
 
-		if ( null === $slug || ! function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) ) {
+		if ( null === $slug || ! jpkcom_harden_trim_slug_protection_active() ) {
 			return $response;
 		}
 
@@ -844,7 +902,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_user_search_columns
 	 * @return mixed
 	 */
 	function jpkcom_harden_trim_filter_user_search_columns( mixed $columns, mixed $search = '', mixed $query = null ): mixed {
-		if ( ! is_array( $columns ) || ! in_array( needle: 'user_login', haystack: $columns, strict: true ) || ( defined( constant_name: 'WP_CLI' ) && WP_CLI ) || current_user_can( 'list_users' ) ) {
+		if ( ! is_array( $columns ) || ! in_array( needle: 'user_login', haystack: $columns, strict: true ) || ( defined( constant_name: 'WP_CLI' ) && WP_CLI ) || current_user_can( 'list_users' ) || ! jpkcom_harden_trim_slug_protection_active() ) {
 			return $columns;
 		}
 

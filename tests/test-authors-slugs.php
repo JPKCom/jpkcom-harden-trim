@@ -283,6 +283,75 @@ add_filter( 'jpkcom_harden_trim_authors_paused', static fn(): bool => true );
 jpkcom_harden_trim_register_authors_features( jpkcom_harden_trim_settings() );
 chk( 'paused: none of the three registered', array() === array_filter( array_map( static fn( string $h ) => has_filter( $h ), array_keys( $sl_names ) ) ) );
 
+$sl_pass = new stdClass();
+
+// Harmless defaults on multisite: a request with every Authors key off reads no pause, never
+// switches to the main site and adds no gate; the slug hooks are added and decide lazily.
+$sl_pause_calls = 0;
+$sl_ms_setup    = static function ( array $sub, array $main ) use ( &$sl_pause_calls, $net_file ): void {
+	$GLOBALS['jht_hooks']                 = array();
+	$GLOBALS['jht_caps']                  = array();
+	$GLOBALS['jht_user_id']               = 0;
+	$GLOBALS['jht_state']['multisite']    = true;
+	$GLOBALS['jht_state']['main_site']    = 1;
+	$GLOBALS['jht_state']['blog_id']      = 2;
+	$GLOBALS['jht_state']['super_admins'] = array();
+	jht_reset_users();
+	$GLOBALS['jht_network']['sitewide']   = array( $net_file );
+	$GLOBALS['jht_sites'][1]              = array( jpkcom_harden_trim_option_name() => array( 'schema' => 1, 'updated' => '', 'settings' => array_merge( jpkcom_harden_trim_defaults(), $main ) ) );
+	sl_store( $sub );
+	jpkcom_harden_trim_author_slug_policy_reset();
+	$sl_pause_calls = 0;
+	add_filter( 'jpkcom_harden_trim_authors_paused', static function ( bool $p ) use ( &$sl_pause_calls ): bool {
+		++$sl_pause_calls;
+		return $p;
+	} );
+	$GLOBALS['jht_site_transient_reads'] = array();
+	$GLOBALS['jht_switch_log']           = array();
+	$GLOBALS['jht_blog_option_reads']    = array();
+	jpkcom_harden_trim_register_authors_features( jpkcom_harden_trim_settings() );
+};
+$sl_ms_setup( array(), array( 'author_slugs' => 'protected' ) );
+chk( 'multisite defaults: no pause check per request', 0 === $sl_pause_calls );
+chk( 'multisite defaults: no site transient read per request', array() === $GLOBALS['jht_site_transient_reads'] );
+chk( 'multisite defaults: no switch to the main site per request', array() === $GLOBALS['jht_switch_log'] );
+chk( 'multisite defaults: no network scan', array() === $GLOBALS['jht_blog_option_reads'] );
+chk( 'multisite defaults: no archive gate', false === has_action( 'template_redirect', 'jpkcom_harden_trim_author_archive_gate' ) );
+foreach ( $sl_names as $hook => $callback ) {
+	chk( "multisite: $callback is added for the lazy policy", false !== has_filter( $hook, $callback ) );
+}
+$sl_lazy = wp_insert_user( array( 'user_login' => 'lazy-user', 'user_pass' => 'x' ) );
+chk( 'multisite: the lazy hook enforces the main site\'s protected mode on a user write', 1 === preg_match( '/^[a-z][a-z0-9]{11}$/', get_userdata( $sl_lazy )->user_nicename ) && array( 1 ) === $GLOBALS['jht_switch_log'] );
+add_filter( 'jpkcom_harden_trim_authors_paused', static fn(): bool => true, 99 );
+$sl_lazy = wp_insert_user( array( 'user_login' => 'paused-user', 'user_pass' => 'x' ) );
+chk( 'multisite: the lazy hook does nothing while paused', 'paused-user' === get_userdata( $sl_lazy )->user_nicename );
+// A sub-site user with edit_user on the own profile: protected mode answers 403 (super admins only), paused it passes.
+$GLOBALS['jht_user_id'] = $sl_lazy;
+$GLOBALS['jht_caps']    = array( 'edit_user' => true );
+chk( 'multisite: the lazy REST guard does nothing while paused', $sl_pass === jpkcom_harden_trim_rest_slug_guard( $sl_pass, array(), new WP_REST_Request( 'POST', '/wp/v2/users/me', array(), array( 'slug' => 'other-name' ) ) ) );
+$GLOBALS['jht_hooks']['jpkcom_harden_trim_authors_paused'] = array();
+$sl_err = jpkcom_harden_trim_rest_slug_guard( $sl_pass, array(), new WP_REST_Request( 'POST', '/wp/v2/users/me', array(), array( 'slug' => 'other-name' ) ) );
+chk( 'multisite: the lazy REST guard acts on the main site\'s protected mode', $sl_err instanceof WP_Error && 'rest_cannot_edit_slug' === $sl_err->get_error_code() );
+$GLOBALS['jht_user_id'] = 0;
+$GLOBALS['jht_caps']    = array();
+$sl_ms_setup( array(), array() );
+$sl_lazy = wp_insert_user( array( 'user_login' => 'core-user', 'user_pass' => 'x' ) );
+chk( 'multisite: main site in core mode, the lazy hook keeps core\'s slug', 'core-user' === get_userdata( $sl_lazy )->user_nicename );
+$sl_ms_setup( array( 'author_archives' => 'restricted' ), array() );
+chk( 'multisite, a key of this site on: the pause is checked and the gate added', $sl_pause_calls > 0 && false !== has_action( 'template_redirect', 'jpkcom_harden_trim_author_archive_gate' ) );
+$GLOBALS['jht_state']['multisite'] = false;
+$GLOBALS['jht_state']['blog_id']   = 1;
+
+// Single site, every key off: no pause check either.
+sl_enforce_setup( array(), 'core' );
+$sl_pause_calls = 0;
+add_filter( 'jpkcom_harden_trim_authors_paused', static function ( bool $p ) use ( &$sl_pause_calls ): bool {
+	++$sl_pause_calls;
+	return $p;
+} );
+jpkcom_harden_trim_register_authors_features( jpkcom_harden_trim_settings() );
+chk( 'single site defaults: no pause check', 0 === $sl_pause_calls );
+
 // Save backstop.
 sl_enforce_setup();
 $ed   = jht_add_user( array( 'user_login' => 'site-admin', 'user_nicename' => 'redaktion', 'roles' => array( 'administrator' ) ) );
@@ -460,6 +529,8 @@ chk( 'search: a list without user_login is unchanged', array( 'user_url' ) === (
 chk( 'search: an empty list stays as it is (nothing to replace)', array() === ( $out['empty'] ?? null ) );
 chk( 'search: REST search_columns=[user_login] without list_users becomes [ID]', array( 'ID' ) === ( $out['rest'] ?? null ) );
 chk( 'search: unchanged with list_users', array( 'user_login' ) === ( $out['list_users'] ?? null ) );
+chk( 'search: unchanged in core mode (the filter decides lazily by the policy)', array( 'user_login' ) === ( $out['core_mode'] ?? null ) );
+chk( 'search: unchanged while paused', array( 'user_login' ) === ( $out['paused'] ?? null ) );
 
 // WP-CLI is trusted: here (WP_CLI defined) the filter does nothing.
 $GLOBALS['jht_caps'] = array();

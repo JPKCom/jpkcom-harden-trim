@@ -71,6 +71,8 @@ if ( is_file( filename: $main ) ) {
 	// Added at file load, not in the plugins_loaded loader: the kill switch must not stop it,
 	// because with the kill switch on the random content rules have to come back.
 	chk( 'wp_loaded registered at file load (random content rewrite sync)', isset( $GLOBALS['jht_hooks']['wp_loaded'][10] ) );
+	// ActivityPub (de)activated anywhere updates the detection at once; at file load, so with every switch off too.
+	chk( 'activated_plugin and deactivated_plugin registered at file load (ActivityPub detection)', isset( $GLOBALS['jht_hooks']['activated_plugin'][10], $GLOBALS['jht_hooks']['deactivated_plugin'][10] ) && 2 === ( $GLOBALS['jht_hook_argc']['activated_plugin'][10][0] ?? null ) && 2 === ( $GLOBALS['jht_hook_argc']['deactivated_plugin'][10][0] ?? null ) );
 	$bm_wp_loaded = $GLOBALS['jht_hooks']['wp_loaded'][10][0] ?? null;
 	ob_start();
 	$bm_wp_loaded_error = null;

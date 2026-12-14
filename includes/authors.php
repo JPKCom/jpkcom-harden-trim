@@ -18,6 +18,72 @@ if ( ! defined( constant_name: 'ABSPATH' ) ) {
 	exit;
 }
 
+if ( ! function_exists( function: 'jpkcom_harden_trim_activitypub_scan' ) ) {
+
+	/**
+	 * Scan the network for an active ActivityPub plugin.
+	 *
+	 * Reads the network's `active_sitewide_plugins` and, unless that already
+	 * holds it, every site's `active_plugins` for a file ending in
+	 * `/activitypub.php`. Expensive on a large network (get_blog_option()
+	 * switches to each site); jpkcom_harden_trim_activitypub_found() runs it
+	 * at most once an hour and never in two requests at once.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return bool
+	 */
+	function jpkcom_harden_trim_activitypub_scan(): bool {
+		$is_ap   = static fn( mixed $file ): bool => is_string( $file ) && str_ends_with( haystack: $file, needle: '/activitypub.php' );
+		$network = get_site_option( 'active_sitewide_plugins', array() );
+
+		foreach ( array_keys( array: is_array( $network ) ? $network : array() ) as $file ) {
+			if ( $is_ap( $file ) ) {
+				return true;
+			}
+		}
+
+		if ( ! function_exists( function: 'get_sites' ) ) {
+			return false;
+		}
+
+		foreach ( get_sites( array( 'fields' => 'ids', 'number' => 0 ) ) as $site_id ) {
+			$active = get_blog_option( (int) $site_id, 'active_plugins', array() );
+
+			foreach ( is_array( $active ) ? $active : array() as $file ) {
+				if ( $is_ap( $file ) ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_activitypub_store' ) ) {
+
+	/**
+	 * Store the network's ActivityPub answer with the time it was checked.
+	 *
+	 * The site transient `jpkcom_harden_trim_activitypub` holds
+	 * `array( 'found' => bool, 'checked' => timestamp )` without expiry: an
+	 * answer older than an hour is refreshed, and until then (or while another
+	 * request refreshes it) it is still the answer.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param bool $found   Whether ActivityPub is active somewhere.
+	 * @param int  $checked When it was checked (0 marks the answer stale).
+	 * @return void
+	 */
+	function jpkcom_harden_trim_activitypub_store( bool $found, int $checked ): void {
+		set_site_transient( 'jpkcom_harden_trim_activitypub', array( 'found' => $found, 'checked' => $checked ), 0 );
+	}
+
+}
+
 if ( ! function_exists( function: 'jpkcom_harden_trim_activitypub_found' ) ) {
 
 	/**
@@ -25,10 +91,16 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_activitypub_found' ) ) {
 	 * on any site of the network.
 	 *
 	 * Users and slugs are network-wide, so a slug change on one site renames
-	 * actors on another. The network scan reads the network's
-	 * `active_sitewide_plugins` and every site's `active_plugins` for a file
-	 * ending in `/activitypub.php`; its answer is cached in the site transient
-	 * `jpkcom_harden_trim_activitypub` for one hour.
+	 * actors on another. On multisite the network scan
+	 * (jpkcom_harden_trim_activitypub_scan()) is cached in the site transient
+	 * `jpkcom_harden_trim_activitypub` and refreshed once it is an hour old.
+	 * The refresh runs under the site transient
+	 * `jpkcom_harden_trim_activitypub_lock` (30 seconds, as the family
+	 * updater's fetch lock): a request that finds it held serves the last
+	 * answer instead of scanning as well. Only with no answer at all does a
+	 * request scan regardless, so the pause is never guessed. Activating or
+	 * deactivating ActivityPub updates the answer at once
+	 * (jpkcom_harden_trim_activitypub_plugin_activated() and _deactivated()).
 	 *
 	 * @since 1.3.0
 	 *
@@ -44,39 +116,74 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_activitypub_found' ) ) {
 		}
 
 		$cached = get_site_transient( 'jpkcom_harden_trim_activitypub' );
+		$known  = is_array( $cached ) && is_bool( $cached['found'] ?? null ) && is_int( $cached['checked'] ?? null );
 
-		if ( 'yes' === $cached || 'no' === $cached ) {
-			return 'yes' === $cached;
+		if ( $known && time() - $cached['checked'] < HOUR_IN_SECONDS ) {
+			return $cached['found'];
 		}
 
-		$is_ap = static fn( mixed $file ): bool => is_string( $file ) && str_ends_with( haystack: $file, needle: '/activitypub.php' );
-		$found = false;
-
-		$network = get_site_option( 'active_sitewide_plugins', array() );
-
-		foreach ( array_keys( array: is_array( $network ) ? $network : array() ) as $file ) {
-			if ( $is_ap( $file ) ) {
-				$found = true;
-				break;
-			}
+		if ( $known && false !== get_site_transient( 'jpkcom_harden_trim_activitypub_lock' ) ) {
+			return $cached['found'];
 		}
 
-		if ( ! $found && function_exists( function: 'get_sites' ) ) {
-			foreach ( get_sites( array( 'fields' => 'ids', 'number' => 0 ) ) as $site_id ) {
-				$active = get_blog_option( (int) $site_id, 'active_plugins', array() );
+		set_site_transient( 'jpkcom_harden_trim_activitypub_lock', 1, 30 );
 
-				foreach ( is_array( $active ) ? $active : array() as $file ) {
-					if ( $is_ap( $file ) ) {
-						$found = true;
-						break 2;
-					}
-				}
-			}
-		}
+		$found = jpkcom_harden_trim_activitypub_scan();
 
-		set_site_transient( 'jpkcom_harden_trim_activitypub', $found ? 'yes' : 'no', HOUR_IN_SECONDS );
+		jpkcom_harden_trim_activitypub_store( $found, time() );
+		delete_site_transient( 'jpkcom_harden_trim_activitypub_lock' );
 
 		return $found;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_activitypub_plugin_activated' ) ) {
+
+	/**
+	 * `activated_plugin`: ActivityPub activated anywhere pauses the section at once.
+	 *
+	 * Core fires the hook for a site and for a network activation alike
+	 * (wp-admin/includes/plugin.php:736; deactivation :846). Other plugins change nothing. Single
+	 * site: nothing to do, the class check sees ActivityPub on the next
+	 * request.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $plugin       Plugin file, relative to the plugins directory.
+	 * @param mixed $network_wide Whether it was activated for the network (unused).
+	 * @return void
+	 */
+	function jpkcom_harden_trim_activitypub_plugin_activated( mixed $plugin, mixed $network_wide = false ): void {
+		if ( is_multisite() && is_string( $plugin ) && str_ends_with( haystack: $plugin, needle: '/activitypub.php' ) ) {
+			jpkcom_harden_trim_activitypub_store( true, time() );
+		}
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_activitypub_plugin_deactivated' ) ) {
+
+	/**
+	 * `deactivated_plugin`: ActivityPub deactivated somewhere marks the answer stale.
+	 *
+	 * Another site may still run it, so the answer is kept but rescanned on
+	 * the next request. Other plugins change nothing.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $plugin       Plugin file, relative to the plugins directory.
+	 * @param mixed $network_wide Whether it was deactivated for the network (unused).
+	 * @return void
+	 */
+	function jpkcom_harden_trim_activitypub_plugin_deactivated( mixed $plugin, mixed $network_wide = false ): void {
+		if ( ! is_multisite() || ! is_string( $plugin ) || ! str_ends_with( haystack: $plugin, needle: '/activitypub.php' ) ) {
+			return;
+		}
+
+		$cached = get_site_transient( 'jpkcom_harden_trim_activitypub' );
+
+		jpkcom_harden_trim_activitypub_store( ! is_array( $cached ) || true === ( $cached['found'] ?? true ), 0 );
 	}
 
 }

@@ -199,6 +199,29 @@ add_action( 'plugins_loaded', static function (): void {
 
 
 /**
+ * Keep the ActivityPub detection of the authors feature current.
+ *
+ * Activating ActivityPub anywhere on a network pauses the Authors section at
+ * once, deactivating it makes the next request rescan; other plugins change
+ * nothing. Added at file load, so it also runs while every Authors switch is
+ * off and under the kill switch. The functions live in authors.php.
+ *
+ * @since 1.3.0
+ */
+add_action( 'activated_plugin', static function ( mixed $plugin, mixed $network_wide = false ): void {
+	if ( function_exists( 'jpkcom_harden_trim_activitypub_plugin_activated' ) ) {
+		jpkcom_harden_trim_activitypub_plugin_activated( $plugin, $network_wide );
+	}
+}, 10, 2 );
+
+add_action( 'deactivated_plugin', static function ( mixed $plugin, mixed $network_wide = false ): void {
+	if ( function_exists( 'jpkcom_harden_trim_activitypub_plugin_deactivated' ) ) {
+		jpkcom_harden_trim_activitypub_plugin_deactivated( $plugin, $network_wide );
+	}
+}, 10, 2 );
+
+
+/**
  * Keep the rewrite rules in step with the random content switch.
  *
  * Added at file load, outside the plugins_loaded loader, so it also runs with

@@ -42,7 +42,8 @@ $GLOBALS['jht_network']            = array(
 	),
 );
 chk( 'multisite: a site with ActivityPub active pauses every site', true === jpkcom_harden_trim_activitypub_found() );
-chk( 'multisite: cached in the site transient for an hour', 'yes' === ( $GLOBALS['jht_site_transients']['jpkcom_harden_trim_activitypub']['value'] ?? null ) && 3600 === ( $GLOBALS['jht_site_transients']['jpkcom_harden_trim_activitypub']['expiration'] ?? null ) );
+$ap_cached = static fn(): mixed => $GLOBALS['jht_site_transients']['jpkcom_harden_trim_activitypub']['value'] ?? null;
+chk( 'multisite: cached in the site transient with the time of the scan (refreshed after an hour, kept as the stale answer)', is_array( $ap_cached() ) && true === $ap_cached()['found'] && abs( time() - (int) $ap_cached()['checked'] ) < 5 && 0 === ( $GLOBALS['jht_site_transients']['jpkcom_harden_trim_activitypub']['expiration'] ?? null ) );
 chk( 'multisite: paused on site 1 although site 3 holds the plugin', true === jpkcom_harden_trim_authors_paused() );
 
 $GLOBALS['jht_network']['sites'][3] = array();
@@ -52,7 +53,7 @@ chk( 'multisite: the cached answer is served without a rescan', true === jpkcom_
 // Fresh scans.
 $GLOBALS['jht_site_transients'] = array();
 chk( 'multisite: nothing found when no file ends in /activitypub.php', false === jpkcom_harden_trim_activitypub_found() );
-chk( 'multisite: negative answer cached', 'no' === ( $GLOBALS['jht_site_transients']['jpkcom_harden_trim_activitypub']['value'] ?? null ) );
+chk( 'multisite: negative answer cached', is_array( $ap_cached() ) && false === $ap_cached()['found'] );
 
 $GLOBALS['jht_site_transients']   = array();
 $GLOBALS['jht_network']['sitewide'] = array( 'activitypub/activitypub.php' );
@@ -64,7 +65,49 @@ $GLOBALS['jht_network']         = array( 'sitewide' => array(), 'sites' => array
 $GLOBALS['jht_get_sites_scan']  = array();
 jpkcom_harden_trim_activitypub_found();
 chk( 'multisite scan: every site, no limit', array( array( 'fields' => 'ids', 'number' => 0 ) ) === $GLOBALS['jht_get_sites_scan'] );
+
+// The hourly rescan: one request scans under a lock, concurrent requests serve the last answer.
+$ap_set = static function ( bool $found, int $age ): void {
+	$GLOBALS['jht_site_transients']   = array( 'jpkcom_harden_trim_activitypub' => array( 'value' => array( 'found' => $found, 'checked' => time() - $age ), 'expiration' => 0 ) );
+	$GLOBALS['jht_get_sites_scan']    = array();
+	$GLOBALS['jht_site_transient_log'] = array();
+};
+$GLOBALS['jht_network'] = array( 'sitewide' => array(), 'sites' => array( 2 => array( 'x/activitypub.php' ) ) );
+$ap_set( false, 600 );
+chk( 'rescan: an answer younger than an hour is served without a scan', false === jpkcom_harden_trim_activitypub_found() && array() === $GLOBALS['jht_get_sites_scan'] );
+$ap_set( false, 3601 );
+chk( 'rescan: an answer older than an hour is refreshed by a scan', true === jpkcom_harden_trim_activitypub_found() && 1 === count( $GLOBALS['jht_get_sites_scan'] ) && true === $ap_cached()['found'] && abs( time() - (int) $ap_cached()['checked'] ) < 5 );
+chk( 'rescan: the scan runs under the lock, which is released afterwards', array( array( 'set', 'jpkcom_harden_trim_activitypub_lock' ), array( 'set', 'jpkcom_harden_trim_activitypub' ), array( 'delete', 'jpkcom_harden_trim_activitypub_lock' ) ) === $GLOBALS['jht_site_transient_log'] && ! isset( $GLOBALS['jht_site_transients']['jpkcom_harden_trim_activitypub_lock'] ) );
+$ap_set( false, 3601 );
+$GLOBALS['jht_site_transients']['jpkcom_harden_trim_activitypub_lock'] = array( 'value' => 1, 'expiration' => 30 );
+chk( 'rescan: while another request scans, the last answer is served and nothing is scanned', false === jpkcom_harden_trim_activitypub_found() && array() === $GLOBALS['jht_get_sites_scan'] && array() === $GLOBALS['jht_site_transient_log'] );
+$GLOBALS['jht_site_transients'] = array( 'jpkcom_harden_trim_activitypub_lock' => array( 'value' => 1, 'expiration' => 30 ) );
+$GLOBALS['jht_get_sites_scan']  = array();
+chk( 'rescan: with no answer at all a locked request still scans (no guessed answer)', true === jpkcom_harden_trim_activitypub_found() && 1 === count( $GLOBALS['jht_get_sites_scan'] ) );
+$GLOBALS['jht_site_transients'] = array( 'jpkcom_harden_trim_activitypub' => array( 'value' => 'yes', 'expiration' => 3600 ) );
+$GLOBALS['jht_get_sites_scan']  = array();
+chk( 'rescan: an answer in an unknown shape is scanned again', true === jpkcom_harden_trim_activitypub_found() && 1 === count( $GLOBALS['jht_get_sites_scan'] ) && is_array( $ap_cached() ) );
+
+// (De)activating ActivityPub anywhere updates the answer at once; other plugins change nothing.
+chk( '(de)activation callbacks exist', function_exists( function: 'jpkcom_harden_trim_activitypub_plugin_activated' ) && function_exists( function: 'jpkcom_harden_trim_activitypub_plugin_deactivated' ) );
+$ap_set( false, 600 );
+jpkcom_harden_trim_activitypub_plugin_activated( 'hello/hello.php' );
+chk( 'activation of another plugin: the answer stays', false === $ap_cached()['found'] && array() === $GLOBALS['jht_site_transient_log'] );
+jpkcom_harden_trim_activitypub_plugin_activated( 'activitypub/activitypub.php', true );
+chk( 'activation of ActivityPub (also network-wide): found at once, as a fresh answer', true === $ap_cached()['found'] && abs( time() - (int) $ap_cached()['checked'] ) < 5 );
+$GLOBALS['jht_get_sites_scan'] = array();
+chk( 'activation of ActivityPub: the next request is paused without a scan', true === jpkcom_harden_trim_activitypub_found() && array() === $GLOBALS['jht_get_sites_scan'] );
+$ap_set( true, 600 );
+jpkcom_harden_trim_activitypub_plugin_deactivated( 'akismet/akismet.php' );
+chk( 'deactivation of another plugin: the answer stays fresh', true === $ap_cached()['found'] && array() === $GLOBALS['jht_site_transient_log'] );
+jpkcom_harden_trim_activitypub_plugin_deactivated( 'activitypub/activitypub.php', false );
+chk( 'deactivation of ActivityPub: the answer is marked stale (kept until the rescan)', true === $ap_cached()['found'] && 0 === (int) $ap_cached()['checked'] );
+$GLOBALS['jht_network'] = array( 'sitewide' => array(), 'sites' => array( 2 => array() ) );
+chk( 'deactivation of ActivityPub: the next request rescans and resumes', false === jpkcom_harden_trim_activitypub_found() && 1 === count( $GLOBALS['jht_get_sites_scan'] ) );
 $GLOBALS['jht_state']['multisite'] = false;
+$GLOBALS['jht_site_transients']    = array();
+jpkcom_harden_trim_activitypub_plugin_activated( 'activitypub/activitypub.php' );
+chk( 'single site: (de)activation writes nothing (detection is class_exists alone)', array() === $GLOBALS['jht_site_transients'] );
 
 // Per-site user flags.
 jht_reset_users();

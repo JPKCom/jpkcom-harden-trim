@@ -476,6 +476,9 @@ foreach ( array( false, true ) as $ms ) {
 					pf_seed( 'protected', $self );
 					$GLOBALS['jht_state']['multisite']    = $ms;
 					$GLOBALS['jht_state']['super_admins'] = $super ? array( 205 ) : array();
+					// On multisite slug protection needs network activation; the guard resolves the policy lazily.
+					$GLOBALS['jht_network']['sitewide']   = $ms ? array( 'jpkcom-harden-trim/jpkcom-harden-trim.php' ) : array();
+					jpkcom_harden_trim_author_slug_policy_reset();
 					$GLOBALS['jht_caps']    = array( 'manage_options' => $manage, 'edit_user' => true );
 					$GLOBALS['jht_user_id'] = 205;
 					$target  = 'own' === $who ? 205 : 201;

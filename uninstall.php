@@ -183,8 +183,9 @@ if ( is_multisite() ) {
 // Authors feature, once: placeholder accounts, then the marker meta.
 jpkcom_harden_trim_uninstall_placeholders( $jpkcom_harden_trim_site_ids );
 
-// The ActivityPub detection cache (authors.php): a site transient.
+// The ActivityPub detection cache and its scan lock (authors.php): site transients.
 delete_site_transient( 'jpkcom_harden_trim_activitypub' );
+delete_site_transient( 'jpkcom_harden_trim_activitypub_lock' );
 
 // The updater's manifest cache, negative cache and fetch lock: site transients,
 // so one set per network, deleted once.

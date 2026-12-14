@@ -121,6 +121,7 @@ chk(
 );
 chk( 'single: user deletions use the user meta type', array( 'user' ) === array_values( array_unique( array_map( callback: static fn( array $e ): string => $e[2], array: jht_entries( $log, 'delete_metadata' ) ) ) ) );
 chk( 'single: the ActivityPub detection cache is a site transient and deleted', in_array( needle: array( 'delete_site_transient', 1, 'jpkcom_harden_trim_activitypub' ), haystack: jht_entries( $log, 'delete_site_transient' ), strict: true ) );
+chk( 'single: the ActivityPub scan lock is deleted too', in_array( needle: array( 'delete_site_transient', 1, 'jpkcom_harden_trim_activitypub_lock' ), haystack: jht_entries( $log, 'delete_site_transient' ), strict: true ) );
 chk( 'single: user.php loaded, ms.php not', array( array( 'require', 'user.php' ) ) === jht_entries( $log, 'require' ) );
 chk( 'single: no placeholders, no deletion, no post count', array() === jht_entries( $log, 'wp_delete_user' ) && array() === jht_entries( $log, 'wpmu_delete_user' ) && array() === jht_entries( $log, 'count_posts' ) );
 chk( 'single: slugs untouched (no nicename or user_login write, no update_user)', ! str_contains( haystack: (string) $run['out'], needle: 'user_nicename' ) );
@@ -185,6 +186,7 @@ foreach ( array( $jht_arch, $jht_byl, $jht_page, $jht_mark, 'jpkcom_harden_trim_
 	chk( 'pin: uninstall.php carries ' . $jht_n, str_contains( haystack: $jht_src, needle: "'" . $jht_n . "'" ) );
 }
 chk( 'pin: the ActivityPub transient is the one the plugin sets', str_contains( haystack: (string) file_get_contents( filename: $root . '/includes/authors.php' ), needle: "set_site_transient( 'jpkcom_harden_trim_activitypub'" ) );
+chk( 'pin: the ActivityPub scan lock is the one the plugin sets, and uninstall.php deletes it', str_contains( haystack: (string) file_get_contents( filename: $root . '/includes/authors.php' ), needle: "set_site_transient( 'jpkcom_harden_trim_activitypub_lock'" ) && str_contains( haystack: $jht_src, needle: "delete_site_transient( 'jpkcom_harden_trim_activitypub_lock' )" ) );
 chk( 'pin: uninstall.php never rewrites slugs', ! str_contains( haystack: $jht_src, needle: 'wp_update_user' ) && ! str_contains( haystack: $jht_src, needle: '$wpdb->update' ) );
 
 // Source guards.
