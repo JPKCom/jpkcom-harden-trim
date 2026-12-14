@@ -7,7 +7,8 @@
  * has no author sitemap of its own and uses core's.) Yoast's public REST
  * route `yoast/v1/get_head` and Rank Math's headless route
  * `rankmath/v1/getHead` answer a hidden author's archive URL as they answer
- * a nonexistent URL.
+ * a nonexistent URL, and Yoast's `yoast_head` / `yoast_head_json` fields of
+ * a hidden user in the REST users route are Yoast's null.
  *
  * Part 2: while the byline rewrite is on, Rank Math, Yoast SEO and The SEO
  * Framework show a mapped author's placeholder instead. All three read
@@ -51,6 +52,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_seo' ) ) 
 			add_filter( 'wpseo_sitemap_entry', 'jpkcom_harden_trim_filter_sitemap_entry', 10, 3 );
 			// Yoast's public head route answers for any URL without running template_redirect.
 			add_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_yoast_head_gate', 10, 4 );
+			// Its REST fields yoast_head and yoast_head_json on users carry the author archive's head.
+			add_filter( 'rest_prepare_user', 'jpkcom_harden_trim_yoast_user_head', 10, 3 );
 		}
 
 		if ( true === ( $settings['byline_placeholders'] ?? false ) ) {
@@ -234,6 +237,66 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_head_gate' ) ) {
 		}
 
 		return new WP_REST_Response( $data, (int) $data->status );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_user_head' ) ) {
+
+	/**
+	 * `rest_prepare_user` (3 args): Yoast's head fields of a hidden author are null, as for a user Yoast cannot answer.
+	 *
+	 * With its headless REST endpoints on (`enable_headless_rest_endpoints`,
+	 * src/conditionals/headless-rest-endpoints-enabled-conditional.php:33-34;
+	 * read in Yoast 28.8) Yoast registers `yoast_head` and `yoast_head_json`
+	 * on `user` (src/routes/yoast-head-rest-field.php:111, :194-199): the head
+	 * of the author archive, with "<name>, Author at <site>", the canonical
+	 * archive URL and the Person/ProfilePage graph. Yoast offers no filter for
+	 * the fields, so they are answered here, after core added them
+	 * (class-wp-rest-users-controller.php:1132) and narrowed them to the
+	 * context (:1133); this filter is the last step (:1151). For a user whose
+	 * archive the archive gate would 404 for this visitor (the same decision:
+	 * jpkcom_harden_trim_author_archive_public(), unless the visitor may
+	 * preview it) each of the two fields present becomes `null`: what Yoast
+	 * itself answers when it has no head for a user (for_author() falls back
+	 * to for_404(), and render_object() returns null for status 404:
+	 * yoast-head-rest-field.php:158-162, :209-212; indexable-head-action.php:79-81,
+	 * :150-153). A field the request did not ask for (`_fields`) is not added.
+	 * This covers the item route, the collection and `_embed` of a post's
+	 * author, all built by prepare_item_for_response(). Everything else of
+	 * the response stays core's.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $response The response.
+	 * @param mixed $user     The user it describes.
+	 * @param mixed $request  The request (unused).
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_yoast_user_head( mixed $response, mixed $user = null, mixed $request = null ): mixed {
+		if ( ! $response instanceof WP_REST_Response || ! $user instanceof WP_User ) {
+			return $response;
+		}
+
+		$data = $response->get_data();
+
+		if ( ! is_array( $data ) || ( ! array_key_exists( key: 'yoast_head', array: $data ) && ! array_key_exists( key: 'yoast_head_json', array: $data ) ) ) {
+			return $response;
+		}
+
+		if ( jpkcom_harden_trim_author_archive_public( $user, jpkcom_harden_trim_settings() ) || jpkcom_harden_trim_can_preview_author( (int) $user->ID ) ) {
+			return $response;
+		}
+
+		foreach ( array( 'yoast_head', 'yoast_head_json' ) as $field ) {
+			if ( array_key_exists( key: $field, array: $data ) ) {
+				$data[ $field ] = null;
+			}
+		}
+
+		$response->set_data( $data );
+
+		return $response;
 	}
 
 }

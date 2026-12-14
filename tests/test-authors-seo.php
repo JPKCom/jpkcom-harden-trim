@@ -644,6 +644,72 @@ jpkcom_harden_trim_set_user_flag( 9, 'jpkcom_harden_trim_placeholder_page', '1' 
 jpkcom_harden_trim_hidden_author_ids( true );
 chk( 'rank math head: a placeholder with its page is untouched', str_contains( haystack: $rm_head( $rm( 'https://example.test/author/redaktion/' ) ), needle: 'Redaktion, Author at' ) );
 
+// Yoast's REST fields yoast_head and yoast_head_json on users (src/routes/yoast-head-rest-field.php:111, :194-199; read in Yoast 28.8):
+// registered with register_rest_field() while its headless REST endpoints are on; core adds them in
+// prepare_item_for_response() (class-wp-rest-users-controller.php:1132) before rest_prepare_user (:1151).
+// For a user Yoast cannot answer, for_author() falls back to for_404() and the field is null
+// (yoast-head-rest-field.php:158-162, :209-212). A hidden author's fields answer that null.
+$yu      = static function ( int $user_id, array $fields = array( 'yoast_head', 'yoast_head_json' ) ): array {
+	$user = get_userdata( $user_id );
+	$data = array(
+		'id'   => $user_id,
+		'name' => $user->display_name,
+		'link' => 'https://example.test/author/' . $user->user_nicename . '/',
+	);
+	foreach ( $fields as $field ) {
+		$data[ $field ] = 'yoast_head' === $field ? '<title>' . $user->display_name . ', Author at Example Site</title>' : array( 'title' => $user->display_name . ', Author at Example Site', 'canonical' => $data['link'] );
+	}
+	$response = apply_filters( 'rest_prepare_user', new WP_REST_Response( $data, 200 ), $user, new WP_REST_Request( 'GET', '/wp/v2/users/' . $user_id ) );
+	return array( 'in' => $data, 'out' => $response instanceof WP_REST_Response ? $response->get_data() : $response );
+};
+$yu_nulled = static fn( array $r ): bool => array_key_exists( 'yoast_head', $r['out'] ) && null === $r['out']['yoast_head'] && array_key_exists( 'yoast_head_json', $r['out'] ) && null === $r['out']['yoast_head_json']
+	&& $r['in']['name'] === $r['out']['name'] && $r['in']['link'] === $r['out']['link'] && $r['in']['id'] === $r['out']['id'];
+$yu_kept   = static fn( array $r ): bool => $r['in'] === $r['out'];
+
+$s = jht_sx_setup( array() );
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'yoast user head: default settings do not hook rest_prepare_user', false === has_filter( 'rest_prepare_user', 'jpkcom_harden_trim_yoast_user_head' ) );
+
+// Restricted: 5 (subscriber) hidden, 6 (author) public.
+$s = jht_sx_setup( array( 'author_archives' => 'restricted', 'author_archive_roles' => array( 'author' ) ) );
+$GLOBALS['jht_users'][6]['roles'] = array( 'author' );
+jht_sx_ctx( 'front' );
+$GLOBALS['jht_rest'] = true;
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'yoast user head: restricted hooks rest_prepare_user', 10 === has_filter( 'rest_prepare_user', 'jpkcom_harden_trim_yoast_user_head' ) );
+chk( 'yoast user head: a hidden author\'s yoast_head and yoast_head_json are Yoast\'s null, the rest of the response untouched', $yu_nulled( $yu( 5 ) ) );
+$r = $yu( 5, array( 'yoast_head_json' ) );
+chk( 'yoast user head: only the requested field is answered (_fields), none is added', array_key_exists( 'yoast_head_json', $r['out'] ) && null === $r['out']['yoast_head_json'] && ! array_key_exists( 'yoast_head', $r['out'] ) );
+chk( 'yoast user head: without Yoast\'s fields the response is untouched', $yu_kept( $yu( 5, array() ) ) );
+chk( 'yoast user head: a public author keeps Yoast\'s fields', $yu_kept( $yu( 6 ) ) );
+chk( 'yoast user head: a non-response is passed through', 'x' === apply_filters( 'rest_prepare_user', 'x', get_userdata( 5 ), null ) );
+// The archive gate's audience: the author themself and manage_options; an editor without manage_options is not in it.
+$GLOBALS['jht_user_id'] = 5;
+chk( 'yoast user head: the hidden author themself keeps Yoast\'s fields', $yu_kept( $yu( 5 ) ) );
+$GLOBALS['jht_user_id']                = 0;
+$GLOBALS['jht_caps']['manage_options'] = true;
+chk( 'yoast user head: an administrator keeps Yoast\'s fields', $yu_kept( $yu( 5 ) ) );
+$GLOBALS['jht_caps']['manage_options'] = false;
+$GLOBALS['jht_caps']['edit_posts']     = true;
+chk( 'yoast user head: an editor without manage_options gets the null, as the archive gate 404s for them', $yu_nulled( $yu( 5 ) ) );
+$GLOBALS['jht_caps']['edit_posts'] = false;
+
+// Byline placeholders only: a mapped user and a placeholder without page flag are hidden.
+$s = jht_sx_setup( array( 'byline_placeholders' => true ) );
+jht_sx_ctx( 'front' );
+$GLOBALS['jht_rest'] = true;
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'yoast user head: placeholders on, a mapped user\'s fields are null', $yu_nulled( $yu( 5 ) ) );
+$GLOBALS['jht_caps']['edit_posts'] = true;
+chk( 'yoast user head: placeholders on, also for an editor (byline off for them, the archive still hidden)', $yu_nulled( $yu( 5 ) ) );
+$GLOBALS['jht_caps']['edit_posts'] = false;
+chk( 'yoast user head: placeholders on, a placeholder without its page is null', $yu_nulled( $yu( 9 ) ) );
+chk( 'yoast user head: placeholders on, an unmapped user keeps Yoast\'s fields', $yu_kept( $yu( 6 ) ) );
+jpkcom_harden_trim_set_user_flag( 9, 'jpkcom_harden_trim_placeholder_page', '1' );
+jpkcom_harden_trim_hidden_author_ids( true );
+chk( 'yoast user head: a placeholder with its page keeps Yoast\'s fields', $yu_kept( $yu( 9 ) ) );
+$GLOBALS['jht_rest'] = false;
+
 chk( 'no PHP notice, warning or deprecation', array() === $sx_php_errors );
 if ( array() !== $sx_php_errors ) {
 	fwrite( STDERR, implode( "\n", $sx_php_errors ) . "\n" );
