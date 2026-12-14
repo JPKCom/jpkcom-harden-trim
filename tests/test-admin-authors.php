@@ -584,6 +584,12 @@ chk( 'kill switch: nothing editable in the field', is_array( $rep ) && false ===
 chk( 'kill switch: the save writes nothing', is_array( $rep ) && true === ( $rep['save_unchanged'] ?? null ) );
 chk( 'kill switch: the bulk handler writes nothing and redirects authors_disabled', is_array( $rep ) && true === ( $rep['bulk_unchanged'] ?? null ) && str_contains( (string) ( $rep['bulk_url'] ?? '' ), 'jht_msg=authors_disabled' ) );
 chk( 'kill switch: no bulk form', is_array( $rep ) && false === ( $rep['bulk_form'] ?? null ) );
+chk( 'kill switch: placeholder create refused with authors_disabled, nothing created', is_array( $rep ) && str_contains( (string) ( $rep['ph_create'] ?? '' ), 'jht_msg=authors_disabled' ) && false === ( $rep['ph_created'] ?? null ) );
+chk( 'kill switch: placeholder edit refused with authors_disabled', is_array( $rep ) && str_contains( (string) ( $rep['ph_edit'] ?? '' ), 'jht_msg=authors_disabled' ) );
+chk( 'kill switch: placeholder page flag refused with authors_disabled', is_array( $rep ) && str_contains( (string) ( $rep['ph_flag'] ?? '' ), 'jht_msg=authors_disabled' ) );
+chk( 'kill switch: the placeholder and every user meta stay untouched', is_array( $rep ) && true === ( $rep['ph_kept'] ?? null ) );
+chk( 'kill switch: the capability is still checked first (403)', is_array( $rep ) && 'die:403' === ( $rep['ph_nocap'] ?? null ) );
+chk( 'kill switch: placeholder delete stays allowed (clean-up path)', is_array( $rep ) && str_contains( (string) ( $rep['ph_delete'] ?? '' ), 'jht_msg=placeholder_deleted' ) && true === ( $rep['ph_deleted'] ?? null ) );
 
 // Bulk action.
 /**

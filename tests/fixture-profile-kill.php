@@ -70,8 +70,60 @@ ob_start();
 jpkcom_harden_trim_render_authors_users( jpkcom_harden_trim_settings() );
 $users_html = (string) ob_get_clean();
 
+// Placeholders under the kill switch (byline_placeholders on): create, edit and
+// the page flag are refused with authors_disabled and write nothing; delete stays
+// allowed (clean-up path, as WP-CLI `placeholder delete`).
+$GLOBALS['jht_options'][ jpkcom_harden_trim_option_name() ]['settings']['byline_placeholders'] = true;
+jpkcom_harden_trim_settings_reset_cache();
+jht_add_user( array( 'ID' => 204, 'user_login' => 'ph-redaktion', 'display_name' => 'Redaktion', 'roles' => array( 'author' ) ) );
+$GLOBALS['jht_usermeta'][204]['jpkcom_harden_trim_placeholder'] = '1';
+$GLOBALS['jht_user_id']                                         = 7;
+
+/**
+ * Run a placeholder handler; die:<status>, the redirect URL or `returned`.
+ *
+ * @param string               $fn     Handler.
+ * @param array<string, mixed> $post   POST body.
+ * @param string               $action Nonce action.
+ * @return string
+ */
+function pk_run( string $fn, array $post, string $action ): string {
+	$_POST    = $post;
+	$_REQUEST = array( '_wpnonce' => 'nonce-' . $action );
+	try {
+		$fn();
+	} catch ( JhtDie $e ) {
+		return 'die:' . $e->status;
+	} catch ( JhtRedirect $e ) {
+		return $e->url;
+	}
+	return 'returned';
+}
+
+$pk_users   = count( $GLOBALS['jht_users'] );
+$pk_meta    = $GLOBALS['jht_usermeta'];
+$pk_save    = 'jpkcom_harden_trim_handle_placeholder_save';
+$pk_act     = 'jpkcom_harden_trim_placeholder_save';
+$ph_create  = pk_run( $pk_save, array( 'jht_ph' => array( 'display_name' => 'Neu', 'slug' => 'neu' ) ), $pk_act );
+$ph_created = count( $GLOBALS['jht_users'] ) !== $pk_users;
+$ph_edit    = pk_run( $pk_save, array( 'jht_ph' => array( 'id' => '204', 'display_name' => 'Hijack', 'slug' => 'hijack', 'author_page' => '1' ) ), $pk_act );
+$ph_flag    = pk_run( $pk_save, array( 'jht_ph_scope' => 'page', 'jht_ph' => array( 'id' => '204', 'author_page' => '1' ) ), $pk_act );
+$ph_kept    = 'Redaktion' === $GLOBALS['jht_users'][204]['display_name'] && 'ph-redaktion' === $GLOBALS['jht_users'][204]['user_nicename'] && $pk_meta === $GLOBALS['jht_usermeta'];
+$GLOBALS['jht_caps']['manage_options'] = false;
+$ph_nocap   = pk_run( $pk_save, array( 'jht_ph' => array( 'display_name' => 'Neu' ) ), $pk_act );
+$GLOBALS['jht_caps']['manage_options'] = true;
+$ph_delete  = pk_run( 'jpkcom_harden_trim_handle_placeholder_delete', array( 'jht_ph_id' => '204' ), 'jpkcom_harden_trim_placeholder_delete' );
+
 echo json_encode(
 	array(
+		'ph_create'      => $ph_create,
+		'ph_created'     => $ph_created,
+		'ph_edit'        => $ph_edit,
+		'ph_flag'        => $ph_flag,
+		'ph_kept'        => $ph_kept,
+		'ph_nocap'       => $ph_nocap,
+		'ph_delete'      => $ph_delete,
+		'ph_deleted'     => ! isset( $GLOBALS['jht_users'][204] ),
 		'policy'         => jpkcom_harden_trim_author_slug_policy()['mode'],
 		'editable'       => str_contains( $field, '<input' ),
 		'save_unchanged' => 'bernd' === $GLOBALS['jht_users'][202]['user_nicename'],

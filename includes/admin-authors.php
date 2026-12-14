@@ -641,9 +641,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_placeholder_save' )
 	 * (jpkcom_harden_trim_can_manage_placeholders()). The per-site page flag
 	 * alone (`jht_ph_scope` = `page`) needs only `manage_options` of this
 	 * site and changes nothing else. The capability is checked before the
-	 * nonce, then the pause (`authors_paused`) and `byline_placeholders`
-	 * (`placeholders_off`, as WP-CLI refuses `placeholder create` and
-	 * `update`). Refusals redirect with `placeholder_refused` and the message
+	 * nonce, then the kill switch (`authors_disabled`), the pause
+	 * (`authors_paused`) and `byline_placeholders` (`placeholders_off`), as
+	 * WP-CLI refuses `placeholder create` and `update`. Delete stays allowed
+	 * under the kill switch (jpkcom_harden_trim_handle_placeholder_delete()). Refusals redirect with `placeholder_refused` and the message
 	 * of the rule that failed (the reader is an administrator).
 	 *
 	 * @since 1.3.0
@@ -659,6 +660,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_placeholder_save' )
 		}
 
 		check_admin_referer( 'jpkcom_harden_trim_placeholder_save' );
+
+		// Like WP-CLI `placeholder create` / `update` under JPKCOM_HARDEN_TRIM_DISABLE_ALL: nothing is written.
+		if ( jpkcom_harden_trim_kill_switch() ) {
+			jpkcom_harden_trim_redirect_with_notice( 'authors_disabled' );
+		}
 
 		if ( jpkcom_harden_trim_authors_paused() ) {
 			jpkcom_harden_trim_redirect_with_notice( 'authors_paused' );
@@ -706,8 +712,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_placeholder_delete'
 	 *
 	 * Needs jpkcom_harden_trim_can_manage_placeholders() (a super admin on
 	 * multisite); the capability is checked before the nonce. Refused while any
-	 * site still maps a user to it. Allowed while `byline_placeholders` is off,
-	 * as WP-CLI `placeholder delete` is: that is how leftover accounts go.
+	 * site still maps a user to it. Allowed while `byline_placeholders` is off
+	 * and under the kill switch, as WP-CLI `placeholder delete` is: that is how
+	 * leftover accounts go.
 	 *
 	 * @since 1.3.0
 	 *
