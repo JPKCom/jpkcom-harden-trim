@@ -151,6 +151,7 @@ foreach ( array(
 // The placeholder login guards act whatever the kill switch says: registered with it on and off,
 // and not counted as feature hooks (the "no feature registered" runs above count 0 new hooks).
 $bm_guards_expected = array(
+	'add_user_metadata:jpkcom_harden_trim_guard_app_password_meta',
 	'allow_password_reset:jpkcom_harden_trim_guard_password_reset',
 	'authenticate:jpkcom_harden_trim_guard_authenticate',
 	'delete_user:jpkcom_harden_trim_guard_reassign',
@@ -162,6 +163,7 @@ $bm_guards_expected = array(
 	'remove_user_from_blog:jpkcom_harden_trim_guard_remove_reassign',
 	'send_auth_cookies:jpkcom_harden_trim_guard_auth_cookies',
 	'set_current_user:jpkcom_harden_trim_guard_set_current_user',
+	'update_user_metadata:jpkcom_harden_trim_guard_app_password_meta',
 	'wp_authenticate_user:jpkcom_harden_trim_guard_authenticate_user',
 	'wp_dropdown_users_args:jpkcom_harden_trim_guard_dropdown',
 	'wp_insert_post_data:jpkcom_harden_trim_guard_post_author',
@@ -172,7 +174,7 @@ $bm_guards_expected = array(
 foreach ( array( 'killed' => array( 'JHT_KILL' => '1' ), 'not killed' => array( 'JHT_KILL' => '0' ) ) as $bm_label => $bm_env ) {
 	$run = jht_run_fixture( __DIR__ . '/fixture-kill-switch.php', $bm_env );
 	$out = json_decode( json: $run['out'], associative: true );
-	chk( "placeholder guards, {$bm_label}: all 17 callbacks registered (" . trim( string: $run['out'] ) . ')', is_array( $out ) && $bm_guards_expected === ( $out['guards'] ?? null ) );
+	chk( "placeholder guards, {$bm_label}: all 19 callbacks registered (" . trim( string: $run['out'] ) . ')', is_array( $out ) && $bm_guards_expected === ( $out['guards'] ?? null ) );
 	chk( "placeholder guards, {$bm_label}: not counted as feature hooks", is_array( $out ) && ( 'killed' === $bm_label ? 0 === $out['new_hooks'] : 1 === $out['new_hooks'] ) );
 }
 

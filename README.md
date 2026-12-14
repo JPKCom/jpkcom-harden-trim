@@ -235,7 +235,8 @@ lock is registered when the plugin file loads, decides by a marker on the
 account alone, and stays active while every Authors switch is off, while the
 section is paused and under the kill switch. It refuses password and e-mail
 login (with the answer WordPress gives for an unknown name), cookies and
-application passwords, password reset, `wp_set_current_user()`, switching to
+application passwords (creating one is refused too, also through WP-CLI),
+password reset, `wp_set_current_user()`, switching to
 the account (User Switching, super admins), editing or promoting it, setting a
 password or e-mail address on it, posts assigned to it (the stored author stays)
 and reassigning posts to it when deleting a user. After deactivation or on a

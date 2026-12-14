@@ -612,6 +612,37 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_guard_app_passwords' ) ) {
 
 }
 
+if ( ! function_exists( function: 'jpkcom_harden_trim_guard_app_password_meta' ) ) {
+
+	/**
+	 * `add_user_metadata` and `update_user_metadata` @PHP_INT_MAX (3 args): no
+	 * application password is stored for a placeholder.
+	 *
+	 * WP-CLI `wp user application-password create` calls
+	 * WP_Application_Passwords::create_new_application_password() without the
+	 * availability check, and that stores the list as the user meta
+	 * `_application_passwords` (class-wp-application-passwords.php:116, :464).
+	 * A non-null return short-circuits the write (meta.php:90, :250), so core answers
+	 * `db_error` and nothing is stored. Any other key, or any other user,
+	 * returns the incoming value unchanged.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $check     Null, or an earlier short-circuit value.
+	 * @param mixed $object_id User ID.
+	 * @param mixed $meta_key  Meta key.
+	 * @return mixed False for a placeholder's application passwords, else `$check`.
+	 */
+	function jpkcom_harden_trim_guard_app_password_meta( mixed $check, mixed $object_id = 0, mixed $meta_key = '' ): mixed {
+		if ( '_application_passwords' !== $meta_key || ! is_numeric( $object_id ) ) {
+			return $check;
+		}
+
+		return jpkcom_harden_trim_is_placeholder( (int) $object_id ) ? false : $check;
+	}
+
+}
+
 if ( ! function_exists( function: 'jpkcom_harden_trim_guard_password_reset' ) ) {
 
 	/**
@@ -1038,6 +1069,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_placeholder_guard
 		add_action( 'remove_user_from_blog', 'jpkcom_harden_trim_guard_remove_reassign', 1, 3 );
 		add_action( 'wp_set_password', 'jpkcom_harden_trim_guard_set_password', PHP_INT_MAX, 3 );
 		add_action( 'set_current_user', 'jpkcom_harden_trim_guard_set_current_user', PHP_INT_MAX, 0 );
+		add_filter( 'add_user_metadata', 'jpkcom_harden_trim_guard_app_password_meta', PHP_INT_MAX, 3 );
+		add_filter( 'update_user_metadata', 'jpkcom_harden_trim_guard_app_password_meta', PHP_INT_MAX, 3 );
 
 		jpkcom_harden_trim_reset_placeholder_session();
 	}

@@ -315,6 +315,7 @@ by the marker):
 | `determine_current_user` @MAX | `false` for a placeholder (auth cookies, application passwords over REST) |
 | `set_current_user` @MAX | `wp_set_current_user( 0 )` when a placeholder became current |
 | `wp_is_application_passwords_available_for_user` @MAX | `false` |
+| `add_user_metadata` @MAX (3), `update_user_metadata` @MAX (3) | `false` for the meta `_application_passwords` of a placeholder: the write is short-circuited (`meta.php:90`, `:250`), so WP-CLI `wp user application-password create`, which skips the availability check and stores through `update_user_meta()` (`class-wp-application-passwords.php:116`, `:464`), ends in core's `db_error` and nothing is stored |
 | `allow_password_reset` @MAX (2), `lostpassword_user_data` @MAX (2) | No reset; the generic `invalidcombo` answer |
 | `send_auth_cookies` @MAX (6, user ID is the fourth) | `false` (backstop) |
 | `map_meta_cap` @MAX (4) | `do_not_allow` appended for `switch_to_user`, `edit_user`, `promote_user` on a placeholder; `delete_user` stays allowed |
@@ -1108,7 +1109,7 @@ Not covered: the `admin_post_*` handlers end to end (real nonces, `$_FILES`,
   is never a reassign target (`delete_user` and `remove_user_from_blog` @1,
   `wp_die( 403 )` before anything moves). New guards must follow the same rule:
   no setting read, no kill switch check. `test-bootstrap-main.php` (through
-  `fixture-kill-switch.php`) pins all 17 guard callbacks with the kill switch on
+  `fixture-kill-switch.php`) pins all 19 guard callbacks with the kill switch on
   and off, and counts them apart from the feature hooks.
 - **Authors write paths**: every admin_post handler does the capability check →
   `wp_die( …, 403 )`, then `check_admin_referer()`, then the pause check

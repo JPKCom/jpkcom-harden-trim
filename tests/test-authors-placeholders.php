@@ -241,6 +241,9 @@ $pl_table = array(
 	array( 'remove_user_from_blog', 'jpkcom_harden_trim_guard_remove_reassign', 1, 3 ),
 	array( 'wp_set_password', 'jpkcom_harden_trim_guard_set_password', PHP_INT_MAX, 3 ),
 	array( 'set_current_user', 'jpkcom_harden_trim_guard_set_current_user', PHP_INT_MAX, 0 ),
+	// WP_Application_Passwords stores through update_user_meta() (class-wp-application-passwords.php:464).
+	array( 'add_user_metadata', 'jpkcom_harden_trim_guard_app_password_meta', PHP_INT_MAX, 3 ),
+	array( 'update_user_metadata', 'jpkcom_harden_trim_guard_app_password_meta', PHP_INT_MAX, 3 ),
 );
 
 foreach ( $pl_table as $pl_row_def ) {
@@ -284,6 +287,12 @@ chk( 'determine_current_user: a logged-in user costs exactly one meta read', 1 =
 
 chk( 'app passwords: placeholder false', false === jpkcom_harden_trim_guard_app_passwords( true, $pl_ph_user ) );
 chk( 'app passwords: normal user keeps the incoming value', true === jpkcom_harden_trim_guard_app_passwords( true, $pl_real_user ) && false === jpkcom_harden_trim_guard_app_passwords( false, $pl_real_user ) );
+// WP-CLI `user application-password create` skips the availability check and stores the meta directly.
+chk( 'app password meta: storing _application_passwords for a placeholder is refused (false short-circuits the write)', false === jpkcom_harden_trim_guard_app_password_meta( null, $pl_ph, '_application_passwords' ) );
+chk( 'app password meta: a normal user is unchanged (null lets core write)', null === jpkcom_harden_trim_guard_app_password_meta( null, $pl_real, '_application_passwords' ) );
+chk( 'app password meta: another key of a placeholder is unchanged', null === jpkcom_harden_trim_guard_app_password_meta( null, $pl_ph, 'description' ) );
+chk( 'app password meta: an earlier short-circuit of another key is kept', true === jpkcom_harden_trim_guard_app_password_meta( true, $pl_ph, 'nickname' ) );
+chk( 'app password meta: a numeric-string object ID counts', false === jpkcom_harden_trim_guard_app_password_meta( null, (string) $pl_ph, '_application_passwords' ) );
 
 chk( 'allow_password_reset: placeholder false', false === jpkcom_harden_trim_guard_password_reset( true, $pl_ph ) );
 chk( 'allow_password_reset: normal user keeps the incoming value (also a WP_Error)', true === jpkcom_harden_trim_guard_password_reset( true, $pl_real ) && $pl_e === jpkcom_harden_trim_guard_password_reset( $pl_e, $pl_real ) );
