@@ -881,7 +881,11 @@ command refuses instead and writes nothing:
   never touches them; `import` stores them, as the page's import does, with a warning that the
   main site decides (after the locked-key warning, never both). `get` prints this site's own
   value and warns that the main site decides, naming the value in effect (the policy's: the main
-  site's, or `core` / `false` under the kill switch), like its core-constant warning; `status`
+  site's, or `core` / `false` under the kill switch), like its core-constant warning; for a key a
+  valid `JPKCOM_HARDEN_TRIM_<KEY>` constant locks it does not warn: the policy reads the constant
+  before the main site (`authors-slugs.php:373-395`), so the printed value is the constant's and
+  is the one in effect (under the kill switch nothing acts and `get` prints the constant's value,
+  as for every locked key); `status`
   already reports `main_site` with the main site's value. Reason `network`, the main site and a
   single site are unchanged. Pinned by `tests/fixture-cli-subsite.php` (one process per constant
   combination, run from `test-cli.php`).

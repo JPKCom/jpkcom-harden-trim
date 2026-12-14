@@ -123,6 +123,8 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 		 * Warns when a core constant decides instead, and, on a multisite
 		 * sub-site, when the main site decides author_slugs or
 		 * author_slug_self_service (the printed value is then this site's own).
+		 * A plugin constant for one of those keys decides before the main site:
+		 * the printed value is the constant's and there is no main-site warning.
 		 *
 		 * ## OPTIONS
 		 *
@@ -158,7 +160,9 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 				WP_CLI::warning( "{$core['name']} in wp-config.php decides instead of this setting (value: " . (string) wp_json_encode( $core['value'] ) . ').' );
 			}
 
-			if ( $this->main_site_decides( $key ) ) {
+			// A plugin constant decides before the main site does (the slug policy reads a
+			// valid constant first), and the value printed below is then the constant's.
+			if ( ! isset( jpkcom_harden_trim_locked_keys()[ $key ] ) && $this->main_site_decides( $key ) ) {
 				WP_CLI::warning( "{$key} is decided by the main site of this network, not by this site (in effect: " . $this->format_value( $this->main_site_value( $key ) ) . "); the value below is this site's own and is not used. Use --url=<main site URL> to read or change it." );
 			}
 

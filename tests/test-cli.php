@@ -338,11 +338,24 @@ $cl_res = $cl_ms(
 	array(
 		/* 0 */ array( 'blog' => 2, 'call' => array( 'set', array( 'author_slugs', 'core' ) ) ),
 		/* 1 */ array( 'blog' => 2, 'call' => array( 'set', array( 'author_slug_self_service', 'true' ) ) ),
+		/* 2 */ array( 'blog' => 2, 'call' => array( 'get', array( 'author_slugs' ) ), 'main' => array( 'author_slugs' => 'core' ) ),
+		/* 3 */ array( 'blog' => 2, 'call' => array( 'get', array( 'author_slug_self_service' ) ), 'main' => $cl_slugs_on ),
 	),
 	array( 'JPKCOM_HARDEN_TRIM_AUTHOR_SLUGS' => 'protected' )
 );
 chk( 'constant + sub-site: set of the locked key names the constant first' . $cl_raw( $cl_res[0] ), str_contains( (string) $cl_res[0]['halt'], 'locked by JPKCOM_HARDEN_TRIM_AUTHOR_SLUGS' ) && false === $cl_res[0]['written'] );
 chk( 'constant + sub-site: the unlocked slug key is refused because the main site decides' . $cl_raw( $cl_res[1] ), str_contains( (string) $cl_res[1]['halt'], 'main site' ) && false === $cl_res[1]['written'] );
+// The policy reads a valid constant before the main site (authors-slugs.php), so for a
+// locked key the constant decides and `get` prints its value: no main-site warning.
+chk( 'constant + sub-site: get of the locked key prints the constant\'s value without the main-site warning' . $cl_raw( $cl_res[2] ), null === $cl_res[2]['halt'] && array( array( 'line', 'protected' ) ) === $cl_res[2]['log'] );
+chk( 'constant + sub-site: get of the unlocked slug key still warns that the main site decides' . $cl_raw( $cl_res[3] ), str_contains( $cl_warns( $cl_res[3] ), 'author_slug_self_service is decided by the main site' ) && str_contains( $cl_warns( $cl_res[3] ), 'in effect: true' ) );
+$cl_res = $cl_ms(
+	array(
+		/* 0 */ array( 'blog' => 2, 'call' => array( 'get', array( 'author_slug_self_service' ) ), 'main' => array( 'author_slug_self_service' => false ) ),
+	),
+	array( 'JPKCOM_HARDEN_TRIM_AUTHOR_SLUG_SELF_SERVICE' => 'true', 'JPKCOM_HARDEN_TRIM_DISABLE_ALL' => true )
+);
+chk( 'constant + kill switch + sub-site: get of the locked key prints the constant\'s value without the main-site warning' . $cl_raw( $cl_res[0] ), null === $cl_res[0]['halt'] && array( array( 'line', 'true' ) ) === $cl_res[0]['log'] );
 
 array_map( 'unlink', glob( $cl_tmp . '/*' ) ?: array() );
 @rmdir( $cl_tmp );
