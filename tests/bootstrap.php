@@ -257,6 +257,17 @@ if ( ! class_exists( class: 'WP_Error' ) ) {
 			return $this->errors[ $code ][0] ?? '';
 		}
 
+		public function get_error_code(): string|int {
+			return $this->get_error_codes()[0] ?? '';
+		}
+
+		public function get_error_data( $code = '' ): mixed {
+			if ( '' === $code ) {
+				$code = $this->get_error_code();
+			}
+			return $this->error_data[ $code ] ?? null;
+		}
+
 		public function remove( $code ): void {
 			unset( $this->errors[ $code ], $this->error_data[ $code ] );
 		}

@@ -17,7 +17,7 @@ require_once __DIR__ . '/stubs-admin.php';
 require_once __DIR__ . '/stubs-cli.php';
 require_once __DIR__ . '/stubs-users.php';
 
-foreach ( array( 'settings-schema', 'settings-store', 'status', 'authors', 'authors-slugs' ) as $sl_module ) {
+foreach ( array( 'settings-schema', 'settings-store', 'status', 'authors', 'authors-slugs', 'features-authors' ) as $sl_module ) {
 	require_once dirname( path: __DIR__ ) . '/includes/' . $sl_module . '.php';
 }
 
@@ -242,5 +242,180 @@ foreach ( array( 'constant', 'killswitch' ) as $mode ) {
 		chk( 'kill switch on multisite: core, no reason, no switch', 'core' === ( $out['mode'] ?? null ) && array_key_exists( 'reason', (array) $out ) && null === $out['reason'] && array() === ( $out['switched'] ?? null ) );
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Task 8: enforcement on every write path (protected mode only).
+// ---------------------------------------------------------------------------
+
+/**
+ * Protected single-site setup with the write-path hooks registered.
+ *
+ * @param array<string,mixed> $extra Setting overrides.
+ * @param string              $mode  Slug mode.
+ * @return void
+ */
+function sl_enforce_setup( array $extra = array(), string $mode = 'protected' ): void {
+	$GLOBALS['jht_hooks']                = array();
+	$GLOBALS['jht_caps']                 = array();
+	$GLOBALS['jht_user_id']              = 0;
+	$GLOBALS['jht_state']['multisite']   = false;
+	$GLOBALS['jht_state']['blog_id']     = 1;
+	$GLOBALS['jht_state']['super_admins'] = array();
+	$GLOBALS['jht_network']              = array( 'sitewide' => array(), 'sites' => array() );
+	jht_reset_users();
+	sl_store( array_merge( array( 'author_slugs' => $mode ), $extra ) );
+	jpkcom_harden_trim_author_slug_policy_reset();
+	jpkcom_harden_trim_register_authors_features( jpkcom_harden_trim_settings() );
+}
+
+$sl_names = array( 'wp_pre_insert_user_data' => 'jpkcom_harden_trim_enforce_slug_on_save', 'rest_request_before_callbacks' => 'jpkcom_harden_trim_rest_slug_guard', 'user_search_columns' => 'jpkcom_harden_trim_filter_user_search_columns' );
+
+// Registration.
+sl_enforce_setup();
+foreach ( $sl_names as $hook => $callback ) {
+	chk( "protected: $callback on $hook", false !== has_filter( $hook, $callback ) );
+}
+sl_enforce_setup( array(), 'core' );
+chk( 'core mode: none of the three registered', array() === array_filter( array_map( static fn( string $h ) => has_filter( $h ), array_keys( $sl_names ) ) ) );
+sl_enforce_setup();
+$GLOBALS['jht_hooks'] = array();
+add_filter( 'jpkcom_harden_trim_authors_paused', static fn(): bool => true );
+jpkcom_harden_trim_register_authors_features( jpkcom_harden_trim_settings() );
+chk( 'paused: none of the three registered', array() === array_filter( array_map( static fn( string $h ) => has_filter( $h ), array_keys( $sl_names ) ) ) );
+
+// Save backstop.
+sl_enforce_setup();
+$ed   = jht_add_user( array( 'user_login' => 'site-admin', 'user_nicename' => 'redaktion', 'roles' => array( 'administrator' ) ) );
+$old  = jht_add_user( array( 'user_login' => 'legacy', 'user_nicename' => 'legacy' ) );
+$jd   = jht_add_user( array( 'user_login' => 'jdoe', 'user_nicename' => 'someone-else' ) );
+wp_update_user( array( 'ID' => $ed, 'display_name' => 'Chief' ) );
+chk( 'save: unchanged slug untouched', 'redaktion' === get_userdata( $ed )->user_nicename );
+wp_update_user( array( 'ID' => $old, 'display_name' => 'Legacy' ) );
+chk( 'save: a pre-existing login-like slug is not touched by an unchanged save', 'legacy' === get_userdata( $old )->user_nicename );
+wp_update_user( array( 'ID' => $ed, 'user_nicename' => 'site-admin' ) );
+chk( 'save: own login as new slug keeps the stored slug (WP-CLI shape)', 'redaktion' === get_userdata( $ed )->user_nicename );
+wp_update_user( array( 'ID' => $ed, 'user_nicename' => 'jdoe' ) );
+chk( 'save: another login keeps the stored slug', 'redaktion' === get_userdata( $ed )->user_nicename );
+wp_update_user( array( 'ID' => $ed, 'user_nicename' => 'the-site-admin-x' ) );
+chk( 'save: a slug containing the own login keeps the stored slug', 'redaktion' === get_userdata( $ed )->user_nicename );
+wp_update_user( array( 'ID' => $ed, 'user_nicename' => 'chief-editor' ) );
+chk( 'save: a rule-conform new slug is stored', 'chief-editor' === get_userdata( $ed )->user_nicename );
+$res = jpkcom_harden_trim_enforce_slug_on_save( array( 'user_nicename' => 'site-admin', 'user_email' => 'a@b.test' ), true, $ed, array( 'user_login' => 'site-admin', 'user_nicename' => '' ) );
+chk( 'save: empty raw slug on an update (core derives the login) restores the stored one', 'chief-editor' === $res['user_nicename'] && 'a@b.test' === $res['user_email'] );
+chk( 'save: never returns empty data', array() !== jpkcom_harden_trim_enforce_slug_on_save( array( 'user_nicename' => 'x' ), true, $ed, array( 'user_nicename' => 'site-admin' ) ) );
+chk( 'save: non-array data passes through', 'x' === jpkcom_harden_trim_enforce_slug_on_save( 'x', true, $ed, array() ) );
+
+// A placeholder keeps its own path.
+$ph = jht_add_user( array( 'user_login' => 'phuser', 'user_nicename' => 'redaktion-2' ) );
+update_user_meta( $ph, 'jpkcom_harden_trim_placeholder', '1' );
+wp_update_user( array( 'ID' => $ph, 'user_nicename' => 'phuser' ) );
+chk( 'save: a placeholder is skipped (Task 10 owns it)', 'phuser' === get_userdata( $ph )->user_nicename );
+
+// New users: without the hooks core shows the login as slug.
+$GLOBALS['jht_hooks'] = array();
+$bare = wp_insert_user( array( 'user_login' => 'plain-user', 'user_pass' => 'x' ) );
+chk( 'baseline (no hooks): the core-derived nicename is the sanitised login', 'plain-user' === get_userdata( $bare )->user_nicename );
+jpkcom_harden_trim_register_authors_features( jpkcom_harden_trim_settings() );
+$new = wp_insert_user( array( 'user_login' => 'plain-user-2', 'user_pass' => 'x' ) );
+chk( 'new user without a slug gets a random slug', 1 === preg_match( '/^[a-z][a-z0-9]{11}$/', get_userdata( $new )->user_nicename ) );
+$new = wp_insert_user( array( 'user_login' => 'Mixed.Case', 'user_pass' => 'x' ) );
+chk( 'new user: the sanitised-login nicename is replaced', 'mixed-case' !== get_userdata( $new )->user_nicename && 1 === preg_match( '/^[a-z][a-z0-9]{11}$/', get_userdata( $new )->user_nicename ) );
+$new = wp_insert_user( array( 'user_login' => 'writer-one', 'user_pass' => 'x', 'user_nicename' => 'valid-author' ) );
+chk( 'new user: an explicit valid slug is kept', 'valid-author' === get_userdata( $new )->user_nicename );
+$new = wp_insert_user( array( 'user_login' => 'zed-person', 'user_pass' => 'x', 'user_nicename' => 'the-zed-person' ) );
+chk( 'new user: an explicit slug containing the own login becomes random', 1 === preg_match( '/^[a-z][a-z0-9]{11}$/', get_userdata( $new )->user_nicename ) );
+$new = wp_insert_user( array( 'user_login' => 'other-new', 'user_pass' => 'x', 'user_nicename' => 'jdoe' ) );
+chk( 'new user: an explicit slug equal to another login becomes random', 1 === preg_match( '/^[a-z][a-z0-9]{11}$/', get_userdata( $new )->user_nicename ) );
+$new = wp_insert_user( array( 'user_login' => 'taken-new', 'user_pass' => 'x', 'user_nicename' => 'chief-editor' ) );
+chk( 'new user: an explicit slug that is taken becomes random (no -2 suffix)', 1 === preg_match( '/^[a-z][a-z0-9]{11}$/', get_userdata( $new )->user_nicename ) );
+add_filter( 'jpkcom_harden_trim_random_slug_candidate', static fn( string $c ): string => 'chief-editor' );
+$new = wp_insert_user( array( 'user_login' => 'unlucky', 'user_pass' => 'x' ) );
+chk( 'new user: random_slug() null keeps core\'s value', 'unlucky' === get_userdata( $new )->user_nicename );
+
+// REST guard.
+$sl_user = static function ( string $login, string $slug, string $role = 'subscriber' ): int {
+	return jht_add_user( array( 'user_login' => $login, 'user_nicename' => $slug, 'roles' => array( $role ) ) );
+};
+$sl_rest = static fn( string $method, string $route, array $json = array(), array $query = array() ): WP_REST_Request => new WP_REST_Request( $method, $route, $query, $json );
+$sl_pass = new stdClass();
+$guard   = static fn( WP_REST_Request $r ) => jpkcom_harden_trim_rest_slug_guard( $sl_pass, array(), $r );
+
+sl_enforce_setup( array( 'author_slug_self_service' => true ) );
+$sub = $sl_user( 'sub-user', 'xyz-sub' );
+$GLOBALS['jht_user_id'] = $sub;
+$err = $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'sub-user' ) ) );
+chk( 'rest: self-update to the own login: 400 rest_invalid_param', $err instanceof WP_Error && 'rest_invalid_param' === $err->get_error_code() && 400 === ( $err->get_error_data()['status'] ?? 0 ) );
+chk( 'rest: the error names the rule in params.slug', $err instanceof WP_Error && jpkcom_harden_trim_slug_rule_message( 'login' ) === ( $err->get_error_data()['params']['slug'] ?? '' ) && jpkcom_harden_trim_slug_rule_message( 'login' ) === $err->get_error_message() );
+$err = $guard( $sl_rest( 'PUT', '/wp/v2/users/' . $sub, array( 'slug' => 'the-sub-user-x' ) ) );
+chk( 'rest: a slug containing the own login: own_login message', $err instanceof WP_Error && jpkcom_harden_trim_slug_rule_message( 'own_login' ) === $err->get_error_message() );
+chk( 'rest: a good slug passes (response unchanged)', $sl_pass === $guard( $sl_rest( 'PATCH', '/wp/v2/users/me', array( 'slug' => 'nice-author-name' ) ) ) );
+chk( 'rest: /me resolves to the current user (own_login uses the current user)', $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'a-sub-user' ) ) ) instanceof WP_Error );
+chk( 'rest: route match is case-insensitive', $guard( $sl_rest( 'POST', '/WP/V2/Users/ME', array( 'slug' => 'sub-user' ) ) ) instanceof WP_Error );
+chk( 'rest: GET untouched', $sl_pass === $guard( $sl_rest( 'GET', '/wp/v2/users/me', array( 'slug' => 'sub-user' ) ) ) );
+chk( 'rest: another route untouched', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/posts/5', array( 'slug' => 'sub-user' ) ) ) );
+chk( 'rest: a sub-route untouched', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me/application-passwords', array( 'slug' => 'sub-user' ) ) ) );
+chk( 'rest: no slug param untouched', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'name' => 'x' ) ) ) );
+$earlier = new WP_Error( 'x', 'early' );
+chk( 'rest: an earlier WP_Error comes back unchanged', $earlier === jpkcom_harden_trim_rest_slug_guard( $earlier, array(), $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'sub-user' ) ) ) );
+chk( 'rest: an unchanged slug is no change (no rule check)', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'xyz-sub' ) ) ) );
+
+// Create.
+$GLOBALS['jht_user_id'] = $ed;
+jht_add_user( array( 'user_login' => 'jdoe' ) );
+$err = $guard( $sl_rest( 'POST', '/wp/v2/users', array( 'slug' => 'jdoe', 'username' => 'newone' ) ) );
+chk( 'rest create: a slug equal to a login: 400 rest_invalid_param', $err instanceof WP_Error && 'rest_invalid_param' === $err->get_error_code() );
+chk( 'rest create: a good slug passes, never a self-change', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users', array( 'slug' => 'fine-name', 'username' => 'newone' ) ) ) );
+chk( 'rest create: the own-login rule uses the username of the new user', $guard( $sl_rest( 'POST', '/wp/v2/users', array( 'slug' => 'the-newone-x', 'username' => 'newone' ) ) ) instanceof WP_Error );
+$GLOBALS['jht_user_id'] = $sub;
+
+// Self-service off.
+sl_enforce_setup( array( 'author_slug_self_service' => false ) );
+$sub = $sl_user( 'sub-user', 'xyz-sub' );
+$oth = $sl_user( 'other-user', 'abc-other' );
+$GLOBALS['jht_user_id'] = $sub;
+$err = $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'fine-name' ) ) );
+chk( 'rest: subscriber, self-service off: 403 rest_cannot_edit_slug', $err instanceof WP_Error && 'rest_cannot_edit_slug' === $err->get_error_code() && 403 === ( $err->get_error_data()['status'] ?? 0 ) );
+$err = $guard( $sl_rest( 'POST', '/wp/v2/users/' . $sub, array( 'slug' => 'fine-name' ) ) );
+chk( 'rest: the numeric own route is a self-change too', $err instanceof WP_Error && 'rest_cannot_edit_slug' === $err->get_error_code() );
+chk( 'rest: an unchanged slug is fine with self-service off', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'xyz-sub' ) ) ) );
+$err = $guard( $sl_rest( 'POST', '/wp/v2/users/' . $oth, array( 'slug' => 'fine-name' ), array() ) );
+chk( 'rest: the id parameter overriding the route id still hits the self-change check', $sl_pass !== $guard( new WP_REST_Request( 'POST', '/wp/v2/users/' . $oth, array(), array( 'slug' => 'fine-name', 'id' => (string) $sub ) ) ) );
+$GLOBALS['jht_user_id'] = $ed;
+$GLOBALS['jht_caps']    = array( 'edit_users' => true );
+chk( 'rest: another user\'s slug (no self-change) is only rule-checked', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/' . $oth, array( 'slug' => 'fine-name' ) ) ) && $guard( $sl_rest( 'POST', '/wp/v2/users/' . $oth, array( 'slug' => 'other-user' ) ) ) instanceof WP_Error );
+$GLOBALS['jht_user_id'] = $sub;
+$GLOBALS['jht_caps']    = array( 'manage_options' => true );
+chk( 'rest: manage_options may change the own slug with self-service off', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'fine-name' ) ) ) );
+chk( 'rest: manage_options is still bound by the rules', $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'sub-user' ) ) ) instanceof WP_Error );
+$GLOBALS['jht_caps'] = array();
+
+// Placeholder target.
+$php = $sl_user( 'ph-login', 'redaktion-3' );
+update_user_meta( $php, 'jpkcom_harden_trim_placeholder', '1' );
+$GLOBALS['jht_user_id'] = $sub;
+chk( 'rest: a placeholder target is untouched by this guard', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/' . $php, array( 'slug' => 'ph-login' ) ) ) );
+
+// Multisite: super admins count like manage_options.
+sl_enforce_setup( array( 'author_slug_self_service' => false ) );
+$GLOBALS['jht_state']['multisite']    = true;
+$GLOBALS['jht_state']['main_site']    = 1;
+$GLOBALS['jht_network']['sitewide']   = array( 'jpkcom-harden-trim/jpkcom-harden-trim.php' );
+jpkcom_harden_trim_author_slug_policy_reset();
+$sub = $sl_user( 'sub-user', 'xyz-sub' );
+$GLOBALS['jht_user_id'] = $sub;
+chk( 'multisite: a regular user is refused', $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'fine-name' ) ) ) instanceof WP_Error );
+$GLOBALS['jht_state']['super_admins'] = array( $sub );
+chk( 'multisite: a super admin may change the own slug', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'fine-name' ) ) ) );
+
+// Login search oracle.
+sl_enforce_setup();
+$GLOBALS['jht_caps'] = array();
+chk( 'search: user_login replaced by ID without list_users', array( 'ID' ) === jpkcom_harden_trim_filter_user_search_columns( array( 'user_login' ), 'x', null ) );
+chk( 'search: the other columns keep their order', array( 'ID', 'user_email' ) === jpkcom_harden_trim_filter_user_search_columns( array( 'user_login', 'user_email' ), 'x', null ) );
+chk( 'search: no duplicate ID', array( 'ID', 'user_email' ) === jpkcom_harden_trim_filter_user_search_columns( array( 'ID', 'user_login', 'user_email' ), 'x', null ) );
+chk( 'search: a list without user_login is unchanged', array( 'user_url' ) === jpkcom_harden_trim_filter_user_search_columns( array( 'user_url' ), 'x', null ) );
+chk( 'search: an empty list stays as it is (nothing to replace)', array() === jpkcom_harden_trim_filter_user_search_columns( array(), 'x', null ) );
+$GLOBALS['jht_caps'] = array( 'list_users' => true );
+chk( 'search: unchanged with list_users', array( 'user_login' ) === jpkcom_harden_trim_filter_user_search_columns( array( 'user_login' ), 'x', null ) );
 
 summary();

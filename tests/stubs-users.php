@@ -370,6 +370,81 @@ if ( ! function_exists( function: 'delete_user_option' ) ) {
 	}
 }
 
+if ( ! function_exists( function: 'jht_derive_nicename' ) ) {
+	/**
+	 * Core's wp_insert_user() nicename: the sanitised raw value, else the login
+	 * (50 characters), through sanitize_title(), then the "-2" uniqueness suffix
+	 * (user.php:2373-2412) before wp_pre_insert_user_data runs.
+	 *
+	 * @param array<string,mixed> $userdata Raw data.
+	 * @param string              $login    Sanitised login.
+	 * @return string
+	 */
+	function jht_derive_nicename( array $userdata, string $login ): string {
+		$nicename = ! empty( $userdata['user_nicename'] ) ? sanitize_user( (string) $userdata['user_nicename'], true ) : mb_substr( $login, 0, 50 );
+		$nicename = sanitize_title( $nicename );
+		$candidate = $nicename;
+
+		for ( $suffix = 2; false !== get_user_by( 'slug', $candidate ); ++$suffix ) {
+			$candidate = mb_substr( $nicename, 0, 49 - strlen( (string) $suffix ) ) . '-' . $suffix;
+		}
+
+		return $candidate;
+	}
+}
+
+if ( ! class_exists( class: 'WP_REST_Request' ) ) {
+	/**
+	 * Minimal request: method, route and the parameters by source; get_param()
+	 * follows core's precedence (JSON body, form body for POST/PUT/PATCH/DELETE,
+	 * query string, URL parameters; null counts as absent).
+	 */
+	class WP_REST_Request {
+		/**
+		 * @param array<string,mixed> $params Query-string parameters.
+		 * @param array<string,mixed> $json   JSON body parameters.
+		 * @param array<string,mixed> $body   Form body parameters.
+		 * @param array<string,mixed> $url    URL parameters.
+		 */
+		public function __construct(
+			private string $method = 'GET',
+			private string $route = '',
+			private array $params = array(),
+			private array $json = array(),
+			private array $body = array(),
+			private array $url = array()
+		) {
+		}
+
+		public function get_method(): string {
+			return $this->method;
+		}
+
+		public function get_route(): string {
+			return $this->route;
+		}
+
+		public function get_param( string $key ): mixed {
+			$order = array( $this->json );
+
+			if ( in_array( $this->method, array( 'POST', 'PUT', 'PATCH', 'DELETE' ), true ) ) {
+				$order[] = $this->body;
+			}
+
+			$order[] = $this->params;
+			$order[] = $this->url;
+
+			foreach ( $order as $source ) {
+				if ( isset( $source[ $key ] ) ) {
+					return $source[ $key ];
+				}
+			}
+
+			return null;
+		}
+	}
+}
+
 if ( ! function_exists( function: 'wp_insert_user' ) ) {
 	/**
 	 * Insert (no ID) or update (with ID) a user; applies wp_pre_insert_user_data.
@@ -397,7 +472,7 @@ if ( ! function_exists( function: 'wp_insert_user' ) ) {
 			// Core hashes before wp_pre_insert_user_data; only a filter can store a raw value.
 			'user_pass'     => 'hashed:' . (string) ( $userdata['user_pass'] ?? '' ),
 			'user_email'    => (string) ( $userdata['user_email'] ?? '' ),
-			'user_nicename' => (string) ( $userdata['user_nicename'] ?? sanitize_title( $login ) ),
+			'user_nicename' => jht_derive_nicename( $userdata, $login ),
 			'display_name'  => (string) ( $userdata['display_name'] ?? $login ),
 			'user_login'    => $login,
 		);

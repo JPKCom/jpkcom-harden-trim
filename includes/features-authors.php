@@ -31,6 +31,13 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_features'
 			return;
 		}
 
+		// Slug protection: the mode comes from the policy resolver (on multisite the main site decides), not from this site's setting.
+		if ( function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) && 'protected' === jpkcom_harden_trim_author_slug_policy()['mode'] ) {
+			add_filter( 'wp_pre_insert_user_data', 'jpkcom_harden_trim_enforce_slug_on_save', 10, 4 );
+			add_filter( 'rest_request_before_callbacks', 'jpkcom_harden_trim_rest_slug_guard', 10, 3 );
+			add_filter( 'user_search_columns', 'jpkcom_harden_trim_filter_user_search_columns', 10, 3 );
+		}
+
 		if ( 'restricted' === ( $settings['author_archives'] ?? 'core' ) || true === ( $settings['byline_placeholders'] ?? false ) ) {
 			// Priority 0: before redirect_canonical() (10) would 301 ?author=N to the slug, and before the random redirect (100).
 			add_action( 'template_redirect', 'jpkcom_harden_trim_author_archive_gate', 0 );
@@ -549,6 +556,242 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_list_authors_args' 
 		$args['exclude'] = array_values( array_unique( array_merge( jpkcom_harden_trim_id_list( $args['exclude'] ?? array() ), $hidden ) ) );
 
 		return $args;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_slug_reveals_login_text' ) ) {
+
+	/**
+	 * Whether a slug equals or contains a login (not yet a stored user).
+	 *
+	 * Same test as jpkcom_harden_trim_slug_reveals_login(), for a login that
+	 * does not exist yet (a new user).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param string $slug  Candidate slug.
+	 * @param string $login Login as given.
+	 * @return bool
+	 */
+	function jpkcom_harden_trim_slug_reveals_login_text( string $slug, string $login ): bool {
+		$own = sanitize_title( $login );
+
+		return '' !== $own && ( $slug === $own || ( strlen( string: $own ) >= 3 && jpkcom_harden_trim_slug_contains_run( $slug, $own ) ) );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_enforce_slug_on_save' ) ) {
+
+	/**
+	 * `wp_pre_insert_user_data` callback: the backstop for every write path.
+	 *
+	 * Validates the raw `$userdata['user_nicename']` (`$data` already carries
+	 * core's `-2` suffix). A save that does not change the slug is never
+	 * touched. On an update a rule break (or core deriving the login because
+	 * no slug was sent) puts the stored slug back. A new user keeps an
+	 * explicit slug that passes the rules and otherwise gets a random one, or
+	 * core's value when none could be drawn. Placeholders are skipped (their
+	 * own path). Never returns empty data.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $data     Row data about to be stored.
+	 * @param mixed $update   Whether this is an update.
+	 * @param mixed $user_id  The user ID, null for a new user.
+	 * @param mixed $userdata The raw array passed to wp_insert_user().
+	 * @return mixed `$data`, with `user_nicename` possibly replaced.
+	 */
+	function jpkcom_harden_trim_enforce_slug_on_save( mixed $data, mixed $update = false, mixed $user_id = null, mixed $userdata = array() ): mixed {
+		if ( ! is_array( $data ) || array() === $data || ! function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) || 'protected' !== jpkcom_harden_trim_author_slug_policy()['mode'] ) {
+			return $data;
+		}
+
+		$userdata = is_array( $userdata ) ? $userdata : array();
+		$raw      = isset( $userdata['user_nicename'] ) && is_scalar( $userdata['user_nicename'] ) ? (string) $userdata['user_nicename'] : '';
+
+		if ( $update ) {
+			$id = (int) $user_id;
+
+			if ( $id <= 0 || jpkcom_harden_trim_is_placeholder( $id ) ) {
+				return $data;
+			}
+
+			$user = get_userdata( $id );
+
+			if ( ! $user || '' === (string) $user->user_nicename ) {
+				return $data;
+			}
+
+			$stored = (string) $user->user_nicename;
+
+			// No slug sent: core derived one from the login, judged on its result.
+			$candidate = '' !== $raw ? $raw : (string) ( $data['user_nicename'] ?? '' );
+
+			if ( $candidate === $stored || null === jpkcom_harden_trim_slug_violation( $candidate, $user ) ) {
+				return $data;
+			}
+
+			$data['user_nicename'] = $stored;
+
+			return $data;
+		}
+
+		$login = (string) ( $data['user_login'] ?? $userdata['user_login'] ?? '' );
+
+		if ( '' !== $raw && null === jpkcom_harden_trim_slug_violation( $raw, null ) && ! jpkcom_harden_trim_slug_reveals_login_text( $raw, $login ) ) {
+			return $data;
+		}
+
+		$random = jpkcom_harden_trim_random_slug();
+
+		if ( null !== $random ) {
+			$data['user_nicename'] = $random;
+		}
+
+		return $data;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_rest_slug_guard' ) ) {
+
+	/**
+	 * `rest_request_before_callbacks` callback: a clean answer for a bad slug.
+	 *
+	 * Acts on POST, PUT and PATCH of `/wp/v2/users`, `/wp/v2/users/<id>` and
+	 * `/wp/v2/users/me` (matched case-insensitively, as core matches routes)
+	 * that carry a `slug`. A slug equal to the stored one is no change. The
+	 * target is the route ID, or the `id` parameter when one overrides it (the
+	 * controller reads `$request['id']`); `me` is the current user. A
+	 * placeholder target is left alone (own path). A user changing their own
+	 * slug needs self-service, or `manage_options` (on multisite also a super
+	 * admin): otherwise 403 `rest_cannot_edit_slug`. A rule break is a 400
+	 * `rest_invalid_param` naming the rule in `params.slug`. Everything else,
+	 * including an earlier WP_Error, is returned unchanged.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $response Response or error so far.
+	 * @param mixed $handler  Route handler.
+	 * @param mixed $request  The request.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_rest_slug_guard( mixed $response, mixed $handler = null, mixed $request = null ): mixed {
+		if ( is_wp_error( $response ) || ! $request instanceof WP_REST_Request || ! in_array( needle: $request->get_method(), haystack: array( 'POST', 'PUT', 'PATCH' ), strict: true ) ) {
+			return $response;
+		}
+
+		if ( 1 !== preg_match( '@^/wp/v2/users(?:/(\d+|me))?$@i', $request->get_route(), $match ) ) {
+			return $response;
+		}
+
+		$slug = $request->get_param( 'slug' );
+
+		if ( null === $slug || ! function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) ) {
+			return $response;
+		}
+
+		$policy  = jpkcom_harden_trim_author_slug_policy();
+		$current = (int) get_current_user_id();
+		$target  = 0;
+
+		if ( isset( $match[1] ) ) {
+			if ( 'me' === strtolower( $match[1] ) ) {
+				$target = $current;
+			} else {
+				$target = (int) $match[1];
+				$param  = $request->get_param( 'id' );
+
+				// The controller reads $request['id'], which a body or query value overrides.
+				if ( null !== $param && is_scalar( $param ) && ctype_digit( text: (string) $param ) ) {
+					$target = (int) $param;
+				}
+			}
+		}
+
+		$user = null;
+
+		if ( $target > 0 ) {
+			if ( jpkcom_harden_trim_is_placeholder( $target ) ) {
+				return $response;
+			}
+
+			$user = get_userdata( $target );
+
+			if ( ! $user ) {
+				return $response;
+			}
+		}
+
+		if ( null !== $user && is_string( $slug ) && $slug === (string) $user->user_nicename ) {
+			return $response;
+		}
+
+		if ( null !== $user && $target === $current && $current > 0 && true !== $policy['self_service'] && ! current_user_can( 'manage_options' ) && ! ( is_multisite() && is_super_admin( $current ) ) ) {
+			return new WP_Error(
+				'rest_cannot_edit_slug',
+				__( 'You are not allowed to change your author URL.', 'jpkcom-harden-trim' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		$code = null;
+
+		if ( ! is_string( $slug ) ) {
+			$code = 'format';
+		} else {
+			$code = jpkcom_harden_trim_slug_violation( $slug, $user );
+
+			if ( null === $code && null === $user && jpkcom_harden_trim_slug_reveals_login_text( $slug, (string) ( $request->get_param( 'username' ) ?? '' ) ) ) {
+				$code = 'own_login';
+			}
+		}
+
+		if ( null === $code ) {
+			return $response;
+		}
+
+		$message = jpkcom_harden_trim_slug_rule_message( $code );
+
+		return new WP_Error( 'rest_invalid_param', $message, array( 'status' => 400, 'params' => array( 'slug' => $message ) ) );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_filter_user_search_columns' ) ) {
+
+	/**
+	 * `user_search_columns` callback: close the login search oracle.
+	 *
+	 * Without `list_users` the `user_login` column is replaced by `ID`, which
+	 * cannot match a non-numeric term; the list never becomes empty (that
+	 * would build `AND ()`).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $columns Search columns.
+	 * @param mixed $search  Search term.
+	 * @param mixed $query   The user query.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_filter_user_search_columns( mixed $columns, mixed $search = '', mixed $query = null ): mixed {
+		if ( ! is_array( $columns ) || ! in_array( needle: 'user_login', haystack: $columns, strict: true ) || current_user_can( 'list_users' ) ) {
+			return $columns;
+		}
+
+		$out = array();
+
+		foreach ( $columns as $column ) {
+			$column = 'user_login' === $column ? 'ID' : $column;
+
+			if ( ! in_array( needle: $column, haystack: $out, strict: true ) ) {
+				$out[] = $column;
+			}
+		}
+
+		return $out;
 	}
 
 }
