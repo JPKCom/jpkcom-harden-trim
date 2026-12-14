@@ -266,4 +266,50 @@ $pos_form = strpos( $html, 'jpkcom_harden_trim_authors_users' );
 chk( 'user table sits after the main form closes', false !== $end_main && false !== $pos_form && $pos_form > $end_main );
 chk( 'admin_post hook registered', isset( $GLOBALS['jht_hooks']['admin_post_jpkcom_harden_trim_authors_users'] ) );
 
+// Fix round 1: paged query, full set only in restricted mode.
+seed_users();
+$GLOBALS['jht_user_queries']   = array();
+$GLOBALS['jht_get_users_args'] = array();
+render_users();
+$full = array_filter( $GLOBALS['jht_get_users_args'], static fn( array $a ): bool => isset( $a['capability'] ) );
+chk( 'outside restricted: one paged WP_User_Query, no full-set get_users', 1 === count( $GLOBALS['jht_user_queries'] ) && 20 === ( $GLOBALS['jht_user_queries'][0]['number'] ?? 0 ) && array() === $full );
+$GLOBALS['jht_user_queries']   = array();
+$GLOBALS['jht_get_users_args'] = array();
+render_users( array(), array( 'jht_users_s' => 'anna' ) );
+chk( 'search: still a single paged query', 1 === count( $GLOBALS['jht_user_queries'] ) && isset( $GLOBALS['jht_user_queries'][0]['search'] ) );
+$GLOBALS['jht_get_users_args'] = array();
+render_users( array( 'author_archives' => 'restricted', 'author_archive_roles' => array( 'author' ) ) );
+$full = array_filter( $GLOBALS['jht_get_users_args'], static fn( array $a ): bool => isset( $a['capability'] ) );
+chk( 'restricted: the full set is loaded for the public count', 1 === count( $full ) );
+
+// Fix round 1: stale byline mapping (spec 8.2, R13).
+seed_users();
+$cfg( true );
+$GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_byline'] = '777';   // user does not exist
+$GLOBALS['jht_usermeta'][202]['wp_jpkcom_harden_trim_byline'] = '203';   // exists, no marker
+$GLOBALS['jht_usermeta'][203]['wp_jpkcom_harden_trim_byline'] = '204';   // valid
+$warn = jpkcom_harden_trim_authors_warnings( jpkcom_harden_trim_settings() );
+$stale_warn = array_values( array_filter( $warn, static fn( string $w ): bool => str_contains( $w, 'Anna' ) ) );
+chk( 'stale warning names both stale users, not the valid one', 1 === count( $stale_warn ) && str_contains( $stale_warn[0], 'Bernd' ) && ! str_contains( $stale_warn[0], 'Carla' ) );
+$cfg( false );
+chk( 'no stale warning while placeholders are off', array() === array_filter( jpkcom_harden_trim_authors_warnings( jpkcom_harden_trim_settings() ), static fn( string $w ): bool => str_contains( $w, 'Anna' ) ) );
+$cfg( true );
+$GLOBALS['jht_get_users_args'] = array();
+jpkcom_harden_trim_authors_warnings( jpkcom_harden_trim_settings() );
+$meta_q = array_filter( $GLOBALS['jht_get_users_args'], static fn( array $a ): bool => 'wp_jpkcom_harden_trim_byline' === ( $a['meta_key'] ?? '' ) );
+chk( 'stale lookup is one meta query on the blog-prefixed key', 1 === count( $meta_q ) );
+$html = render_users( array( 'byline_placeholders' => true ) );
+chk( 'stale value shown as a selected extra option', 1 === preg_match( '/name="jht_users\[201\]\[byline\]".*?<option value="777" selected="selected">Missing placeholder \(#777\)/s', $html ) );
+chk( 'stale value of an existing non-placeholder too', str_contains( $html, 'Missing placeholder (#203)' ) );
+chk( 'valid mapping gets no extra option', ! str_contains( $html, 'Missing placeholder (#204)' ) );
+
+run_users_handler( array( '201' => array( 'byline' => '777' ), '202' => array( 'byline' => '777' ) ) );
+chk( 'posting the row\'s own stale value back keeps it', '777' === ( $GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_byline'] ?? null ) );
+$notice = $GLOBALS['jht_transients']['jpkcom_harden_trim_notice_7']['value'] ?? array();
+chk( 'only the foreign stale value is rejected', array( 'user:202' ) === ( $notice['rejected'] ?? null ) && '203' === ( $GLOBALS['jht_usermeta'][202]['wp_jpkcom_harden_trim_byline'] ?? null ) );
+run_users_handler( array( '201' => array( 'byline' => '203' ) ) );
+chk( 'another non-placeholder target stays rejected', '777' === ( $GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_byline'] ?? null ) );
+run_users_handler( array( '201' => array( 'byline' => 'self' ) ) );
+chk( 'the stale mapping can still be cleared with self', ! isset( $GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_byline'] ) );
+
 summary();

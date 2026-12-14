@@ -68,6 +68,11 @@ function jht_reset_users(): void {
 	$GLOBALS['jht_next_user_id']    = 100;
 	$GLOBALS['jht_nonmembers']      = array();
 	$GLOBALS['jht_added_to_blog']   = array();
+	$GLOBALS['jht_user_queries']    = array();
+	$GLOBALS['jht_get_users_args']  = array();
+	if ( ! isset( $GLOBALS['wpdb'] ) ) {
+		$GLOBALS['wpdb'] = new JhtWpdbPrefix();
+	}
 }
 
 /**
@@ -182,9 +187,14 @@ if ( ! function_exists( function: 'get_user_option' ) ) {
 	}
 }
 
-if ( ! function_exists( function: 'get_users' ) ) {
-	function get_users( array $args = array() ): array {
-		$GLOBALS['jht_get_users_calls'] = (int) ( $GLOBALS['jht_get_users_calls'] ?? 0 ) + 1;
+if ( ! function_exists( function: 'jht_filter_user_ids' ) ) {
+	/**
+	 * The filtering of get_users() / WP_User_Query, without paging.
+	 *
+	 * @param array<string,mixed> $args Query args.
+	 * @return list<int>
+	 */
+	function jht_filter_user_ids( array $args ): array {
 		$out = array();
 
 		foreach ( $GLOBALS['jht_users'] as $id => $row ) {
@@ -219,6 +229,16 @@ if ( ! function_exists( function: 'get_users' ) ) {
 			$out[] = $id;
 		}
 
+		return $out;
+	}
+}
+
+if ( ! function_exists( function: 'get_users' ) ) {
+	function get_users( array $args = array() ): array {
+		$GLOBALS['jht_get_users_calls']  = (int) ( $GLOBALS['jht_get_users_calls'] ?? 0 ) + 1;
+		$GLOBALS['jht_get_users_args'][] = $args;
+		$out                             = jht_filter_user_ids( $args );
+
 		if ( isset( $args['number'] ) && (int) $args['number'] > 0 ) {
 			$out = array_slice( array: $out, offset: ( max( 1, (int) ( $args['paged'] ?? 1 ) ) - 1 ) * (int) $args['number'], length: (int) $args['number'] );
 		}
@@ -229,6 +249,46 @@ if ( ! function_exists( function: 'get_users' ) ) {
 		}
 
 		return array_map( static fn( int $id ) => new JHT_User( $id, $GLOBALS['jht_users'][ $id ] ), $out );
+	}
+}
+
+if ( ! class_exists( class: 'WP_User_Query' ) ) {
+	/** WP_User_Query stub: number/paged, get_total() counts the unpaged match. */
+	class WP_User_Query {
+		/** @var list<JHT_User> */
+		private array $results = array();
+		private int $total     = 0;
+
+		/** @param array<string,mixed> $args Query args. */
+		public function __construct( array $args = array() ) {
+			$GLOBALS['jht_user_queries'][] = $args;
+			$ids                           = jht_filter_user_ids( $args );
+			$this->total                   = count( $ids );
+
+			if ( isset( $args['number'] ) && (int) $args['number'] > 0 ) {
+				$ids = array_slice( array: $ids, offset: ( max( 1, (int) ( $args['paged'] ?? 1 ) ) - 1 ) * (int) $args['number'], length: (int) $args['number'] );
+			}
+
+			$this->results = array_map( static fn( int $id ) => new JHT_User( $id, $GLOBALS['jht_users'][ $id ] ), $ids );
+		}
+
+		/** @return list<JHT_User> */
+		public function get_results(): array {
+			return $this->results;
+		}
+
+		public function get_total(): int {
+			return $this->total;
+		}
+	}
+}
+
+if ( ! class_exists( class: 'JhtWpdbPrefix' ) ) {
+	/** Minimal $wpdb: the per-site prefix only. */
+	class JhtWpdbPrefix {
+		public function get_blog_prefix(): string {
+			return jht_blog_prefix();
+		}
 	}
 }
 

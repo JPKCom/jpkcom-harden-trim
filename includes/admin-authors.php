@@ -16,6 +16,48 @@ if ( ! defined( constant_name: 'ABSPATH' ) ) {
 	exit;
 }
 
+if ( ! function_exists( function: 'jpkcom_harden_trim_authors_stale_mappings' ) ) {
+
+	/**
+	 * Users of this site whose byline mapping points to nothing usable.
+	 *
+	 * One meta query on this site's blog-prefixed `jpkcom_harden_trim_byline`
+	 * key; only the users that carry a mapping are looked at. A mapping is
+	 * stale when its target no longer exists or no longer carries the
+	 * placeholder marker.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return array<int, string> User ID => stored value.
+	 */
+	function jpkcom_harden_trim_authors_stale_mappings(): array {
+		$prefix = isset( $GLOBALS['wpdb'] ) && is_object( $GLOBALS['wpdb'] ) && method_exists( object_or_class: $GLOBALS['wpdb'], method: 'get_blog_prefix' ) ? (string) $GLOBALS['wpdb']->get_blog_prefix() : '';
+		$ids    = get_users(
+			array(
+				'meta_key' => $prefix . 'jpkcom_harden_trim_byline', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'fields'   => 'ids',
+			)
+		);
+		$stale  = array();
+
+		foreach ( $ids as $raw_id ) {
+			$id    = (int) $raw_id;
+			$value = jpkcom_harden_trim_get_user_flag( $id, 'jpkcom_harden_trim_byline' );
+
+			if ( 1 !== preg_match( '/^[1-9][0-9]{0,9}$/', $value ) ) {
+				continue;
+			}
+
+			if ( ! jpkcom_harden_trim_is_placeholder( (int) $value ) || false === get_userdata( (int) $value ) ) {
+				$stale[ $id ] = $value;
+			}
+		}
+
+		return $stale;
+	}
+
+}
+
 if ( ! function_exists( function: 'jpkcom_harden_trim_authors_warnings' ) ) {
 
 	/**
@@ -49,6 +91,23 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_authors_warnings' ) ) {
 
 		if ( ! empty( $effective['byline_placeholders'] ) && is_string( $structure ) && str_contains( haystack: $structure, needle: '%author%' ) ) {
 			$warnings[] = __( 'The permalink structure contains %author%, so post URLs still carry the real author slug even where a placeholder is shown in the byline.', 'jpkcom-harden-trim' );
+		}
+
+		if ( ! empty( $effective['byline_placeholders'] ) ) {
+			$names = array();
+
+			foreach ( array_keys( jpkcom_harden_trim_authors_stale_mappings() ) as $stale_id ) {
+				$user    = get_userdata( $stale_id );
+				$names[] = false === $user ? '#' . $stale_id : (string) $user->display_name;
+			}
+
+			if ( array() !== $names ) {
+				$warnings[] = sprintf(
+					/* translators: %s: comma-separated display names. */
+					__( 'These users are mapped to a placeholder that no longer exists or is no longer a placeholder, so their posts still show their own name: %s. Choose a new placeholder or "Themself" in the table below.', 'jpkcom-harden-trim' ),
+					implode( ', ', array_slice( array: $names, offset: 0, length: 10 ) )
+				);
+			}
 		}
 
 		return $warnings;
@@ -151,25 +210,28 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_authors_users' ) ) 
 		$restricted   = 'restricted' === ( $effective['author_archives'] ?? 'core' );
 		$byline_on    = true === ( $effective['byline_placeholders'] ?? false );
 
-		$everyone = get_users( $base );
-		$matching = $everyone;
+		$query_args = $base + array(
+			'number'      => $per_page,
+			'paged'       => $page,
+			'count_total' => true,
+		);
 
 		if ( '' !== $search ) {
-			$matching = get_users(
-				array_merge(
-					$base,
-					array(
-						'search'         => '*' . $search . '*',
-						'search_columns' => array( 'user_login', 'user_nicename', 'display_name' ),
-					)
-				)
-			);
+			$query_args['search']         = '*' . $search . '*';
+			$query_args['search_columns'] = array( 'user_login', 'user_nicename', 'display_name' );
 		}
 
-		$total = count( $matching );
+		$query = new WP_User_Query( $query_args );
+		$total = (int) $query->get_total();
 		$pages = max( 1, (int) ceil( $total / $per_page ) );
-		$page  = min( $page, $pages );
-		$rows  = array_slice( array: $matching, offset: ( $page - 1 ) * $per_page, length: $per_page );
+
+		if ( $page > $pages ) {
+			$page                = $pages;
+			$query_args['paged'] = $page;
+			$query               = new WP_User_Query( $query_args );
+		}
+
+		$rows = array_values( array: (array) $query->get_results() );
 
 		echo '<h2 id="jht-authors-users">' . esc_html__( 'Authors: settings per user', 'jpkcom-harden-trim' ) . '</h2>';
 		echo '<p>' . esc_html__( 'These values belong to this site only. "By role" follows the roles chosen above; "public" and "hidden" override them for one user.', 'jpkcom-harden-trim' ) . '</p>';
@@ -177,7 +239,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_authors_users' ) ) 
 		if ( $restricted ) {
 			$public = 0;
 
-			foreach ( $everyone as $user ) {
+			// Only here is the full set needed: the public count covers every listed user, not one page.
+			foreach ( get_users( $base ) as $user ) {
 				if ( $user instanceof WP_User && jpkcom_harden_trim_author_archive_public( $user, $effective ) ) {
 					++$public;
 				}
@@ -245,8 +308,17 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_authors_users' ) ) 
 				echo '<select id="' . esc_attr( $name_for ) . '-byline" name="jht_users[' . $id . '][byline]">';
 				echo '<option value="self"' . ( '' === $byline || 'self' === $byline ? ' selected="selected"' : '' ) . '>' . esc_html__( 'Themself', 'jpkcom-harden-trim' ) . '</option>';
 
+				$known = array();
+
 				foreach ( $placeholders as $placeholder ) {
+					$known[] = (string) $placeholder->ID;
 					echo '<option value="' . (int) $placeholder->ID . '"' . ( (string) $placeholder->ID === $byline ? ' selected="selected"' : '' ) . '>' . esc_html( (string) $placeholder->display_name ) . '</option>';
+				}
+
+				// A stale mapping stays visible and selected, so saving the page does not silently drop it.
+				if ( 1 === preg_match( '/^[1-9][0-9]{0,9}$/', $byline ) && ! in_array( needle: $byline, haystack: $known, strict: true ) ) {
+					/* translators: %d: ID of the user the mapping points to. */
+					echo '<option value="' . esc_attr( $byline ) . '" selected="selected">' . esc_html( sprintf( __( 'Missing placeholder (#%d)', 'jpkcom-harden-trim' ), (int) $byline ) ) . '</option>';
 				}
 
 				echo '</select></td>';
@@ -347,6 +419,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_authors_users' ) ) 
 
 					jpkcom_harden_trim_set_user_flag( $id, 'jpkcom_harden_trim_byline', (string) $placeholder_id );
 					$changed[] = 'user:' . $id;
+				} elseif ( 1 === preg_match( '/^[1-9][0-9]{0,9}$/', $value ) && jpkcom_harden_trim_get_user_flag( $id, 'jpkcom_harden_trim_byline' ) === $value ) {
+					// The row's own stale mapping posted back unchanged (see the table): keep it, write nothing.
+					continue;
 				} else {
 					$rejected[] = 'user:' . $id;
 				}
