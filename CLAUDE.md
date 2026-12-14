@@ -464,6 +464,16 @@ in the head either (final fix wave L-1/L-2, found live on 7.2 with Rank Math
   `null` hid nothing from them. The `get_head` route and the archive gate keep
   the archive audience (an editor without `manage_options` gets the 404 there):
   they answer for the public page, the user fields for the REST user object.
+  **Not covered, by design** (spec rule 11, `author_link` URLs stay): a post's
+  own head. Yoast's schema of a post sets the `Person` url to
+  `get_author_posts_url()` unless its author archives are off
+  (`src/generators/schema/author.php:56-60`, `user-helper.php:55-57`), so the
+  post's `yoast_head` / `yoast_head_json` and its front-end page name a hidden
+  author and link the archive URL that answers 404 (live check after the open
+  items, restricted mode: Person "QA Hiddenperson" with `/author/<slug>/` for
+  every audience). In restricted mode the name is the public byline; for a
+  mapped author the byline rewrite puts the placeholder there instead
+  (measured anonymously: neither the real name nor the real slug).
   `null` is Yoast's own answer for a user it has no head for (`for_author()`
   falls back to `for_404()`, `render_object()` returns null on a 404,
   `yoast-head-rest-field.php:158-162`, `:209-212`). A field `_fields` left out
