@@ -6,8 +6,8 @@
  * Storage: $GLOBALS['jht_users'] (id => row with user_login, user_nicename,
  * display_name, user_email, user_pass, first_name, last_name, nickname,
  * description, roles) and $GLOBALS['jht_usermeta'] (id => key => value; the
- * per-site user options live under "wp_{blog}_" + name, blog = the current
- * stub blog id). Only as faithful to core as the tests need.
+ * per-site user options live under "wp_" + name for blog 1 and single
+ * site, "wp_{blog}_" + name for other blogs). Only as faithful to core as the tests need.
  *
  * Capabilities: current_user_can() reads $GLOBALS['jht_caps'] (capability =>
  * bool); user_can() reads $GLOBALS['jht_user_caps'][ id ] when set, else the
@@ -104,7 +104,9 @@ function jht_add_user( array $row ): int {
  * @return string
  */
 function jht_blog_prefix(): string {
-	return 'wp_' . (int) ( $GLOBALS['jht_state']['blog_id'] ?? 1 ) . '_';
+	// Core: the bare base prefix on a single site and for blog 1, wp_{id}_ for other blogs (class-wpdb.php).
+	$blog = (int) ( $GLOBALS['jht_state']['blog_id'] ?? 1 );
+	return $blog > 1 ? 'wp_' . $blog . '_' : 'wp_';
 }
 
 // Read stubs.
@@ -162,7 +164,11 @@ if ( ! function_exists( function: 'get_user_meta' ) ) {
 if ( ! function_exists( function: 'get_user_option' ) ) {
 	function get_user_option( string $option, $user = 0 ) {
 		$user_id = is_object( $user ) ? (int) $user->ID : (int) $user;
-		$meta    = $GLOBALS['jht_usermeta'][ $user_id ] ?? array();
+		// Core: an empty user means the current user (user.php get_user_option()).
+		if ( empty( $user_id ) ) {
+			$user_id = (int) ( $GLOBALS['jht_user_id'] ?? 0 );
+		}
+		$meta = $GLOBALS['jht_usermeta'][ $user_id ] ?? array();
 
 		foreach ( array( jht_blog_prefix() . $option, $option ) as $key ) {
 			if ( array_key_exists( key: $key, array: $meta ) ) {
@@ -198,7 +204,8 @@ if ( ! function_exists( function: 'get_users' ) ) {
 		}
 
 		if ( 'ids' === ( $args['fields'] ?? 'all' ) ) {
-			return $out;
+			// Core's get_col() returns numeric strings.
+			return array_map( 'strval', $out );
 		}
 
 		return array_map( static fn( int $id ) => new JHT_User( $id, $GLOBALS['jht_users'][ $id ] ), $out );
@@ -283,7 +290,8 @@ if ( ! function_exists( function: 'wp_insert_user' ) ) {
 		}
 
 		$data = array(
-			'user_pass'     => (string) ( $userdata['user_pass'] ?? '' ),
+			// Core hashes before wp_pre_insert_user_data; only a filter can store a raw value.
+			'user_pass'     => 'hashed:' . (string) ( $userdata['user_pass'] ?? '' ),
 			'user_email'    => (string) ( $userdata['user_email'] ?? '' ),
 			'user_nicename' => (string) ( $userdata['user_nicename'] ?? sanitize_title( $login ) ),
 			'display_name'  => (string) ( $userdata['display_name'] ?? $login ),
@@ -327,9 +335,13 @@ if ( ! function_exists( function: 'wp_update_user' ) ) {
 			return new WP_Error( 'invalid_user_id', 'Invalid user ID.' );
 		}
 
-		$data = array();
-		foreach ( array( 'user_pass', 'user_email', 'user_nicename', 'display_name', 'user_login' ) as $column ) {
-			$data[ $column ] = array_key_exists( key: $column, array: $userdata ) ? (string) $userdata[ $column ] : $GLOBALS['jht_users'][ $id ][ $column ];
+		// Core merges the stored row with the caller's data (wp_update_user) and
+		// passes that merged array on; user_login is part of an insert only.
+		$old      = get_userdata( $id );
+		$userdata = array_merge( array_diff_key( $GLOBALS['jht_users'][ $id ], array( 'roles' => 1 ) ), $userdata );
+		$data     = array();
+		foreach ( array( 'user_pass', 'user_email', 'user_nicename', 'display_name' ) as $column ) {
+			$data[ $column ] = (string) $userdata[ $column ];
 		}
 
 		$filtered = apply_filters( 'wp_pre_insert_user_data', $data, true, $id, $userdata );
@@ -338,15 +350,13 @@ if ( ! function_exists( function: 'wp_update_user' ) ) {
 		$GLOBALS['jht_users'][ $id ] = array_merge( $GLOBALS['jht_users'][ $id ], $data );
 
 		foreach ( array( 'first_name', 'last_name', 'nickname', 'description' ) as $field ) {
-			if ( array_key_exists( key: $field, array: $userdata ) ) {
-				$GLOBALS['jht_users'][ $id ][ $field ] = (string) $userdata[ $field ];
-			}
+			$GLOBALS['jht_users'][ $id ][ $field ] = (string) $userdata[ $field ];
 		}
 		if ( array_key_exists( key: 'role', array: $userdata ) ) {
 			$GLOBALS['jht_users'][ $id ]['roles'] = '' === $userdata['role'] ? array() : array( (string) $userdata['role'] );
 		}
 
-		do_action( 'profile_update', $id, $userdata );
+		do_action( 'profile_update', $id, $old, $userdata );
 
 		return $id;
 	}

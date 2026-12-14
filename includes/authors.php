@@ -117,6 +117,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_get_user_flag' ) ) {
 	 * @return string The value, or '' when absent.
 	 */
 	function jpkcom_harden_trim_get_user_flag( int $user_id, string $name ): string {
+		// get_user_option() maps an empty user to the CURRENT user; never read the viewer's flag.
+		if ( $user_id <= 0 ) {
+			return '';
+		}
+
 		$value = get_user_option( $name, $user_id );
 
 		return is_scalar( $value ) && false !== $value ? (string) $value : '';
@@ -137,6 +142,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_set_user_flag' ) ) {
 	 * @return void
 	 */
 	function jpkcom_harden_trim_set_user_flag( int $user_id, string $name, string $value ): void {
+		if ( $user_id <= 0 ) {
+			return;
+		}
+
 		if ( '' === $value ) {
 			delete_user_option( $user_id, $name );
 			return;

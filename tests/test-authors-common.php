@@ -73,14 +73,16 @@ $uid = jht_add_user( array( 'user_login' => 'anna' ) );
 chk( 'flag absent reads as empty', '' === jpkcom_harden_trim_get_user_flag( $uid, 'jpkcom_harden_trim_author_archive' ) );
 jpkcom_harden_trim_set_user_flag( $uid, 'jpkcom_harden_trim_author_archive', 'hidden' );
 chk( 'flag round trip', 'hidden' === jpkcom_harden_trim_get_user_flag( $uid, 'jpkcom_harden_trim_author_archive' ) );
-chk( 'flag is stored blog-prefixed', 'hidden' === ( $GLOBALS['jht_usermeta'][ $uid ]['wp_1_jpkcom_harden_trim_author_archive'] ?? null ) );
+chk( 'flag is stored blog-prefixed', 'hidden' === ( $GLOBALS['jht_usermeta'][ $uid ]['wp_jpkcom_harden_trim_author_archive'] ?? null ) );
+chk( 'flag of user 0 is never the current visitor\'s', ( function () use ( $uid ) { $GLOBALS['jht_user_id'] = $uid; $r = '' === jpkcom_harden_trim_get_user_flag( 0, 'jpkcom_harden_trim_author_archive' ) && 'hidden' === get_user_option( 'jpkcom_harden_trim_author_archive', 0 ); jpkcom_harden_trim_set_user_flag( 0, 'jpkcom_harden_trim_author_archive', 'x' ); return $r && 'hidden' === jpkcom_harden_trim_get_user_flag( $uid, 'jpkcom_harden_trim_author_archive' ); } )() );
 jht_switch_site( 2 );
 chk( 'flag absent on another site', '' === jpkcom_harden_trim_get_user_flag( $uid, 'jpkcom_harden_trim_author_archive' ) );
 jpkcom_harden_trim_set_user_flag( $uid, 'jpkcom_harden_trim_author_archive', 'public' );
+chk( 'flag on site 2 is stored as wp_2_', 'public' === ( $GLOBALS['jht_usermeta'][ $uid ]['wp_2_jpkcom_harden_trim_author_archive'] ?? null ) );
 jht_switch_site( 1 );
 chk( 'flag of site 1 untouched by site 2', 'hidden' === jpkcom_harden_trim_get_user_flag( $uid, 'jpkcom_harden_trim_author_archive' ) );
 jpkcom_harden_trim_set_user_flag( $uid, 'jpkcom_harden_trim_author_archive', '' );
-chk( 'an empty value deletes the flag', '' === jpkcom_harden_trim_get_user_flag( $uid, 'jpkcom_harden_trim_author_archive' ) && ! array_key_exists( key: 'wp_1_jpkcom_harden_trim_author_archive', array: $GLOBALS['jht_usermeta'][ $uid ] ) );
+chk( 'an empty value deletes the flag', '' === jpkcom_harden_trim_get_user_flag( $uid, 'jpkcom_harden_trim_author_archive' ) && ! array_key_exists( key: 'wp_jpkcom_harden_trim_author_archive', array: $GLOBALS['jht_usermeta'][ $uid ] ) );
 
 // Placeholder marker.
 chk( 'unmarked user is no placeholder', false === jpkcom_harden_trim_is_placeholder( $uid ) );
@@ -96,7 +98,7 @@ chk( 'stub: get_user_by id, slug and login', get_user_by( 'id', $a )->user_login
 chk( 'stub: get_userdata carries roles and fields', array( 'author' ) === get_userdata( $a )->roles && 'bobby' === get_userdata( $a )->user_nicename );
 chk( 'stub: username_exists', $a === username_exists( 'bob' ) && null === username_exists( 'nobody' ) );
 update_user_meta( $a, 'k', 'v' );
-chk( 'stub: get_users include, exclude, meta, fields', array( $a ) === get_users( array( 'include' => array( $a ), 'fields' => 'ids' ) ) && array( $uid ) === get_users( array( 'exclude' => array( $a ), 'fields' => 'ids' ) ) && array( $a ) === get_users( array( 'meta_key' => 'k', 'meta_value' => 'v', 'fields' => 'ids' ) ) && array() === get_users( array( 'meta_key' => 'k', 'meta_value' => 'x', 'fields' => 'ids' ) ) && $a === get_users( array( 'include' => array( $a ) ) )[0]->ID );
+chk( 'stub: get_users include, exclude, meta, fields', array( (string) $a ) === get_users( array( 'include' => array( $a ), 'fields' => 'ids' ) ) && array( (string) $uid ) === get_users( array( 'exclude' => array( $a ), 'fields' => 'ids' ) ) && array( (string) $a ) === get_users( array( 'meta_key' => 'k', 'meta_value' => 'v', 'fields' => 'ids' ) ) && array() === get_users( array( 'meta_key' => 'k', 'meta_value' => 'x', 'fields' => 'ids' ) ) && $a === get_users( array( 'include' => array( $a ) ) )[0]->ID );
 $GLOBALS['jht_post_counts'][ $a ] = 4;
 chk( 'stub: count_user_posts', '4' === count_user_posts( $a ) && '0' === count_user_posts( $uid ) );
 $GLOBALS['jht_caps']               = array( 'list_users' => true );
@@ -108,6 +110,7 @@ add_filter(
 	'wp_pre_insert_user_data',
 	static function ( $data, $update, $id, $userdata ) use ( &$seen ) {
 		$seen[]               = array( $update, $id, $userdata['ID'] ?? null );
+		$GLOBALS['jht_seen_data'][] = array( 'data' => $data, 'userdata' => $userdata );
 		$data['user_nicename'] = 'filtered-' . $data['user_nicename'];
 		return $data;
 	},
@@ -115,10 +118,15 @@ add_filter(
 	4
 );
 $res = wp_update_user( array( 'ID' => $a, 'display_name' => 'Bob B' ) );
-chk( 'stub: wp_update_user applies wp_pre_insert_user_data with 4 args and keeps the result', $a === $res && array( array( true, $a, $a ) ) === $seen && 'filtered-bobby' === $GLOBALS['jht_users'][ $a ]['user_nicename'] && 'Bob B' === $GLOBALS['jht_users'][ $a ]['display_name'] );
+chk( 'stub: wp_update_user applies wp_pre_insert_user_data with 4 args and keeps the result', $a === $res && array( true, $a, $a ) === $seen[0] && 'bob' === $GLOBALS['jht_seen_data'][0]['userdata']['user_login'] && 'bobby' === $GLOBALS['jht_seen_data'][0]['userdata']['user_nicename'] && ! array_key_exists( key: 'user_login', array: $GLOBALS['jht_seen_data'][0]['data'] ) && 'filtered-bobby' === $GLOBALS['jht_users'][ $a ]['user_nicename'] && 'Bob B' === $GLOBALS['jht_users'][ $a ]['display_name'] );
 $new = wp_insert_user( array( 'user_login' => 'cy', 'user_pass' => '*', 'role' => '', 'user_email' => '' ) );
-chk( 'stub: wp_insert_user applies the filter as an insert, stores a raw pass and an empty role', is_int( $new ) && array( false, null, null ) === $seen[1] && '*' === $GLOBALS['jht_users'][ $new ]['user_pass'] && array() === $GLOBALS['jht_users'][ $new ]['roles'] );
+chk( 'stub: wp_insert_user applies the filter as an insert, hashes the pass before the filter and stores an empty role', is_int( $new ) && array( false, null, null ) === $seen[1] && 'hashed:*' === $GLOBALS['jht_seen_data'][1]['data']['user_pass'] && 'hashed:*' === $GLOBALS['jht_users'][ $new ]['user_pass'] && array() === $GLOBALS['jht_users'][ $new ]['roles'] );
 chk( 'stub: wp_insert_user refuses a duplicate login', wp_insert_user( array( 'user_login' => 'cy' ) ) instanceof WP_Error );
+$pu = array();
+add_action( 'profile_update', static function ( $id, $old, $ud ) use ( &$pu ) { $pu = array( $id, $old->display_name, $ud['display_name'] ); }, 10, 3 );
+wp_update_user( array( 'ID' => $a, 'display_name' => 'Bob C' ) );
+chk( 'stub: profile_update gets the old user object and the merged data', array( $a, 'Bob B', 'Bob C' ) === $pu );
+chk( 'stub: get_users fields=ids returns numeric strings', array( (string) $a ) === get_users( array( 'include' => array( $a ), 'fields' => 'ids' ) ) );
 wp_delete_user( $new );
 chk( 'stub: wp_delete_user removes user and meta and logs it', false === get_userdata( $new ) && array( $new ) === $GLOBALS['jht_deleted_users'] );
 chk( 'stub: sanitize_title and sanitize_user', 'hello-world' === sanitize_title( 'Hello World!' ) && 'ab c' === sanitize_user( 'ab  c<b>', true ) );
