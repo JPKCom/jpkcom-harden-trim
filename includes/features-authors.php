@@ -755,7 +755,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rest_slug_guard' ) ) {
 		if ( ! $allowed ) {
 			return new WP_Error(
 				'rest_cannot_edit_slug',
-				__( 'You are not allowed to change your author URL.', 'jpkcom-harden-trim' ),
+				__( 'You are not allowed to change this author URL.', 'jpkcom-harden-trim' ),
 				array( 'status' => 403 )
 			);
 		}
@@ -776,7 +776,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_rest_slug_guard' ) ) {
 			return $response;
 		}
 
-		$message = jpkcom_harden_trim_slug_rule_message( $code );
+		$message = jpkcom_harden_trim_slug_rule_message_for( $code, $current );
 
 		return new WP_Error( 'rest_invalid_param', $message, array( 'status' => 400, 'params' => array( 'slug' => $message ) ) );
 	}

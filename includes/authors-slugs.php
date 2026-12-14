@@ -163,6 +163,37 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_slug_rule_message' ) ) {
 
 }
 
+if ( ! function_exists( function: 'jpkcom_harden_trim_slug_rule_message_for' ) ) {
+
+	/**
+	 * The rule message a given caller may see.
+	 *
+	 * A caller who cannot list users (on multisite: who is not a super admin)
+	 * must not learn by exact guess whether a candidate is a login: `login`,
+	 * `own_login` and `taken` all become one generic message, so a login guess
+	 * looks like a public slug already in use. Other codes and privileged
+	 * callers keep the specific message.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param string $code      Rule code from jpkcom_harden_trim_slug_violation().
+	 * @param int    $caller_id The user who submitted the slug.
+	 * @return string
+	 */
+	function jpkcom_harden_trim_slug_rule_message_for( string $code, int $caller_id ): string {
+		if ( in_array( needle: $code, haystack: array( 'login', 'own_login', 'taken' ), strict: true ) ) {
+			$privileged = is_multisite() ? is_super_admin( $caller_id ) : user_can( $caller_id, 'list_users' );
+
+			if ( ! $privileged ) {
+				return __( 'This author URL is not available.', 'jpkcom-harden-trim' );
+			}
+		}
+
+		return jpkcom_harden_trim_slug_rule_message( $code );
+	}
+
+}
+
 if ( ! function_exists( function: 'jpkcom_harden_trim_slug_reveals_login' ) ) {
 
 	/**

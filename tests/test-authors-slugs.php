@@ -348,9 +348,9 @@ $GLOBALS['jht_user_id'] = $sub;
 $GLOBALS['jht_caps']    = array( 'edit_user' => true );
 $err = $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'sub-user' ) ) );
 chk( 'rest: self-update to the own login: 400 rest_invalid_param', 'rest_invalid_param' === $sl_code( $err ) && 400 === ( $err->get_error_data()['status'] ?? 0 ) );
-chk( 'rest: the error names the login rule in params.slug and as message', jpkcom_harden_trim_slug_rule_message( 'login' ) === ( $err->get_error_data()['params']['slug'] ?? '' ) && jpkcom_harden_trim_slug_rule_message( 'login' ) === $err->get_error_message() );
+chk( 'rest: the error carries the caller-visible message in params.slug and as message', jpkcom_harden_trim_slug_rule_message_for( 'login', $sub ) === ( $err->get_error_data()['params']['slug'] ?? '' ) && jpkcom_harden_trim_slug_rule_message_for( 'login', $sub ) === $err->get_error_message() );
 $err = $guard( $sl_rest( 'PUT', '/wp/v2/users/' . $sub, array( 'slug' => 'the-sub-user-x' ) ) );
-chk( 'rest: a slug containing the own login: 400 with the own_login message', 'rest_invalid_param' === $sl_code( $err ) && jpkcom_harden_trim_slug_rule_message( 'own_login' ) === $err->get_error_message() );
+chk( 'rest: a slug containing the own login: 400 with the own_login message', 'rest_invalid_param' === $sl_code( $err ) && jpkcom_harden_trim_slug_rule_message_for( 'own_login', $sub ) === $err->get_error_message() );
 chk( 'rest: a good slug passes (response unchanged)', $sl_pass === $guard( $sl_rest( 'PATCH', '/wp/v2/users/me', array( 'slug' => 'nice-author-name' ) ) ) );
 chk( 'rest: /me resolves to the current user (own_login uses the current user)', 'rest_invalid_param' === $sl_code( $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'a-sub-user' ) ) ) ) );
 chk( 'rest: route match is case-insensitive', 'rest_invalid_param' === $sl_code( $guard( $sl_rest( 'POST', '/WP/V2/Users/ME', array( 'slug' => 'sub-user' ) ) ) ) );
@@ -361,6 +361,21 @@ chk( 'rest: no slug param untouched', $sl_pass === $guard( $sl_rest( 'POST', '/w
 $earlier = new WP_Error( 'x', 'early' );
 chk( 'rest: an earlier WP_Error comes back unchanged', $earlier === jpkcom_harden_trim_rest_slug_guard( $earlier, array(), $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'sub-user' ) ) ) );
 chk( 'rest: an unchanged slug is no change (no rule check)', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'xyz-sub' ) ) ) );
+
+// R17: a login guess is indistinguishable from a public slug already in use for callers without list_users.
+$gen = jpkcom_harden_trim_slug_rule_message_for( 'login', $sub );
+jht_add_user( array( 'user_login' => 'pubguess', 'user_nicename' => 'pubguess-slug' ) );
+jht_add_user( array( 'user_login' => 'loginguess', 'user_nicename' => 'someone-else-1' ) );
+$e_login = $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'loginguess' ) ) );
+$e_taken = $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'pubguess-slug' ) ) );
+chk( 'R17: a subscriber guessing a login gets the generic message', $e_login instanceof WP_Error && 'This author URL is not available.' === $e_login->get_error_message() );
+chk( 'R17: login guess and taken slug answer identically (message and params.slug)', $e_login instanceof WP_Error && $e_taken instanceof WP_Error && $e_login->get_error_message() === $e_taken->get_error_message() && $e_login->get_error_data() === $e_taken->get_error_data() );
+chk( 'R17: the own login too (own_login) is generic', 'This author URL is not available.' === jpkcom_harden_trim_slug_rule_message_for( 'own_login', $sub ) );
+chk( 'R17: other codes keep the specific message for a subscriber', jpkcom_harden_trim_slug_rule_message( 'format' ) === jpkcom_harden_trim_slug_rule_message_for( 'format', $sub ) && jpkcom_harden_trim_slug_rule_message( 'reserved' ) === jpkcom_harden_trim_slug_rule_message_for( 'reserved', $sub ) );
+$GLOBALS['jht_caps'] = array( 'edit_user' => true, 'list_users' => true );
+$e_admin = $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'loginguess' ) ) );
+chk( 'R17: a caller with list_users still gets the specific login message', $e_admin instanceof WP_Error && jpkcom_harden_trim_slug_rule_message( 'login' ) === $e_admin->get_error_message() );
+$GLOBALS['jht_caps'] = array( 'edit_user' => true );
 
 // No login oracle before authorisation (core runs this filter before permission_callback).
 $jd_login = jht_add_user( array( 'user_login' => 'admin', 'user_nicename' => 'redaktion-x', 'roles' => array( 'administrator' ) ) );
@@ -395,7 +410,7 @@ $oth = $sl_user( 'other-user', 'abc-other' );
 $GLOBALS['jht_user_id'] = $sub;
 $GLOBALS['jht_caps']    = array( 'edit_user' => true );
 $err = $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'fine-name' ) ) );
-chk( 'rest: subscriber, self-service off: 403 rest_cannot_edit_slug', 'rest_cannot_edit_slug' === $sl_code( $err ) && 403 === ( $err->get_error_data()['status'] ?? 0 ) );
+chk( 'rest: subscriber, self-service off: 403 rest_cannot_edit_slug with the neutral text', 'rest_cannot_edit_slug' === $sl_code( $err ) && 'You are not allowed to change this author URL.' === $err->get_error_message() && 403 === ( $err->get_error_data()['status'] ?? 0 ) );
 chk( 'rest: the numeric own route is a self-change too', 'rest_cannot_edit_slug' === $sl_code( $guard( $sl_rest( 'POST', '/wp/v2/users/' . $sub, array( 'slug' => 'fine-name' ) ) ) ) );
 chk( 'rest: an unchanged slug is fine with self-service off', $sl_pass === $guard( $sl_rest( 'POST', '/wp/v2/users/me', array( 'slug' => 'xyz-sub' ) ) ) );
 chk( 'rest: the id parameter overriding the route id still hits the self-change check', 'rest_cannot_edit_slug' === $sl_code( $guard( new WP_REST_Request( 'POST', '/wp/v2/users/' . $oth, array(), array( 'slug' => 'fine-name', 'id' => (string) $sub ) ) ) ) );
