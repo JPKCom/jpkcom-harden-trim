@@ -49,6 +49,10 @@ if ( ! class_exists( class: 'WP_Query' ) ) {
 			$this->is_feed         = $is_feed;
 		}
 
+		public function get_queried_object(): mixed {
+			return $this->queried_object;
+		}
+
 		public function is_embed(): bool {
 			return $this->is_embed;
 		}

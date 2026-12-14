@@ -1,0 +1,223 @@
+<?php
+/**
+ * Tests for the author archive decision and the template_redirect gate
+ * (includes/authors.php, includes/features-authors.php).
+ *
+ * @package JPKCom_Harden_Trim
+ * @since 1.3.0
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/stubs-users.php';
+require_once __DIR__ . '/stubs-query.php';
+
+$root = dirname( path: __DIR__ );
+
+if ( ! defined( constant_name: 'JPKCOM_HARDEN_TRIM_URL' ) ) {
+	define( constant_name: 'JPKCOM_HARDEN_TRIM_URL', value: 'https://example.test/wp-content/plugins/jpkcom-harden-trim/' );
+}
+
+foreach ( array( 'settings-schema', 'settings-store', 'features', 'authors', 'features-authors' ) as $jht_module ) {
+	require_once $root . '/includes/' . $jht_module . '.php';
+}
+
+if ( ! function_exists( function: 'status_header' ) ) {
+	function status_header( int $code, string $description = '' ): void {
+		$GLOBALS['jht_status'] = $code;
+	}
+}
+
+if ( ! function_exists( function: 'nocache_headers' ) ) {
+	function nocache_headers(): void {
+		$GLOBALS['jht_nocache'] = true;
+	}
+}
+
+if ( ! function_exists( function: 'get_current_user_id' ) ) {
+	function get_current_user_id(): int {
+		return (int) ( $GLOBALS['jht_user_id'] ?? 0 );
+	}
+}
+
+/**
+ * Fresh state with the given settings stored.
+ *
+ * @param array<string,mixed> $settings Overrides.
+ * @return array<string,mixed> The effective settings.
+ */
+function jht_au_setup( array $settings = array() ): array {
+	jht_reset_wp();
+	jht_reset_users();
+	$GLOBALS['jht_caps']    = array();
+	$GLOBALS['jht_user_id'] = 0;
+	$GLOBALS['jht_options'][ jpkcom_harden_trim_option_name() ] = array(
+		'schema'   => 1,
+		'updated'  => '',
+		'settings' => array_merge( jpkcom_harden_trim_defaults(), $settings ),
+	);
+	jpkcom_harden_trim_settings_reset_cache();
+
+	return jpkcom_harden_trim_settings();
+}
+
+/**
+ * Run the gate on a request.
+ *
+ * @param array<string,mixed> $vars  Parsed request.
+ * @param array<string,mixed> $flags Query flags.
+ * @param WP_User|null        $obj   Queried object.
+ * @return WP_Query
+ */
+function jht_au_gate( array $vars, array $flags = array(), ?WP_User $obj = null ): WP_Query {
+	unset( $GLOBALS['jht_status'], $GLOBALS['jht_nocache'] );
+	$GLOBALS['wp']       = (object) array( 'query_vars' => $vars );
+	$GLOBALS['wp_query'] = jht_query_with_posts( $flags );
+	if ( null !== $obj ) {
+		$GLOBALS['wp_query']->queried_object    = $obj;
+		$GLOBALS['wp_query']->queried_object_id = $obj->ID;
+	}
+	jpkcom_harden_trim_author_archive_gate();
+
+	return $GLOBALS['wp_query'];
+}
+
+$restricted = array( 'author_archives' => 'restricted' );
+
+// Decision.
+$s      = jht_au_setup();
+$author = jht_add_user( array( 'user_login' => 'anna', 'roles' => array( 'author' ) ) );
+$u      = get_userdata( $author );
+chk( 'core mode, no placeholders: always public', true === jpkcom_harden_trim_author_archive_public( $u, $s ) );
+
+$s = jht_au_setup( $restricted + array( 'author_archive_roles' => array( 'author' ) ) );
+$author = jht_add_user( array( 'user_login' => 'anna', 'roles' => array( 'author' ) ) );
+$u = get_userdata( $author );
+chk( 'restricted, role listed: public', true === jpkcom_harden_trim_author_archive_public( $u, $s ) );
+
+$s = jht_au_setup( $restricted );
+$author = jht_add_user( array( 'user_login' => 'anna', 'roles' => array( 'author' ) ) );
+$u = get_userdata( $author );
+chk( 'restricted, empty roles: hidden', false === jpkcom_harden_trim_author_archive_public( $u, $s ) );
+
+jpkcom_harden_trim_set_user_flag( $author, 'jpkcom_harden_trim_author_archive', 'public' );
+chk( 'override public beats role list', true === jpkcom_harden_trim_author_archive_public( $u, $s ) );
+
+$s2 = jht_au_setup( $restricted + array( 'author_archive_roles' => array( 'author' ) ) );
+$author = jht_add_user( array( 'user_login' => 'anna', 'roles' => array( 'author' ) ) );
+$u = get_userdata( $author );
+jpkcom_harden_trim_set_user_flag( $author, 'jpkcom_harden_trim_author_archive', 'hidden' );
+chk( 'override hidden beats role list', false === jpkcom_harden_trim_author_archive_public( $u, $s2 ) );
+jpkcom_harden_trim_set_user_flag( $author, 'jpkcom_harden_trim_author_archive', 'bogus' );
+chk( 'unknown override value is ignored', true === jpkcom_harden_trim_author_archive_public( $u, $s2 ) );
+
+$s = jht_au_setup( $restricted + array( 'author_archive_roles' => array( 'administrator' ) ) );
+$sa = jht_add_user( array( 'user_login' => 'root', 'roles' => array() ) );
+$GLOBALS['jht_state']['multisite'] = true;
+$GLOBALS['jht_state']['super_admins'] = array( $sa );
+$sau = get_userdata( $sa );
+chk( 'super admin counts as administrator on multisite', true === jpkcom_harden_trim_author_archive_public( $sau, $s ) );
+$GLOBALS['jht_state']['multisite'] = false;
+chk( 'single site: the same user without roles is hidden', false === jpkcom_harden_trim_author_archive_public( $sau, $s ) );
+
+// Placeholders.
+$s = jht_au_setup( array( 'byline_placeholders' => true ) );
+$real = jht_add_user( array( 'user_login' => 'real', 'roles' => array( 'author' ) ) );
+$ph   = jht_add_user( array( 'user_login' => 'redaktion', 'roles' => array() ) );
+update_user_meta( $ph, 'jpkcom_harden_trim_placeholder', '1' );
+$ru = get_userdata( $real );
+$pu = get_userdata( $ph );
+chk( 'byline_for: not mapped is 0', 0 === jpkcom_harden_trim_byline_for( $real ) );
+jpkcom_harden_trim_set_user_flag( $real, 'jpkcom_harden_trim_byline', (string) $ph );
+chk( 'byline_for: string ID compared as int', $ph === jpkcom_harden_trim_byline_for( $real ) );
+chk( 'mapped real author hidden even in core mode with placeholders on', false === jpkcom_harden_trim_author_archive_public( $ru, $s ) );
+chk( 'placeholder without page flag hidden', false === jpkcom_harden_trim_author_archive_public( $pu, $s ) );
+jpkcom_harden_trim_set_user_flag( $ph, 'jpkcom_harden_trim_placeholder_page', '1' );
+chk( 'placeholder with page flag public', true === jpkcom_harden_trim_author_archive_public( $pu, $s ) );
+jpkcom_harden_trim_set_user_flag( $real, 'jpkcom_harden_trim_byline', '99999' );
+chk( 'byline_for: mapped ID that is no placeholder is 0', 0 === jpkcom_harden_trim_byline_for( $real ) );
+chk( 'unmapped real author public again in core mode', true === jpkcom_harden_trim_author_archive_public( $ru, $s ) );
+jpkcom_harden_trim_set_user_flag( $real, 'jpkcom_harden_trim_byline', (string) $ph );
+chk( 'byline_for: 0 for a user that is gone', 0 === jpkcom_harden_trim_byline_for( 4242 ) );
+$off = jht_au_setup( array( 'byline_placeholders' => false ) );
+chk( 'byline_for: 0 when placeholders are off', 0 === jpkcom_harden_trim_byline_for( $real ) );
+
+// Restricted with a public role: rule 2 still hides the mapped author.
+$s = jht_au_setup( $restricted + array( 'byline_placeholders' => true, 'author_archive_roles' => array( 'author' ) ) );
+$real = jht_add_user( array( 'user_login' => 'real', 'roles' => array( 'author' ) ) );
+$ph   = jht_add_user( array( 'user_login' => 'redaktion', 'roles' => array( 'author' ) ) );
+update_user_meta( $ph, 'jpkcom_harden_trim_placeholder', '1' );
+jpkcom_harden_trim_set_user_flag( $real, 'jpkcom_harden_trim_byline', (string) $ph );
+chk( 'restricted: mapped author hidden although the role is listed', false === jpkcom_harden_trim_author_archive_public( get_userdata( $real ), $s ) );
+chk( 'restricted: placeholder hidden without page flag although the role is listed', false === jpkcom_harden_trim_author_archive_public( get_userdata( $ph ), $s ) );
+
+// Filter.
+$s = jht_au_setup();
+$author = jht_add_user( array( 'user_login' => 'anna' ) );
+add_filter( 'jpkcom_harden_trim_author_archive_public', static fn( bool $p, WP_User $user ): bool => false, 10, 2 );
+chk( 'filter has the final say', false === jpkcom_harden_trim_author_archive_public( get_userdata( $author ), $s ) );
+
+// Registration.
+$s = jht_au_setup();
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'defaults: no hook', array() === array_filter( $GLOBALS['jht_hooks'] ) );
+$s = jht_au_setup( $restricted );
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'restricted: gate on template_redirect@0', in_array( needle: 'jpkcom_harden_trim_author_archive_gate', haystack: $GLOBALS['jht_hooks']['template_redirect'][0] ?? array(), strict: true ) );
+$s = jht_au_setup( array( 'byline_placeholders' => true ) );
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'placeholders on: gate registered', in_array( needle: 'jpkcom_harden_trim_author_archive_gate', haystack: $GLOBALS['jht_hooks']['template_redirect'][0] ?? array(), strict: true ) );
+$s = jht_au_setup( $restricted );
+add_filter( 'jpkcom_harden_trim_authors_paused', static fn(): bool => true );
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'paused: nothing registered', array() === array_filter( $GLOBALS['jht_hooks']['template_redirect'] ?? array() ) );
+
+// Gate.
+$s = jht_au_setup( $restricted );
+$hidden = jht_add_user( array( 'user_login' => 'anna', 'roles' => array( 'author' ) ) );
+$hu     = get_userdata( $hidden );
+$flags  = array( 'is_author' => true, 'is_archive' => true );
+
+$q = jht_au_gate( array( 'author_name' => 'anna' ), $flags, $hu );
+chk( '/author/<slug>/ of hidden author: 404, status, nocache', true === $q->is_404 && 404 === ( $GLOBALS['jht_status'] ?? null ) && true === ( $GLOBALS['jht_nocache'] ?? null ) );
+chk( '/author/<slug>/: queried object, posts cleared', null === $q->queried_object && array() === $q->posts && null === ( $GLOBALS['post'] ?? null ) );
+
+$q = jht_au_gate( array( 'author' => (string) $hidden ) );
+chk( '?author=N plain permalinks, logged-in non-admin: 404', true === $q->is_404 && 404 === ( $GLOBALS['jht_status'] ?? null ) );
+$GLOBALS['jht_state']['logged_in'] = true;
+$GLOBALS['jht_user_id'] = 555;
+$q = jht_au_gate( array( 'author' => (string) $hidden ) );
+chk( '?author=N, other logged-in user: 404', true === $q->is_404 );
+
+$q = jht_au_gate( array( 'author_name' => 'anna' ) );
+chk( '?author_name=<slug> without archive flag: 404', true === $q->is_404 );
+$q = jht_au_gate( array( 'author_name' => 'random/anna' ) );
+chk( 'hierarchical author_name resolves by its last segment', true === $q->is_404 );
+
+$q = jht_au_gate( array( 'author' => (string) $hidden, 'feed' => 'rss2' ), $flags + array( 'is_feed' => true ), $hu );
+chk( 'author feed of hidden author: 404, is_feed cleared', true === $q->is_404 && false === $q->is_feed );
+
+$GLOBALS['jht_user_id'] = $hidden;
+$q = jht_au_gate( array( 'author_name' => 'anna' ), $flags, $hu );
+chk( 'the author themself sees it: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) && null !== $q->queried_object );
+$GLOBALS['jht_user_id'] = 555;
+$GLOBALS['jht_caps']['manage_options'] = true;
+$q = jht_au_gate( array( 'author_name' => 'anna' ), $flags, $hu );
+chk( 'manage_options sees it: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+$GLOBALS['jht_caps'] = array();
+
+$q = jht_au_gate( array( 'author' => '9999' ) );
+chk( 'unknown author ID: untouched (core decides)', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+$q = jht_au_gate( array( 'author_name' => 'nobody' ) );
+chk( 'unknown author_name: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+$q = jht_au_gate( array( 'author' => '1,2' ) );
+chk( 'author list: untouched', false === $q->is_404 );
+$q = jht_au_gate( array() );
+chk( 'no author request: untouched', false === $q->is_404 );
+
+jpkcom_harden_trim_set_user_flag( $hidden, 'jpkcom_harden_trim_author_archive', 'public' );
+$q = jht_au_gate( array( 'author_name' => 'anna' ), $flags, $hu );
+chk( 'public archive: untouched', false === $q->is_404 );
+
+summary();

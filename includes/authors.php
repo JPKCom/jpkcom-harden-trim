@@ -171,3 +171,107 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_is_placeholder' ) ) {
 	}
 
 }
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_for' ) ) {
+
+	/**
+	 * The placeholder a user's posts appear under, or 0.
+	 *
+	 * Reads the per-site user option `jpkcom_harden_trim_byline`. The stored
+	 * value is a string; it counts only while `byline_placeholders` is on, the
+	 * mapped user is a placeholder and the user still exists.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int $user_id User ID of the real author.
+	 * @return int Placeholder user ID, or 0.
+	 */
+	function jpkcom_harden_trim_byline_for( int $user_id ): int {
+		if ( $user_id <= 0 || true !== ( jpkcom_harden_trim_settings()['byline_placeholders'] ?? false ) ) {
+			return 0;
+		}
+
+		$mapped = (int) jpkcom_harden_trim_get_user_flag( $user_id, 'jpkcom_harden_trim_byline' );
+
+		if ( $mapped <= 0 || ! jpkcom_harden_trim_is_placeholder( $mapped ) || false === get_userdata( $user_id ) ) {
+			return 0;
+		}
+
+		return $mapped;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_author_archive_public' ) ) {
+
+	/**
+	 * Whether a user's author archive is public on this site.
+	 *
+	 * Rules in order: (1) a placeholder is public only with its page flag,
+	 * (2) a user mapped to a placeholder is hidden, (3) the per-site profile
+	 * override `public` / `hidden`, (4) a role listed in `author_archive_roles`.
+	 * Rules 1 and 2 apply in `restricted` mode and while `byline_placeholders`
+	 * is on; rules 3 and 4 in `restricted` mode only. With neither, every
+	 * archive is public. The filter has the final say.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param WP_User              $user     The archive's author.
+	 * @param array<string, mixed> $settings Effective settings.
+	 * @return bool
+	 */
+	function jpkcom_harden_trim_author_archive_public( WP_User $user, array $settings ): bool {
+		$restricted   = 'restricted' === ( $settings['author_archives'] ?? 'core' );
+		$placeholders = true === ( $settings['byline_placeholders'] ?? false );
+		$public       = true;
+
+		if ( $restricted || $placeholders ) {
+			if ( jpkcom_harden_trim_is_placeholder( (int) $user->ID ) ) {
+				$public = '1' === jpkcom_harden_trim_get_user_flag( (int) $user->ID, 'jpkcom_harden_trim_placeholder_page' );
+			} elseif ( jpkcom_harden_trim_byline_for( (int) $user->ID ) > 0 ) {
+				$public = false;
+			} elseif ( $restricted ) {
+				$override = jpkcom_harden_trim_get_user_flag( (int) $user->ID, 'jpkcom_harden_trim_author_archive' );
+
+				if ( 'public' === $override || 'hidden' === $override ) {
+					$public = 'public' === $override;
+				} else {
+					$allowed = (array) ( $settings['author_archive_roles'] ?? array() );
+					$public  = array() !== array_intersect( jpkcom_harden_trim_user_roles( $user ), $allowed );
+				}
+			}
+		}
+
+		/**
+		 * Filters whether a user's author archive is public.
+		 *
+		 * @since 1.3.0
+		 *
+		 * @param bool    $public Decision of the plugin's rules.
+		 * @param WP_User $user   The archive's author.
+		 */
+		return (bool) apply_filters( 'jpkcom_harden_trim_author_archive_public', $public, $user );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_can_preview_author' ) ) {
+
+	/**
+	 * Whether the current visitor may still see a hidden author archive.
+	 *
+	 * The author themself and users with `manage_options` on this site.
+	 * `edit_user` is not used: on multisite it is super-admin only for others.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int $author_id The archive's author.
+	 * @return bool
+	 */
+	function jpkcom_harden_trim_can_preview_author( int $author_id ): bool {
+		$current = get_current_user_id();
+
+		return ( $current > 0 && $current === $author_id ) || current_user_can( 'manage_options' );
+	}
+
+}
