@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-14T19:50:21+01:00\n"
-"Project-Id-Version: JPKCom Harden & Trim 1.2.1\n"
+"POT-Creation-Date: 2026-12-14T20:27:00+01:00\n"
+"Project-Id-Version: JPKCom Harden & Trim 1.3.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/jpkcom-harden-trim\n"
 "X-Domain: jpkcom-harden-trim\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -342,11 +342,11 @@ msgstr ""
 msgid "Save placeholder"
 msgstr ""
 
-#: includes/admin-authors.php:658
+#: includes/admin-authors.php:659
 msgid "Sorry, you are not allowed to change placeholders."
 msgstr ""
 
-#: includes/admin-authors.php:718
+#: includes/admin-authors.php:725
 msgid "Sorry, you are not allowed to delete placeholders."
 msgstr ""
 
@@ -1198,7 +1198,7 @@ msgstr ""
 msgid "The placeholder could not be deleted."
 msgstr ""
 
-#: includes/authors-placeholders.php:823
+#: includes/authors-placeholders.php:896
 msgid "Posts cannot be reassigned to a placeholder account: it is display only and never an author."
 msgstr ""
 
@@ -1260,7 +1260,7 @@ msgstr ""
 msgid "Security verification failed: Plugin checksum mismatch. Expected: %1$s, Got: %2$s"
 msgstr ""
 
-#: includes/features-authors.php:859
+#: includes/features-authors.php:863
 msgid "You are not allowed to change this author URL."
 msgstr ""
 
