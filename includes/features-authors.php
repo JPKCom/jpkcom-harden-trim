@@ -38,7 +38,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_features'
 			// Hidden authors leave links, lists and sitemaps (the archive itself is the gate above).
 			add_filter( 'wp_sitemaps_users_query_args', 'jpkcom_harden_trim_filter_sitemap_users_args' );
 			add_filter( 'the_author_posts_link', 'jpkcom_harden_trim_filter_author_posts_link', 10, 3 );
-			add_filter( 'wp_list_authors_args', 'jpkcom_harden_trim_filter_list_authors_args' );
+			add_filter( 'wp_list_authors_args', 'jpkcom_harden_trim_filter_list_authors_args', 10, 2 );
 
 			foreach ( array( 'core/post-author', 'core/post-author-name', 'core/avatar' ) as $block_name ) {
 				add_filter( 'render_block_' . $block_name, 'jpkcom_harden_trim_filter_author_block_link', 10, 3 );
@@ -213,44 +213,53 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_archive_gate' ) ) {
 if ( ! function_exists( function: 'jpkcom_harden_trim_hidden_author_ids' ) ) {
 
 	/**
-	 * The users of this site that have published posts and a hidden archive.
+	 * The users of this site with a hidden archive, for query-argument exclusions.
 	 *
 	 * Judged by jpkcom_harden_trim_author_archive_public() against the
 	 * effective settings, never by preview rights: a sitemap or a list must
-	 * not differ by viewer. Memoised per request and blog.
+	 * not differ by viewer. Memoised per request, blog and scope. With
+	 * `$published_only` only users that have published posts are looked at
+	 * (the core users sitemap always requires them); otherwise every user of
+	 * the site (Rank Math with authors without posts, `wp_list_authors()`
+	 * with `hide_empty` false, Yoast without `noindex-author-noposts`).
 	 *
 	 * @since 1.3.0
 	 *
-	 * @param bool $reset Only drop the memo and return an empty list (tests, code that changes users mid-request).
+	 * @param bool $reset          Only drop the memos and return an empty list (tests, code that changes users mid-request).
+	 * @param bool $published_only Restrict to users with published posts.
 	 * @return int[]
 	 */
-	function jpkcom_harden_trim_hidden_author_ids( bool $reset = false ): array {
+	function jpkcom_harden_trim_hidden_author_ids( bool $reset = false, bool $published_only = true ): array {
 		static $memo = array();
 
 		if ( $reset ) {
 			$memo = array();
+			jpkcom_harden_trim_author_public_for( 0, true );
 
 			return array();
 		}
 
-		$blog = function_exists( function: 'get_current_blog_id' ) ? (int) get_current_blog_id() : 0;
+		$blog = ( function_exists( function: 'get_current_blog_id' ) ? (int) get_current_blog_id() : 0 ) . ( $published_only ? 'p' : 'a' );
 
 		if ( isset( $memo[ $blog ] ) ) {
 			return $memo[ $blog ];
 		}
 
-		$settings = jpkcom_harden_trim_settings();
-		$hidden   = array();
-		$ids      = array_map( 'intval', (array) get_users( array( 'has_published_posts' => true, 'fields' => 'ids' ) ) );
+		$query = array( 'fields' => 'ids' );
+
+		if ( $published_only ) {
+			$query['has_published_posts'] = true;
+		}
+
+		$hidden = array();
+		$ids    = array_map( 'intval', (array) get_users( $query ) );
 
 		if ( array() !== $ids && function_exists( function: 'cache_users' ) ) {
 			cache_users( $ids );
 		}
 
 		foreach ( $ids as $id ) {
-			$user = get_userdata( $id );
-
-			if ( $user instanceof WP_User && ! jpkcom_harden_trim_author_archive_public( $user, $settings ) ) {
+			if ( ! jpkcom_harden_trim_author_public_for( $id ) ) {
 				$hidden[] = $id;
 			}
 		}
@@ -258,6 +267,41 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_hidden_author_ids' ) ) {
 		$memo[ $blog ] = $hidden;
 
 		return $hidden;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_author_public_for' ) ) {
+
+	/**
+	 * Whether one user's archive is public, memoised per request and blog.
+	 *
+	 * For callbacks that see one user at a time: no site-wide query. A user
+	 * that does not exist counts as public (nothing to hide).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int  $user_id User ID.
+	 * @param bool $reset   Only drop the memo (returns true).
+	 * @return bool
+	 */
+	function jpkcom_harden_trim_author_public_for( int $user_id, bool $reset = false ): bool {
+		static $memo = array();
+
+		if ( $reset ) {
+			$memo = array();
+
+			return true;
+		}
+
+		$key = ( function_exists( function: 'get_current_blog_id' ) ? (int) get_current_blog_id() : 0 ) . ':' . $user_id;
+
+		if ( ! isset( $memo[ $key ] ) ) {
+			$user          = $user_id > 0 ? get_userdata( $user_id ) : false;
+			$memo[ $key ] = ! $user instanceof WP_User || jpkcom_harden_trim_author_archive_public( $user, jpkcom_harden_trim_settings() );
+		}
+
+		return $memo[ $key ];
 	}
 
 }
@@ -336,7 +380,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_author_posts_link' 
 	function jpkcom_harden_trim_filter_author_posts_link( mixed $link, mixed $author = '', mixed $title = '' ): mixed {
 		global $authordata;
 
-		if ( ! is_object( $authordata ) || ! isset( $authordata->ID ) || ! in_array( (int) $authordata->ID, jpkcom_harden_trim_hidden_author_ids(), true ) ) {
+		if ( ! is_object( $authordata ) || ! isset( $authordata->ID ) || jpkcom_harden_trim_author_public_for( (int) $authordata->ID ) ) {
 			return $link;
 		}
 
@@ -412,13 +456,52 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_author_block_link' 
 			is_object( $block ) ? $block : null
 		);
 
-		if ( $id <= 0 || ! in_array( $id, jpkcom_harden_trim_hidden_author_ids(), true ) ) {
+		if ( $id <= 0 || jpkcom_harden_trim_author_public_for( $id ) ) {
 			return $content;
 		}
 
-		$href = preg_quote( esc_url( get_author_posts_url( $id ) ), '#' );
+		$urls = array( html_entity_decode( (string) get_author_posts_url( $id ), ENT_QUOTES ) );
 
-		return (string) preg_replace( '#<a\s+href="' . $href . '"[^>]*>(.*?)</a>#is', '$1', $content );
+		return (string) preg_replace_callback(
+			'#(<a\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>)(.*?)</a>#is',
+			static function ( array $m ) use ( $urls ): string {
+				$href = jpkcom_harden_trim_tag_attribute( $m[1], 'href' );
+
+				return null !== $href && in_array( html_entity_decode( $href, ENT_QUOTES ), $urls, true ) ? $m[2] : $m[0];
+			},
+			$content
+		);
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_tag_attribute' ) ) {
+
+	/**
+	 * The raw value of one attribute in an opening tag string, or null.
+	 *
+	 * Handles double, single and unquoted values in any position, and does
+	 * not mistake `data-href` for `href`. The value is not entity-decoded.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param string $tag  Opening tag, for example `<a rel="x" href="/a">`.
+	 * @param string $name Lower-case attribute name.
+	 * @return string|null
+	 */
+	function jpkcom_harden_trim_tag_attribute( string $tag, string $name ): ?string {
+		// Walk the attributes in order so a value that merely contains ` href=` is skipped.
+		if ( ! preg_match_all( '#\s([^\s"\'>/=]+)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+)))?#', substr( $tag, 2 ), $all, PREG_SET_ORDER ) ) {
+			return null;
+		}
+
+		foreach ( $all as $attr ) {
+			if ( strtolower( $attr[1] ) === $name ) {
+				return (string) ( $attr[2] ?? '' ) . (string) ( $attr[3] ?? '' ) . (string) ( $attr[4] ?? '' );
+			}
+		}
+
+		return null;
 	}
 
 }
@@ -438,12 +521,14 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_list_authors_args' 
 	 * @param mixed $args Query args.
 	 * @return mixed
 	 */
-	function jpkcom_harden_trim_filter_list_authors_args( mixed $args ): mixed {
+	function jpkcom_harden_trim_filter_list_authors_args( mixed $args, mixed $parsed_args = array() ): mixed {
 		if ( ! is_array( $args ) ) {
 			return $args;
 		}
 
-		$hidden = jpkcom_harden_trim_hidden_author_ids();
+		// hide_empty false lists users without posts too (author-template.php:533).
+		$hide_empty = ! is_array( $parsed_args ) || ! array_key_exists( 'hide_empty', $parsed_args ) || (bool) $parsed_args['hide_empty'];
+		$hidden     = jpkcom_harden_trim_hidden_author_ids( false, $hide_empty );
 
 		if ( array() === $hidden ) {
 			return $args;

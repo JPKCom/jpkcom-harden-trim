@@ -53,7 +53,18 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_rank_math_author_qu
 	 * @return mixed
 	 */
 	function jpkcom_harden_trim_filter_rank_math_author_query( mixed $args ): mixed {
-		return jpkcom_harden_trim_filter_sitemap_users_args( $args );
+		if ( ! is_array( $args ) ) {
+			return $args;
+		}
+
+		// Rank Math lists authors without posts when it does not ask for published posts (class-author.php:216, :269).
+		$hidden = jpkcom_harden_trim_hidden_author_ids( false, ! empty( $args['has_published_posts'] ) );
+
+		if ( array() !== $hidden ) {
+			$args['exclude'] = array_values( array_unique( array_merge( jpkcom_harden_trim_id_list( $args['exclude'] ?? array() ), $hidden ) ) );
+		}
+
+		return $args;
 	}
 
 }
@@ -75,7 +86,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_sitemap_entry' ) ) 
 			return $url;
 		}
 
-		return in_array( (int) $object->ID, jpkcom_harden_trim_hidden_author_ids(), true ) ? false : $url;
+		return jpkcom_harden_trim_author_public_for( (int) $object->ID ) ? $url : false;
 	}
 
 }
@@ -95,12 +106,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_yoast_exclude_autho
 			return $users;
 		}
 
-		$hidden = jpkcom_harden_trim_hidden_author_ids();
-
 		return array_values(
 			array_filter(
 				$users,
-				static fn( $user ): bool => ! in_array( (int) ( is_object( $user ) ? ( $user->ID ?? 0 ) : $user ), $hidden, true )
+				static fn( $user ): bool => jpkcom_harden_trim_author_public_for( (int) ( is_object( $user ) ? ( $user->ID ?? 0 ) : $user ) )
 			)
 		);
 	}

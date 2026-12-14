@@ -240,7 +240,7 @@ jpkcom_harden_trim_register_authors_seo( $s );
 chk( 'seo: Rank Math hooks registered when its class exists', false !== has_filter( 'rank_math/sitemap/author/query' ) && false !== has_filter( 'rank_math/sitemap/entry' ) );
 chk( 'seo: Yoast hooks registered when its class exists', false !== has_filter( 'wpseo_sitemap_exclude_author' ) && false !== has_filter( 'wpseo_sitemap_entry' ) );
 
-$rm = jpkcom_harden_trim_filter_rank_math_author_query( array( 'number' => 10 ) );
+$rm = jpkcom_harden_trim_filter_rank_math_author_query( array( 'number' => 10, 'has_published_posts' => true ) );
 $ex = array_map( 'intval', (array) $rm['exclude'] );
 sort( $ex );
 chk( 'rank math: author query excludes the hidden ids', $want === $ex && 10 === $rm['number'] );
@@ -255,6 +255,65 @@ $users = array( get_userdata( $f['pub'] ), get_userdata( $f['hid'] ), get_userda
 $left  = jpkcom_harden_trim_filter_yoast_exclude_author( $users );
 chk( 'yoast: hidden users removed from the author list, list reindexed', array( $f['pub'] ) === array_map( static fn( $u ) => $u->ID, $left ) && array_is_list( $left ) );
 chk( 'yoast: a non-array passes through', 'x' === jpkcom_harden_trim_filter_yoast_exclude_author( 'x' ) );
+
+// R12 / fix round 1: attribute order and quoting of the author anchor.
+$s = jht_al_setup( $restricted );
+$f = jht_al_fixture();
+$GLOBALS['jht_posts'] = array( 10 => array( 'post_author' => (string) $f['hid'] ) );
+$hurl = esc_url( get_author_posts_url( $f['hid'] ) );
+$mk   = static fn( string $attrs ): string => '<div class="b"><a ' . $attrs . '>Max</a></div>';
+$unw  = static fn( string $html ): string => jpkcom_harden_trim_filter_author_block_link( $html, array( 'blockName' => 'core/post-author-name', 'attrs' => array() ), jht_al_block( array( 'postId' => 10 ) ) );
+foreach ( array(
+	'rel before href'          => 'rel="author" href="' . $hurl . '"',
+	'class before href'        => 'class="x y" href="' . $hurl . '"',
+	'single quotes'            => "href='" . $hurl . "'",
+	'attributes after href'    => 'href="' . $hurl . '" target="_self" class="k" rel="author"',
+	'upper-case attribute'     => 'HREF="' . $hurl . '"',
+	'quoted > before href'     => 'title="a > b" href="' . $hurl . '"',
+	'data-href decoy first'    => 'data-href="https://decoy.test/" href="' . $hurl . '"',
+) as $label => $attrs ) {
+	chk( "block link: $label is unwrapped", '<div class="b">Max</div>' === $unw( $mk( $attrs ) ) );
+}
+$foreign = $mk( 'rel="author" href="https://other.test/"' );
+chk( 'block link: a foreign link stays', $foreign === $unw( $foreign ) );
+$decoy = $mk( 'data-href="' . $hurl . '" href="https://other.test/"' );
+chk( 'block link: data-href is not href', $decoy === $unw( $decoy ) );
+
+// R12: hidden users without published posts.
+$s = jht_al_setup( $restricted );
+$f = jht_al_fixture();
+$np = $f['nopost'];
+$GLOBALS['jht_posts'] = array( 12 => array( 'post_author' => (string) $np ) );
+$url = array( 'loc' => 'x' );
+chk( 'R12 sitemap entry: a hidden user without posts is dropped', false === jpkcom_harden_trim_filter_sitemap_entry( $url, 'user', get_userdata( $np ) ) );
+chk( 'R12 yoast: a hidden user without posts is removed', array() === jpkcom_harden_trim_filter_yoast_exclude_author( array( get_userdata( $np ) ) ) );
+$GLOBALS['authordata'] = get_userdata( $np );
+chk( 'R12 posts link: a hidden user without posts gets the plain name', 'Zed' === jpkcom_harden_trim_filter_author_posts_link( '<a href="x">Zed</a>', 'Zed', '' ) );
+unset( $GLOBALS['authordata'] );
+$h = esc_url( get_author_posts_url( $np ) );
+$out = jpkcom_harden_trim_filter_author_block_link( '<div><a href="' . $h . '">Z</a></div>', array( 'blockName' => 'core/post-author-name', 'attrs' => array() ), jht_al_block( array( 'postId' => 12 ) ) );
+chk( 'R12 block link: a hidden user without posts is unwrapped', '<div>Z</div>' === $out );
+
+$rm = jpkcom_harden_trim_filter_rank_math_author_query( array( 'has_published_posts' => false ) );
+chk( 'R12 rank math: authors without posts, hidden user without posts is excluded', in_array( $np, array_map( 'intval', $rm['exclude'] ), true ) );
+$rm = jpkcom_harden_trim_filter_rank_math_author_query( array() );
+chk( 'R12 rank math: no published-posts requirement also covers users without posts', in_array( $np, array_map( 'intval', $rm['exclude'] ), true ) );
+$rm = jpkcom_harden_trim_filter_rank_math_author_query( array( 'has_published_posts' => true ) );
+chk( 'R12 rank math: published posts required, a post-less user is not queried anyway', ! in_array( $np, array_map( 'intval', $rm['exclude'] ), true ) );
+$la = jpkcom_harden_trim_filter_list_authors_args( array( 'exclude' => '', 'include' => '' ), array( 'hide_empty' => false ) );
+chk( 'R12 list authors: hide_empty false excludes the hidden user without posts', in_array( $np, array_map( 'intval', $la['exclude'] ), true ) );
+$la = jpkcom_harden_trim_filter_list_authors_args( array( 'exclude' => '', 'include' => '' ), array( 'hide_empty' => true ) );
+chk( 'R12 list authors: hide_empty true keeps the published-posts set', ! in_array( $np, array_map( 'intval', $la['exclude'] ), true ) );
+
+// Ordinary page: one author link, no site-wide query.
+jpkcom_harden_trim_hidden_author_ids( true );
+$GLOBALS['jht_get_users_calls'] = 0;
+$GLOBALS['authordata'] = get_userdata( $f['hid'] );
+jpkcom_harden_trim_filter_author_posts_link( '<a>x</a>', 'x', '' );
+jpkcom_harden_trim_filter_author_block_link( '<a href="' . esc_url( get_author_posts_url( $f['hid'] ) ) . '">x</a>', array( 'blockName' => 'core/avatar', 'attrs' => array( 'userId' => $f['hid'] ) ), jht_al_block( array() ) );
+jpkcom_harden_trim_filter_sitemap_entry( array(), 'user', get_userdata( $f['hid'] ) );
+unset( $GLOBALS['authordata'] );
+chk( 'per-object callbacks run no get_users() query', 0 === $GLOBALS['jht_get_users_calls'] );
 
 restore_error_handler();
 chk( 'no PHP notice, warning or deprecation: ' . implode( ' | ', $al_php_errors ), array() === $al_php_errors );

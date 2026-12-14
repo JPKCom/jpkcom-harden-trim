@@ -183,6 +183,7 @@ if ( ! function_exists( function: 'get_user_option' ) ) {
 
 if ( ! function_exists( function: 'get_users' ) ) {
 	function get_users( array $args = array() ): array {
+		$GLOBALS['jht_get_users_calls'] = (int) ( $GLOBALS['jht_get_users_calls'] ?? 0 ) + 1;
 		$out = array();
 
 		foreach ( $GLOBALS['jht_users'] as $id => $row ) {
