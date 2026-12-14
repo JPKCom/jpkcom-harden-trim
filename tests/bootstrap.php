@@ -144,6 +144,7 @@ if ( ! function_exists( function: 'apply_filters' ) ) {
 	function apply_filters( string $hook_name, $value, ...$args ) {
 		$hooks = $GLOBALS['jht_hooks'][ $hook_name ] ?? array();
 		ksort( array: $hooks );
+		$GLOBALS['jht_filter_stack'][] = $hook_name;
 		foreach ( $hooks as $list ) {
 			foreach ( $list as $callback ) {
 				if ( is_callable( $callback ) ) {
@@ -151,7 +152,15 @@ if ( ! function_exists( function: 'apply_filters' ) ) {
 				}
 			}
 		}
+		array_pop( array: $GLOBALS['jht_filter_stack'] );
 		return $value;
+	}
+}
+
+if ( ! function_exists( function: 'current_filter' ) ) {
+	function current_filter(): string|false {
+		$stack = (array) ( $GLOBALS['jht_filter_stack'] ?? array() );
+		return array() === $stack ? false : (string) end( array: $stack );
 	}
 }
 

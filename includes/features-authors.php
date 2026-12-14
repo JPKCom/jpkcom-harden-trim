@@ -55,6 +55,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_features'
 				jpkcom_harden_trim_register_authors_seo( $settings );
 			}
 		}
+
+		if ( true === ( $settings['byline_placeholders'] ?? false ) ) {
+			jpkcom_harden_trim_register_byline_hooks();
+		}
 	}
 
 }
@@ -387,7 +391,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_author_posts_link' 
 	function jpkcom_harden_trim_filter_author_posts_link( mixed $link, mixed $author = '', mixed $title = '' ): mixed {
 		global $authordata;
 
-		if ( ! is_object( $authordata ) || ! isset( $authordata->ID ) || jpkcom_harden_trim_author_public_for( (int) $authordata->ID ) ) {
+		// A mapped author is shown as the placeholder (display-only rewrite), so the placeholder's archive decides.
+		if ( ! is_object( $authordata ) || ! isset( $authordata->ID ) || jpkcom_harden_trim_author_public_for( jpkcom_harden_trim_byline_visible_id( (int) $authordata->ID ) ) ) {
 			return $link;
 		}
 
@@ -463,11 +468,21 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_author_block_link' 
 			is_object( $block ) ? $block : null
 		);
 
-		if ( $id <= 0 || jpkcom_harden_trim_author_public_for( $id ) ) {
+		if ( $id <= 0 ) {
 			return $content;
 		}
 
-		$urls = array( html_entity_decode( (string) get_author_posts_url( $id ), ENT_QUOTES ) );
+		// The block may carry the real ID (an avatar's userId); a mapped author is shown as the placeholder.
+		$visible = jpkcom_harden_trim_byline_visible_id( $id );
+
+		if ( jpkcom_harden_trim_author_public_for( $visible ) ) {
+			return $content;
+		}
+
+		$urls = array(
+			html_entity_decode( (string) get_author_posts_url( $id ), ENT_QUOTES ),
+			html_entity_decode( (string) get_author_posts_url( $visible ), ENT_QUOTES ),
+		);
 
 		return (string) preg_replace_callback(
 			'#(<a\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>)(.*?)</a>#is',
@@ -541,10 +556,37 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_list_authors_args' 
 			return $args;
 		}
 
+		return jpkcom_harden_trim_list_args_without( $args, $hidden );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_list_args_without' ) ) {
+
+	/**
+	 * Take user IDs out of `wp_list_authors()` query args.
+	 *
+	 * Adds to `exclude`; where the caller passed `include`, removes the IDs
+	 * from it instead (the two exclude each other in WP_User_Query). An
+	 * include that ends up empty becomes `array( 0 )`, because an empty one
+	 * would list everybody. Idempotent, so two callbacks may apply the same IDs.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param array<string, mixed> $args Query args.
+	 * @param int[]                $ids  IDs to leave out.
+	 * @return array<string, mixed>
+	 */
+	function jpkcom_harden_trim_list_args_without( array $args, array $ids ): array {
+		// An include that an earlier pass already emptied stays as it is (nobody is listed).
+		if ( array( 0 ) === array_values( (array) ( $args['include'] ?? array() ) ) ) {
+			return $args;
+		}
+
 		$include = jpkcom_harden_trim_id_list( $args['include'] ?? array() );
 
 		if ( array() !== $include ) {
-			$args['include'] = array_values( array_diff( $include, $hidden ) );
+			$args['include'] = array_values( array_diff( $include, $ids ) );
 
 			if ( array() === $args['include'] ) {
 				$args['include'] = array( 0 );
@@ -553,7 +595,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_list_authors_args' 
 			return $args;
 		}
 
-		$args['exclude'] = array_values( array_unique( array_merge( jpkcom_harden_trim_id_list( $args['exclude'] ?? array() ), $hidden ) ) );
+		$args['exclude'] = array_values( array_unique( array_merge( jpkcom_harden_trim_id_list( $args['exclude'] ?? array() ), $ids ) ) );
 
 		return $args;
 	}
@@ -816,6 +858,668 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_user_search_columns
 		}
 
 		return $out;
+	}
+
+}
+
+// ---------------------------------------------------------------------------
+// Byline rewrite (display only): a mapped author appears as the placeholder.
+// ---------------------------------------------------------------------------
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_register_byline_hooks' ) ) {
+
+	/**
+	 * Register the byline rewrite hooks (while `byline_placeholders` is on).
+	 *
+	 * Argument lists verified against WordPress 7.2: the_post
+	 * (class-wp-query.php:4936), get_the_author_{field} (author-template.php:200),
+	 * the_author (:40), the_modified_author (:118), author_link (:420),
+	 * author_feed_link (link-template.php:905), pre_get_avatar_data (:4528),
+	 * the `post_author` display filter (post.php:3403), comment_class
+	 * (comment-template.php:600), oembed_response_data (embed.php:629),
+	 * get_usernumposts (user.php:645), wp_list_authors_args (:502).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return void
+	 */
+	function jpkcom_harden_trim_register_byline_hooks(): void {
+		add_action( 'the_post', 'jpkcom_harden_trim_byline_the_post', PHP_INT_MAX );
+
+		// Core's legacy names (user_description, ...) resolve to the same properties.
+		foreach ( array( 'display_name', 'user_nicename', 'user_url', 'description', 'first_name', 'last_name', 'nickname', 'ID', 'user_description', 'user_firstname', 'user_lastname' ) as $field ) {
+			add_filter( 'get_the_author_' . $field, 'jpkcom_harden_trim_byline_author_field', 10, 3 );
+		}
+
+		add_filter( 'the_author', 'jpkcom_harden_trim_byline_the_author' );
+		add_filter( 'author_link', 'jpkcom_harden_trim_byline_author_link', 10, 3 );
+		add_filter( 'author_feed_link', 'jpkcom_harden_trim_byline_feed_link', 10, 2 );
+		add_filter( 'post_author', 'jpkcom_harden_trim_byline_post_author', 10, 3 );
+		add_filter( 'pre_get_avatar_data', 'jpkcom_harden_trim_byline_avatar', 90, 2 );
+		add_filter( 'oembed_response_data', 'jpkcom_harden_trim_byline_oembed', 15, 2 );
+		add_filter( 'get_usernumposts', 'jpkcom_harden_trim_byline_usernumposts', 10, 4 );
+		add_filter( 'the_modified_author', 'jpkcom_harden_trim_byline_modified_author' );
+		add_filter( 'comment_class', 'jpkcom_harden_trim_byline_comment_class', 10, 5 );
+		// After the hidden-author callback (10): both apply the same include/exclude rule.
+		add_filter( 'wp_list_authors_args', 'jpkcom_harden_trim_byline_list_authors', 11, 2 );
+		add_action( 'rest_api_init', 'jpkcom_harden_trim_byline_register_rest' );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_register_rest' ) ) {
+
+	/**
+	 * `rest_api_init`: hook the REST post responses and queries of every REST post type.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return void
+	 */
+	function jpkcom_harden_trim_byline_register_rest(): void {
+		foreach ( (array) get_post_types( array( 'show_in_rest' => true ), 'names' ) as $type ) {
+			add_filter( 'rest_prepare_' . $type, 'jpkcom_harden_trim_byline_rest_post', 10, 3 );
+			add_filter( 'rest_' . $type . '_query', 'jpkcom_harden_trim_byline_rest_query', 10, 2 );
+		}
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_applies' ) ) {
+
+	/**
+	 * Whether the byline rewrite applies to this request.
+	 *
+	 * Front-end requests, feeds included, for anonymous and logged-in
+	 * visitors; `admin-ajax.php` and REST requests without a logged-in user
+	 * (the editor's authenticated REST and every admin screen stay
+	 * untouched). WP-CLI is no public output. Not memoised: the current user
+	 * may be settled only after the first call, and every check is a flag
+	 * read. The filter has the final say.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return bool
+	 */
+	function jpkcom_harden_trim_byline_applies(): bool {
+		$anonymous = static fn(): bool => function_exists( function: 'is_user_logged_in' ) && ! is_user_logged_in();
+		$rest      = function_exists( function: 'wp_is_serving_rest_request' ) ? wp_is_serving_rest_request() : ( defined( constant_name: 'REST_REQUEST' ) && REST_REQUEST );
+
+		if ( defined( constant_name: 'WP_CLI' ) && WP_CLI ) {
+			$applies = false;
+		} elseif ( $rest ) {
+			$applies = $anonymous();
+		} elseif ( function_exists( function: 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+			$applies = $anonymous();
+		} else {
+			$applies = jpkcom_harden_trim_is_front_end();
+		}
+
+		/**
+		 * Filters whether the byline rewrite applies to this request.
+		 *
+		 * @since 1.3.0
+		 *
+		 * @param bool $applies Decision of the plugin's rules.
+		 */
+		return (bool) apply_filters( 'jpkcom_harden_trim_byline_applies', $applies );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_target' ) ) {
+
+	/**
+	 * The placeholder a user is shown as in this request, or 0.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int $user_id Real author.
+	 * @return int
+	 */
+	function jpkcom_harden_trim_byline_target( int $user_id ): int {
+		$placeholder = $user_id > 0 ? jpkcom_harden_trim_byline_for( $user_id ) : 0;
+
+		return $placeholder > 0 && jpkcom_harden_trim_byline_applies() ? $placeholder : 0;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_visible_id' ) ) {
+
+	/**
+	 * The user ID visitors see for a user: the placeholder when mapped and the rewrite applies.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int $user_id User ID.
+	 * @return int
+	 */
+	function jpkcom_harden_trim_byline_visible_id( int $user_id ): int {
+		$placeholder = jpkcom_harden_trim_byline_target( $user_id );
+
+		return $placeholder > 0 ? $placeholder : $user_id;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_mapped_ids' ) ) {
+
+	/**
+	 * The users of this site mapped to a placeholder (those whose mapping counts).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param bool $reset Only drop the memo.
+	 * @return int[]
+	 */
+	function jpkcom_harden_trim_byline_mapped_ids( bool $reset = false ): array {
+		global $wpdb;
+
+		static $memo = array();
+
+		if ( $reset ) {
+			$memo = array();
+
+			return array();
+		}
+
+		$blog = function_exists( function: 'get_current_blog_id' ) ? (int) get_current_blog_id() : 0;
+
+		if ( ! isset( $memo[ $blog ] ) ) {
+			$found = get_users(
+				array(
+					'blog_id'      => 0,
+					'fields'       => 'ids',
+					'meta_key'     => $wpdb->get_blog_prefix() . 'jpkcom_harden_trim_byline', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					'meta_compare' => 'EXISTS',
+				)
+			);
+
+			$memo[ $blog ] = array_values( array_filter( array_map( 'intval', (array) $found ), static fn( int $id ): bool => jpkcom_harden_trim_byline_for( $id ) > 0 ) );
+		}
+
+		return $memo[ $blog ];
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_the_post' ) ) {
+
+	/**
+	 * `the_post`: swap the global `$authordata` for the placeholder.
+	 *
+	 * Runs last, after core set the author up (class-wp-query.php:4918).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $post The post.
+	 * @return void
+	 */
+	function jpkcom_harden_trim_byline_the_post( mixed $post = null ): void {
+		if ( ! is_object( $post ) || ! isset( $post->post_author ) ) {
+			return;
+		}
+
+		$placeholder = jpkcom_harden_trim_byline_target( (int) $post->post_author );
+		$user        = $placeholder > 0 ? get_userdata( $placeholder ) : false;
+
+		if ( $user instanceof WP_User ) {
+			$GLOBALS['authordata'] = $user;
+		}
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_author_field' ) ) {
+
+	/**
+	 * `get_the_author_{field}`: the placeholder's value for a mapped user.
+	 *
+	 * The field comes from the filter's name. Login and e-mail are not hooked.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $value    Value of the field.
+	 * @param mixed $user_id  User the value belongs to.
+	 * @param mixed $original The ID as passed to get_the_author_meta().
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_author_field( mixed $value, mixed $user_id = 0, mixed $original = false ): mixed {
+		$placeholder = is_scalar( $user_id ) ? jpkcom_harden_trim_byline_target( (int) $user_id ) : 0;
+		$hook        = (string) current_filter();
+
+		if ( $placeholder <= 0 || ! str_starts_with( haystack: $hook, needle: 'get_the_author_' ) ) {
+			return $value;
+		}
+
+		$field = array(
+			'user_description' => 'description',
+			'user_firstname'   => 'first_name',
+			'user_lastname'    => 'last_name',
+		)[ substr( string: $hook, offset: strlen( string: 'get_the_author_' ) ) ] ?? substr( string: $hook, offset: strlen( string: 'get_the_author_' ) );
+		$user  = get_userdata( $placeholder );
+
+		if ( ! $user instanceof WP_User ) {
+			return $value;
+		}
+
+		return 'ID' === $field ? (int) $user->ID : (string) ( $user->$field ?? '' );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_the_author' ) ) {
+
+	/**
+	 * `the_author` (a display name): the placeholder's, mapped through `$authordata`.
+	 *
+	 * Classic themes print the author in `wp_head` before the loop
+	 * (class-wp.php:679-681), where `$authordata` may be unset; a singular
+	 * view then maps through the queried post's author.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $name Display name.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_the_author( mixed $name ): mixed {
+		global $authordata;
+
+		$real = 0;
+
+		if ( is_object( $authordata ) && isset( $authordata->ID ) ) {
+			$real = (int) $authordata->ID;
+		} elseif ( function_exists( function: 'is_singular' ) && is_singular() ) {
+			$queried = get_queried_object();
+			$real    = is_object( $queried ) && isset( $queried->post_author ) ? (int) $queried->post_author : 0;
+		}
+
+		$placeholder = jpkcom_harden_trim_byline_target( $real );
+		$user        = $placeholder > 0 ? get_userdata( $placeholder ) : false;
+
+		return $user instanceof WP_User ? (string) $user->display_name : $name;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_author_link' ) ) {
+
+	/**
+	 * `author_link`: a mapped user's URL is the placeholder's.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $link            The URL.
+	 * @param mixed $author_id       The author's ID.
+	 * @param mixed $author_nicename The author's nicename.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_author_link( mixed $link, mixed $author_id = 0, mixed $author_nicename = '' ): mixed {
+		static $busy = false;
+
+		if ( $busy || ! is_scalar( $author_id ) ) {
+			return $link;
+		}
+
+		$placeholder = jpkcom_harden_trim_byline_target( (int) $author_id );
+
+		if ( $placeholder <= 0 ) {
+			return $link;
+		}
+
+		$busy = true;
+
+		try {
+			$url = get_author_posts_url( $placeholder );
+		} finally {
+			$busy = false;
+		}
+
+		return is_string( $url ) && '' !== $url ? $url : $link;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_feed_link' ) ) {
+
+	/**
+	 * `author_feed_link`: under plain permalinks the link carries `author=<real ID>`.
+	 *
+	 * Core builds it without `author_link` (link-template.php:884-905); the
+	 * pretty form goes through get_author_posts_url() and is mapped already.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $link The feed link.
+	 * @param mixed $feed Feed type.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_feed_link( mixed $link, mixed $feed = '' ): mixed {
+		if ( ! is_string( $link ) || 1 !== preg_match( '/[?&](?:amp;)?author=(\d+)(?:&|$)/', $link, $match ) ) {
+			return $link;
+		}
+
+		$placeholder = jpkcom_harden_trim_byline_target( (int) $match[1] );
+
+		return $placeholder > 0 ? get_author_feed_link( $placeholder, is_string( $feed ) ? $feed : '' ) : $link;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_post_author' ) ) {
+
+	/**
+	 * `post_author` (display context only): the placeholder's ID.
+	 *
+	 * Core's author blocks read the author through get_post_field()
+	 * (post.php:3403, display context).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $value   The stored author ID.
+	 * @param mixed $post_id Post ID.
+	 * @param mixed $context Sanitising context.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_post_author( mixed $value, mixed $post_id = 0, mixed $context = '' ): mixed {
+		if ( 'display' !== $context || ! is_scalar( $value ) ) {
+			return $value;
+		}
+
+		$placeholder = jpkcom_harden_trim_byline_target( (int) $value );
+
+		return $placeholder > 0 ? (string) $placeholder : $value;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_avatar' ) ) {
+
+	/**
+	 * `pre_get_avatar_data` @90: the placeholder's avatar URL for a mapped user.
+	 *
+	 * Takes a user ID, WP_User, WP_Post or WP_Comment; a preset `url` is left
+	 * alone. Below `local_avatars` @99.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $args        Avatar arguments.
+	 * @param mixed $id_or_email What the avatar is for.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_avatar( mixed $args, mixed $id_or_email = null ): mixed {
+		if ( ! is_array( $args ) || isset( $args['url'] ) ) {
+			return $args;
+		}
+
+		$real = 0;
+
+		if ( $id_or_email instanceof WP_User ) {
+			$real = (int) $id_or_email->ID;
+		} elseif ( $id_or_email instanceof WP_Post ) {
+			$real = (int) ( $id_or_email->post_author ?? 0 );
+		} elseif ( is_object( $id_or_email ) && isset( $id_or_email->user_id ) ) {
+			$real = (int) $id_or_email->user_id;
+		} elseif ( is_int( $id_or_email ) || ( is_string( $id_or_email ) && ctype_digit( text: $id_or_email ) ) ) {
+			$real = (int) $id_or_email;
+		}
+
+		$placeholder = jpkcom_harden_trim_byline_target( $real );
+
+		if ( $placeholder <= 0 ) {
+			return $args;
+		}
+
+		$data = get_avatar_data( $placeholder, $args );
+
+		if ( is_array( $data ) && isset( $data['url'] ) ) {
+			$args['url'] = $data['url'];
+
+			if ( isset( $data['found_avatar'] ) ) {
+				$args['found_avatar'] = $data['found_avatar'];
+			}
+		}
+
+		return $args;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_oembed' ) ) {
+
+	/**
+	 * `oembed_response_data` @15: the placeholder as author.
+	 *
+	 * Before `oembed_author` @20, which still wins when it is on.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $data oEmbed data.
+	 * @param mixed $post The post.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_oembed( mixed $data, mixed $post = null ): mixed {
+		if ( ! is_array( $data ) || ! is_object( $post ) || ! isset( $post->post_author ) ) {
+			return $data;
+		}
+
+		$placeholder = jpkcom_harden_trim_byline_target( (int) $post->post_author );
+		$user        = $placeholder > 0 ? get_userdata( $placeholder ) : false;
+
+		if ( $user instanceof WP_User ) {
+			$data['author_name'] = (string) $user->display_name;
+			$data['author_url']  = get_author_posts_url( $placeholder );
+		}
+
+		return $data;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_rest_anonymous' ) ) {
+
+	/**
+	 * Whether this is an anonymous REST request the rewrite applies to.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return bool
+	 */
+	function jpkcom_harden_trim_byline_rest_anonymous(): bool {
+		return function_exists( function: 'is_user_logged_in' ) && ! is_user_logged_in() && jpkcom_harden_trim_byline_applies();
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_rest_post' ) ) {
+
+	/**
+	 * `rest_prepare_{post_type}`: anonymous responses name the placeholder.
+	 *
+	 * `author` and the `author` link (class-wp-rest-posts-controller.php:2055,
+	 * :2239). The embedded users route is the REST users controller's business.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $response The response.
+	 * @param mixed $post     The post.
+	 * @param mixed $request  The request.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_rest_post( mixed $response, mixed $post = null, mixed $request = null ): mixed {
+		if ( ! is_object( $response ) || ! method_exists( $response, 'get_data' ) || ! is_object( $post ) || ! isset( $post->post_author ) || ! jpkcom_harden_trim_byline_rest_anonymous() ) {
+			return $response;
+		}
+
+		$placeholder = jpkcom_harden_trim_byline_target( (int) $post->post_author );
+
+		if ( $placeholder <= 0 ) {
+			return $response;
+		}
+
+		$data = $response->get_data();
+
+		if ( is_array( $data ) && isset( $data['author'] ) ) {
+			$data['author'] = $placeholder;
+			$response->set_data( $data );
+		}
+
+		$links = method_exists( $response, 'get_links' ) ? $response->get_links() : array();
+
+		if ( isset( $links['author'] ) ) {
+			$response->remove_link( 'author' );
+			$response->add_link( 'author', rest_url( 'wp/v2/users/' . $placeholder ), array( 'embeddable' => true ) );
+		}
+
+		return $response;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_rest_query' ) ) {
+
+	/**
+	 * `rest_{post_type}_query`: an anonymous `?author=<real ID>` finds nothing.
+	 *
+	 * The mapped ID in `author__in` becomes 0 ("no result"), so a real ID's
+	 * posts cannot be listed (class-wp-rest-posts-controller.php:444).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $args    WP_Query arguments.
+	 * @param mixed $request The request.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_rest_query( mixed $args, mixed $request = null ): mixed {
+		if ( ! is_array( $args ) || empty( $args['author__in'] ) || ! jpkcom_harden_trim_byline_rest_anonymous() ) {
+			return $args;
+		}
+
+		$args['author__in'] = array_map(
+			static fn( mixed $id ): int => is_scalar( $id ) && jpkcom_harden_trim_byline_for( (int) $id ) > 0 ? 0 : (int) $id,
+			array_values( (array) $args['author__in'] )
+		);
+
+		return $args;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_usernumposts' ) ) {
+
+	/**
+	 * `get_usernumposts`: a placeholder counts its mapped users' posts too.
+	 *
+	 * Lets the placeholder be read over REST and listed by wp_list_authors().
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $count       Post count (numeric string).
+	 * @param mixed $user_id     User ID.
+	 * @param mixed $post_type   Post type or types.
+	 * @param mixed $public_only Whether only public posts count.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_usernumposts( mixed $count, mixed $user_id = 0, mixed $post_type = 'post', mixed $public_only = false ): mixed {
+		$placeholder = is_scalar( $user_id ) ? (int) $user_id : 0;
+
+		if ( $placeholder <= 0 || ! jpkcom_harden_trim_is_placeholder( $placeholder ) || ! jpkcom_harden_trim_byline_applies() ) {
+			return $count;
+		}
+
+		$sum = is_numeric( $count ) ? (int) $count : 0;
+
+		foreach ( jpkcom_harden_trim_byline_mapped_ids() as $id ) {
+			if ( jpkcom_harden_trim_byline_for( $id ) === $placeholder ) {
+				$sum += (int) count_user_posts( $id, $post_type, (bool) $public_only );
+			}
+		}
+
+		return (string) $sum;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_modified_author' ) ) {
+
+	/**
+	 * `the_modified_author` (a display name): the placeholder's for a mapped last editor.
+	 *
+	 * Re-reads `_edit_last` of the current post (author-template.php:105-118).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $name Display name.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_modified_author( mixed $name ): mixed {
+		$post = get_post();
+
+		if ( ! is_object( $post ) || ! isset( $post->ID ) ) {
+			return $name;
+		}
+
+		$last        = get_post_meta( (int) $post->ID, '_edit_last', true );
+		$placeholder = is_scalar( $last ) ? jpkcom_harden_trim_byline_target( (int) $last ) : 0;
+		$user        = $placeholder > 0 ? get_userdata( $placeholder ) : false;
+
+		return $user instanceof WP_User ? (string) $user->display_name : $name;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_comment_class' ) ) {
+
+	/**
+	 * `comment_class`: no `bypostauthor` and no `comment-author-<nicename>` for a mapped user.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $classes   Classes.
+	 * @param mixed $css_class Added classes (unused).
+	 * @param mixed $comment_id Comment ID (unused).
+	 * @param mixed $comment   The comment.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_comment_class( mixed $classes, mixed $css_class = array(), mixed $comment_id = 0, mixed $comment = null, mixed $post = null ): mixed {
+		if ( ! is_array( $classes ) || ! is_object( $comment ) || ! isset( $comment->user_id ) || jpkcom_harden_trim_byline_target( (int) $comment->user_id ) <= 0 ) {
+			return $classes;
+		}
+
+		$user    = get_userdata( (int) $comment->user_id );
+		$remove  = array( 'bypostauthor' );
+
+		if ( $user instanceof WP_User ) {
+			$remove[] = 'comment-author-' . sanitize_html_class( (string) $user->user_nicename );
+		}
+
+		return array_values( array_diff( $classes, $remove ) );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_list_authors' ) ) {
+
+	/**
+	 * `wp_list_authors_args` @11: mapped users leave the list.
+	 *
+	 * Same include/exclude rule as the hidden-author callback (10).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $args        Query args.
+	 * @param mixed $parsed_args Parsed wp_list_authors() args (unused).
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_list_authors( mixed $args, mixed $parsed_args = array() ): mixed {
+		if ( ! is_array( $args ) || ! jpkcom_harden_trim_byline_applies() ) {
+			return $args;
+		}
+
+		$mapped = jpkcom_harden_trim_byline_mapped_ids();
+
+		return array() === $mapped ? $args : jpkcom_harden_trim_list_args_without( $args, $mapped );
 	}
 
 }
