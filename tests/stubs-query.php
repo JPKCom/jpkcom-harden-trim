@@ -28,6 +28,7 @@ if ( ! class_exists( class: 'WP_Query' ) ) {
 		public bool $is_single          = false;
 		public bool $is_singular        = false;
 		public bool $is_page            = false;
+		public bool $is_search          = false;
 		public bool $is_author          = false;
 		public bool $is_archive         = false;
 		public bool $is_feed            = false;

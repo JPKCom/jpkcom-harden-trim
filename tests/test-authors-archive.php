@@ -217,9 +217,9 @@ chk( 'manage_options sees it: untouched', false === $q->is_404 && ! isset( $GLOB
 $GLOBALS['jht_caps'] = array();
 
 $q = jht_au_gate( array( 'author' => '9999' ) );
-chk( 'unknown author ID: untouched (core decides)', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+chk( 'unknown author ID: 404 (R10, was untouched)', true === $q->is_404 && 404 === ( $GLOBALS['jht_status'] ?? null ) );
 $q = jht_au_gate( array( 'author_name' => 'nobody' ) );
-chk( 'unknown author_name: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+chk( 'unknown author_name: 404 (R10, was untouched)', true === $q->is_404 && 404 === ( $GLOBALS['jht_status'] ?? null ) );
 $q = jht_au_gate( array( 'author' => '1,2' ) );
 chk( 'author list of nonexistent users: 404 (compound, no hidden-vs-nonexistent oracle)', true === $q->is_404 );
 $q = jht_au_gate( array() );
@@ -245,7 +245,7 @@ chk( 'singular + ?author_name=<hidden slug>: 404', true === $q->is_404 );
 $q = jht_au_gate( array( 'author' => (string) $pub2 ), array( 'is_singular' => true, 'is_single' => true ) );
 chk( 'singular + ?author=<public non-author>: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
 $q = jht_au_gate( array( 'author' => '9999' ), array( 'is_singular' => true ) );
-chk( 'single nonexistent ID: untouched (core decides)', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+chk( 'single nonexistent ID: 404 (R10, was untouched)', true === $q->is_404 && 404 === ( $GLOBALS['jht_status'] ?? null ) );
 
 // Compound constraints: every referenced user must exist, be a member and be public.
 foreach ( array(
@@ -316,6 +316,42 @@ chk( 'mapped to a live placeholder: mapped', $gone === jpkcom_harden_trim_byline
 $GLOBALS['jht_usermeta'][ $gone ]['jpkcom_harden_trim_placeholder'] = '1';
 unset( $GLOBALS['jht_users'][ $real ] );
 chk( 'the real user is gone (placeholder still valid): byline_for 0 via get_userdata', 0 === jpkcom_harden_trim_byline_for( $real ) );
+
+// R10: any author constraint needs every referenced user to exist, be a member and be public.
+$s = jht_au_setup( $restricted + array( 'author_archive_roles' => array( 'author' ) ) );
+$pub = jht_add_user( array( 'user_login' => 'pub', 'roles' => array( 'author' ) ) );
+$hid = jht_add_user( array( 'user_login' => 'hid', 'roles' => array( 'subscriber' ) ) );
+$GLOBALS['jht_user_id'] = 555;
+foreach ( array(
+	'hidden,'    => "$hid,",
+	'nonexistent,' => '9999,',
+	'public,'    => "$pub,",
+	'N,0'        => "$pub,0",
+	'0,N'        => "0,$pub",
+	'N,-'        => "$pub,-",
+	','          => ',',
+	'0,0'        => '0,0',
+) as $label => $value ) {
+	$q = jht_au_gate( array( 'author' => $value ), array( 'is_author' => true, 'is_archive' => true ) );
+	chk( "author=$label: 404", true === $q->is_404 && 404 === ( $GLOBALS['jht_status'] ?? null ) );
+}
+$q = jht_au_gate( array( 'author_name' => 'nobodyxyz', 'feed' => 'feed' ), array( 'is_feed' => true ) );
+chk( '/author/<nonexistent>/feed/ shape: 404', true === $q->is_404 );
+$q = jht_au_gate( array( 'author_name' => 'nobodyxyz', 's' => 'y' ), array( 'is_search' => true ) );
+chk( 'search + nonexistent author_name: 404', true === $q->is_404 );
+$q = jht_au_gate( array( 'author_name' => 'nobodyxyz', 'category_name' => 'news' ), array( 'is_archive' => true ) );
+chk( 'term archive + nonexistent author_name: 404', true === $q->is_404 );
+$q = jht_au_gate( array( 'author_name' => 'pub' ), array( 'is_author' => true, 'is_archive' => true ), get_userdata( $pub ) );
+chk( 'plain public author archive: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+$q = jht_au_gate( array( 'author' => (string) $pub ), array( 'is_singular' => true ) );
+chk( 'public author on singular: untouched', false === $q->is_404 );
+$q = jht_au_gate( array( 'author' => '0' ) );
+chk( 'author=0: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+$q = jht_au_gate( array( 'author' => '' ) );
+chk( 'empty author: untouched', false === $q->is_404 );
+$q = jht_au_gate( array( 'p' => '7' ), array( 'is_singular' => true ) );
+chk( 'no author constraint: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+
 
 restore_error_handler();
 chk( 'no PHP notice, warning or deprecation: ' . implode( ' | ', $au_php_errors ), array() === $au_php_errors );

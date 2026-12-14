@@ -42,40 +42,56 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_features'
 if ( ! function_exists( function: 'jpkcom_harden_trim_author_ids' ) ) {
 
 	/**
-	 * The signed author IDs a query-var value names.
+	 * The users an `author` query-var value references.
 	 *
 	 * Core strips the value to `[0-9,-]` first (so `5 6` reads as `56`),
-	 * URL-decodes at class-wp-query.php:2412 and splits on commas and
-	 * whitespace. This function returns the IDs of both the stripped reading
-	 * and a URL-decoded, whitespace-split reading. The second one is a
+	 * URL-decodes it (class-wp-query.php:2413) and splits on commas and
+	 * whitespace. Both the stripped reading and a URL-decoded,
+	 * whitespace-split reading are evaluated here; the second is a
 	 * deliberate superset, not core behaviour: it can only name more users,
-	 * so the gate over-blocks rather than under-blocks. A negative ID
-	 * excludes that author in core.
+	 * so the gate over-blocks rather than under-blocks.
+	 *
+	 * A constraint exists when a reading is non-empty and not `0`. Every
+	 * part of a constraint must be a non-zero ID: an empty or zero part
+	 * (`N,`, `N,0`, `0,N`, `N,-`, `,`) makes core drop the whole list or
+	 * answer with every post, so it is reported as `invalid`. Negative IDs
+	 * are reported by absolute value.
 	 *
 	 * @since 1.3.0
 	 *
 	 * @param mixed $value The `author` query var.
-	 * @return int[] Unique, non-zero IDs; negatives keep their sign.
+	 * @return array{constraint: bool, invalid: bool, ids: int[]}
 	 */
 	function jpkcom_harden_trim_author_ids( mixed $value ): array {
+		$out = array( 'constraint' => false, 'invalid' => false, 'ids' => array() );
+
 		if ( ! is_scalar( $value ) ) {
-			return array();
+			return $out;
 		}
 
 		$raw = (string) $value;
-		$ids = array();
 
 		foreach ( array( (string) preg_replace( '|[^0-9,-]|', '', $raw ), urldecode( $raw ) ) as $reading ) {
-			foreach ( (array) preg_split( '/[,\s]+/', $reading ) as $part ) {
-				$id = (int) $part;
+			if ( '' === trim( $reading ) || '0' === trim( $reading ) ) {
+				continue;
+			}
 
-				if ( 0 !== $id ) {
-					$ids[ $id ] = $id;
+			$out['constraint'] = true;
+
+			foreach ( (array) preg_split( '/[,\s]+/', $reading ) as $part ) {
+				$id = abs( (int) $part );
+
+				if ( 0 === $id ) {
+					$out['invalid'] = true;
+				} else {
+					$out['ids'][ $id ] = $id;
 				}
 			}
 		}
 
-		return array_values( $ids );
+		$out['ids'] = array_values( $out['ids'] );
+
+		return $out;
 	}
 
 }
@@ -83,22 +99,22 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_ids' ) ) {
 if ( ! function_exists( function: 'jpkcom_harden_trim_author_archive_gate' ) ) {
 
 	/**
-	 * `template_redirect` callback: 404 a request that touches a hidden author.
+	 * `template_redirect` callback: 404 a request whose author constraint is not fully public.
 	 *
 	 * Core applies the author constraint to singular queries too
-	 * (class-wp-query.php:2260, :2293, :2411-2461), so archives and posts are
-	 * handled alike. The constraint is read from the queried object, every ID
-	 * of `author` and `author_name`, never from the URL. It covers
-	 * `/author/<slug>/` (paging, feed, embed), `?author_name=`, `?author=N`
-	 * and `/random/author/<slug>/`.
+	 * (class-wp-query.php:2260, :2293, :2411-2461), and WP::handle_404() keeps
+	 * a 200 for an empty result (class-wp.php:1041-1052), so archives, posts,
+	 * feeds, searches and term archives are handled alike. A constraint is the
+	 * `author` query var (see jpkcom_harden_trim_author_ids()), a non-empty
+	 * `author_name`, or an author as queried object; it covers `/author/<slug>/`
+	 * (paging, feed, embed), `?author_name=`, `?author=N` and
+	 * `/random/author/<slug>/`.
 	 *
-	 * Single constraint (one user): 404 when that user's archive is hidden and
-	 * the visitor may not preview it; a nonexistent user is left to core.
-	 * Compound constraint (more than one ID, any negative ID, or `author`
-	 * together with `author_name`): 404 unless every referenced user (absolute
-	 * value of a negative ID) exists, is a member of this site and is public
-	 * or previewable. A hidden and a nonexistent user then answer alike and
-	 * no negative ID can reveal which posts a hidden author wrote.
+	 * With a constraint the request is answered with a 404 unless every
+	 * referenced user (absolute value of each ID) exists, is a member of this
+	 * site and is public or previewable by the visitor. An empty or zero ID
+	 * part and a nonexistent `author_name` also 404, so a hidden and a
+	 * nonexistent author answer alike. Without a constraint nothing happens.
 	 *
 	 * @since 1.3.0
 	 *
@@ -113,7 +129,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_archive_gate' ) ) {
 
 		$vars     = is_object( $wp ) && isset( $wp->query_vars ) && is_array( $wp->query_vars ) ? $wp->query_vars : array();
 		$settings = jpkcom_harden_trim_settings();
-		$ids      = jpkcom_harden_trim_author_ids( $vars['author'] ?? '' );
+		$author   = jpkcom_harden_trim_author_ids( $vars['author'] ?? '' );
 		$name     = isset( $vars['author_name'] ) && is_string( $vars['author_name'] ) ? $vars['author_name'] : '';
 		$object   = null;
 
@@ -122,60 +138,36 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_archive_gate' ) ) {
 			$object  = $queried instanceof WP_User ? $queried : null;
 		}
 
-		if ( array() === $ids && '' === $name && null === $object ) {
+		if ( ! $author['constraint'] && '' === $name && null === $object ) {
 			return;
 		}
 
-		$compound = count( $ids ) > 1 || array() !== array_filter( $ids, static fn( int $id ): bool => $id < 0 ) || ( array() !== $ids && '' !== $name );
-		$abs      = array_values( array_unique( array_map( 'abs', $ids ) ) );
+		$block = $author['invalid'];
 
-		if ( array() !== $abs && function_exists( function: 'cache_users' ) ) {
-			cache_users( $abs );
+		if ( array() !== $author['ids'] && function_exists( function: 'cache_users' ) ) {
+			cache_users( $author['ids'] );
 		}
 
-		$refs = array();
+		$users = array();
 
-		foreach ( $abs as $id ) {
-			$found      = get_userdata( $id );
-			$refs[ $id ] = $found instanceof WP_User ? $found : false;
+		foreach ( $author['ids'] as $id ) {
+			$users[] = get_userdata( $id );
 		}
-
-		$name_ref = null;
 
 		if ( '' !== $name ) {
 			// As WP_Query (:2456): a hierarchical value counts by its last segment.
-			$slug     = sanitize_title_for_query( basename( $name ) );
-			$found    = '' !== $slug ? get_user_by( 'slug', $slug ) : false;
-			$name_ref = $found instanceof WP_User ? $found : false;
+			$slug    = sanitize_title_for_query( basename( $name ) );
+			$users[] = '' !== $slug ? get_user_by( 'slug', $slug ) : false;
 		}
 
-		$allowed = static function ( WP_User $user ) use ( $settings ): bool {
-			return jpkcom_harden_trim_author_archive_public( $user, $settings ) || jpkcom_harden_trim_can_preview_author( (int) $user->ID );
-		};
+		if ( null !== $object ) {
+			$users[] = $object;
+		}
 
-		$block = false;
-
-		if ( $compound ) {
-			$all = $refs;
-
-			if ( null !== $name_ref ) {
-				$all[] = $name_ref;
-			}
-
-			foreach ( $all as $user ) {
-				if ( false === $user || ! is_user_member_of_blog( (int) $user->ID ) || ! $allowed( $user ) ) {
-					$block = true;
-					break;
-				}
-			}
-		} else {
-			$single = array_filter( array_merge( array_values( $refs ), array( $name_ref, $object ) ), static fn( mixed $user ): bool => $user instanceof WP_User );
-
-			foreach ( $single as $user ) {
-				if ( ! $allowed( $user ) ) {
-					$block = true;
-					break;
-				}
+		foreach ( $users as $user ) {
+			if ( ! $user instanceof WP_User || ! is_user_member_of_blog( (int) $user->ID ) || ! ( jpkcom_harden_trim_author_archive_public( $user, $settings ) || jpkcom_harden_trim_can_preview_author( (int) $user->ID ) ) ) {
+				$block = true;
+				break;
 			}
 		}
 
