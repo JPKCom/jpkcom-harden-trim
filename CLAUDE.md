@@ -254,6 +254,13 @@ only for a switch that is on. Parity details in the next section.
 this site's Authors keys is active (`author_archives` `restricted`,
 `byline_placeholders` on, `author_slugs` `protected`), **before** the pause is
 read, so the defaults cost nothing per request (final fix wave FR-2). On
+multisite this site's own `author_slugs` does not count for that early return
+(`features-authors.php:43`, `$slugs = ! is_multisite() && …`): the main site's
+policy decides, not the stored value of the site serving the request, so a site
+whose only active Authors value is its own `protected` reads no pause per
+request (open item 4; before, that value skipped the early return and cost a
+`get_site_transient()` per request for nothing, because the slug callbacks are
+added lazily anyway). On
 multisite it first adds the three slug callbacks whatever this site's keys say
 (the main site's policy governs them); they decide lazily through
 `jpkcom_harden_trim_slug_protection_active()` (policy mode `protected` and not
@@ -299,7 +306,7 @@ three callbacks (backstop, REST guard, search columns) are always added and each
 
 | Part | Hooks / function | Notes |
 |---|---|---|
-| Policy | `jpkcom_harden_trim_author_slug_policy()` → `{ mode, self_service, reason }`, memoised per request and site | Single site: effective settings (ignores the kill switch, so the profile field, bulk handler and CLI check it themselves). Multisite: kill switch → mode `core`; plugin not in `active_sitewide_plugins` → mode `core`, reason `network`; else a valid constant, else the **main site's** settings after `switch_to_blog( main )` (the settings cache is keyed by blog id); reason `main_site` off the main site |
+| Policy | `jpkcom_harden_trim_author_slug_policy()` → `{ mode, self_service, reason }`, memoised per request and site | Single site: effective settings (ignores the kill switch, so the profile field, bulk handler and CLI check it themselves). Multisite, in this order (`authors-slugs.php:353-400`): plugin not in `active_sitewide_plugins` → mode `core`, reason `network`; kill switch → mode `core`, self-service off, the main site is not read, reason `main_site` off the main site and null on it (`:369-371`): a sub-site never decides the slug settings, also under the kill switch (open item 1); else a valid constant, else the **main site's** settings after `switch_to_blog( main )` (the settings cache is keyed by blog id); reason `main_site` off the main site |
 | Rules | `jpkcom_harden_trim_slug_violation( candidate, ?user )` → first broken rule | Codes in order: `format` (equals `sanitize_title( sanitize_user( v, true ) )` and `^[a-z0-9]+(?:-[a-z0-9]+)*$`), `length` (3-50), `digits`, `taken` (another user's nicename), `login` (equals any login: one case-insensitive indexed lookup, plus one with every hyphen read as a dot, so `john-doe` hits the login `john.doe`), `own_login` (contains the user's own `sanitize_title( login )` as a hyphen-segment run, login >= 3 chars), `reserved` (author base, `feed`, `page`, `embed`, `admin`, `random`, and `WP_Rewrite::get_random_base()` of the CURRENT site) |
 | Rule limits | | `login` does **not** catch mixed separators (`john_doe.x`), e-mail-style logins or anything needing more than the hyphen→dot step; other users' logins are checked by equality only, so short logins rule nothing out. The random base is translated per site (`zufall`) while slugs are network-wide: a slug free on one site can be another site's reserved word |
 | Backstop | `wp_pre_insert_user_data` @10 (4 args) → `jpkcom_harden_trim_enforce_slug_on_save()` | Validates the RAW `$userdata['user_nicename']` (`$data` already carries core's `-2`). A save that does not change the slug is untouched. Update: a rule break, or core deriving a slug from the login because none was sent and the result breaks a rule, puts the stored slug back. New user: an explicit rule-valid slug that does not reveal the login is kept, otherwise `jpkcom_harden_trim_random_slug()` (letter + 11 of `[a-z0-9]`, `random_int()`, at most 5 draws against slugs and logins, filter `jpkcom_harden_trim_random_slug_candidate` for tests; none drawn: core's slug stays). Never returns empty data (`empty_data`, a REST 500). Placeholders are skipped |
@@ -323,7 +330,7 @@ for the empty-archive 200 at `class-wp.php:1045`; direct call because core's
 capability checks say `do_not_allow`). Management: single site `manage_options`;
 multisite `manage_network_users` for create/edit/delete, `manage_options` for
 the per-site page flag only. Delete (`wp_delete_user()` / `wpmu_delete_user()`)
-is refused while ANY site maps a user to it (one `get_users()` per site). The settings page renders the "Placeholders" section only while `byline_placeholders` is on and not paused. `admin_post_jpkcom_harden_trim_placeholder_save` checks capability, nonce, the pause, then the switch (`placeholders_off` notice, nothing written), like WP-CLI `placeholder create`/`update`; `_placeholder_delete` does not check the switch (a clean-up, like WP-CLI `placeholder delete`).
+is refused while ANY site maps a user to it (one `get_users()` per site). The settings page renders the "Placeholders" section only while `byline_placeholders` is on and not paused. `admin_post_jpkcom_harden_trim_placeholder_save` (create, edit and the per-site page flag; `admin-authors.php:654`) checks capability, nonce, the kill switch (`authors_disabled` notice, `:665-667`; open item 2), the pause (`authors_paused`), then the switch (`placeholders_off`), and writes nothing on any refusal, like WP-CLI `placeholder create`/`update`; `_placeholder_delete` (`:723`) checks neither the kill switch nor the switch (a clean-up, like WP-CLI `placeholder delete`; rulings R23/R25).
 
 *Login guards* (`jpkcom_harden_trim_register_placeholder_guards()`, file load,
 independent of the kill switch, the pause and every setting; each decides only
@@ -335,7 +342,7 @@ by the marker):
 | `determine_current_user` @MAX | `false` for a placeholder (auth cookies, application passwords over REST) |
 | `set_current_user` @MAX | `wp_set_current_user( 0 )` when a placeholder became current |
 | `wp_is_application_passwords_available_for_user` @MAX | `false` |
-| `add_user_metadata` @MAX (3), `update_user_metadata` @MAX (3) | `false` for the meta `_application_passwords` of a placeholder: the write is short-circuited (`meta.php:90`, `:250`), so WP-CLI `wp user application-password create`, which skips the availability check and stores through `update_user_meta()` (`class-wp-application-passwords.php:116`, `:464`), ends in core's `db_error` and nothing is stored |
+| `add_user_metadata` @MAX (4), `update_user_metadata` @MAX (4) | `jpkcom_harden_trim_guard_app_password_meta()` (`authors-placeholders.php:648`): `false` for a write of the meta `_application_passwords` of a placeholder **that adds a password**; the write is short-circuited (`meta.php:90`, `:250`), so WP-CLI `wp user application-password create`, which skips the availability check and stores through `update_user_meta()` (`class-wp-application-passwords.php:116`, `:464`), ends in core's `db_error` and nothing is stored. Adds a password: an `add_` of a non-empty list; an `update_` whose list is longer than the stored one, holds a UUID the stored list does not, or a stored UUID with another hash (`jpkcom_harden_trim_app_password_hashes()`, `:695`, compares `[ uuid, password ]` pairs strictly); a value that is not a list or an entry without a string UUID (fail closed). Shrinking and equal updates and `delete_` pass, so core can delete a password a placeholder already holds (`delete_application_password()` `:386`, `delete_all_application_passwords()` `:421`, e.g. one created before the guard existed) and record its use, instead of failing with `db_error` (open item 3). Other keys and other users: untouched |
 | `allow_password_reset` @MAX (2), `lostpassword_user_data` @MAX (2) | No reset; the generic `invalidcombo` answer |
 | `send_auth_cookies` @MAX (6, user ID is the fourth) | `false` (backstop) |
 | `map_meta_cap` @MAX (4) | `do_not_allow` appended for `switch_to_user`, `edit_user`, `promote_user` on a placeholder; `delete_user` stays allowed |
@@ -391,9 +398,31 @@ in the head either (final fix wave L-1/L-2, found live on 7.2 with Rank Math
   `\RankMath\Paper\Paper::reset()` (`class-paper.php:553`) when the class is
   loaded (`class_exists( …, autoload: false )`), so the rebuilt Paper is the
   `Error_404` one (`:135`) and the head equals a nonexistent URL's. One place,
-  every caller (archive gate, `block_author_enum`, `/embed/`). Not covered:
-  Rank Math's opt-in headless route `rankmath/v1/getHead` (setting
-  `general.headless_support`), which runs `wp()` without `template_redirect`.
+  every caller (archive gate, `block_author_enum`, `/embed/`).
+- **Rank Math headless** (open item 5a): the opt-in route
+  `GET rankmath/v1/getHead?url=` (setting `general.headless_support`, public;
+  `class-headless.php:47`, `:57`) sets `REQUEST_URI` to the URL's path, removes
+  every `wp` / `parse_request` action, runs `wp()`, then fires `wp` (Paper) and
+  `rank_math/head` (`:101-135`), never `template_redirect`. `rest_dispatch_request`
+  @10 (4 args) → `jpkcom_harden_trim_rank_math_head_gate()`
+  (`features-authors-seo.php:336`): for that route (registered pattern,
+  case-insensitive; an earlier result arms nothing) it arms the archive gate
+  itself for that one `wp()` run: `pre_handle_404` @PHP_INT_MAX →
+  `jpkcom_harden_trim_rank_math_head_404()` (`:372`, removes itself first, runs
+  `jpkcom_harden_trim_author_archive_gate()`, returns `$preempt` unchanged), and
+  `rest_request_after_callbacks` @PHP_INT_MAX →
+  `jpkcom_harden_trim_rank_math_head_disarm()` (`:392`) drops both after the
+  callback whether or not it ran `wp()`. `WP::handle_404()` applies the filter
+  after the main query (`class-wp.php:995`) and bails on an issued 404 (`:1000`),
+  so `force_404()` resets the Paper to `Error_404`: the head is exactly Rank
+  Math's answer for a nonexistent author URL. Because core parses the URL, every
+  spelling core parses is covered (path, paging, trailing slash, `?author=N`,
+  `?author_name=`), also an `author`/`author_name` argument of the REST request
+  itself (`parse_request()` reads `$_GET`, `class-wp.php:331`). Registered with
+  the other Rank Math hooks while `\RankMath\Helper` exists and the archive
+  part is registered; with the route off the filter never matches. Tests:
+  `tests/stubs-rankmath-headless.php` models the route and the part of
+  `WP::main()` it runs (Rank Math 1.0.284, WordPress 7.2).
 - **Yoast SEO** answers the public `GET yoast/v1/get_head?url=` from its
   indexables (`indexables-head-route.php:83-87`; `Meta_Surface::for_url()`,
   `meta-surface.php:309-343`: host check, `scheme://host/path`, exact
@@ -407,6 +436,28 @@ in the head either (final fix wave L-1/L-2, found live on 7.2 with Rank Math
   Services from `YoastSEO()->classes` (public in `src/generated/container.php`);
   any Throwable leaves the request alone. Registered with the other Yoast hooks
   while `WPSEO_Options` exists and the archive part is registered.
+- **Yoast REST user fields** (open item 5b): with Yoast's headless REST
+  endpoints on (`enable_headless_rest_endpoints`) Yoast registers `yoast_head`
+  and `yoast_head_json` on `user` (`src/routes/yoast-head-rest-field.php:111`,
+  `:194-199`): the author archive's head ("<name>, Author at <site>", canonical
+  archive URL, Person/ProfilePage graph), also on the users collection and an
+  `_embed`ded post author. Yoast has no filter for the fields, so
+  `rest_prepare_user` @10 (3 args) → `jpkcom_harden_trim_yoast_user_head()`
+  (`features-authors-seo.php:276`) sets each of the two fields that is present
+  to `null` for a user the archive gate would 404 for this visitor
+  (`jpkcom_harden_trim_author_archive_public()` false and no preview right:
+  the user themself or `manage_options`; an editor without `manage_options` gets
+  the `null`, as the archive gate 404s for them), i.e. hidden by role or
+  override in `restricted` mode, mapped to a placeholder, or a placeholder
+  without its page.
+  `null` is Yoast's own answer for a user it has no head for (`for_author()`
+  falls back to `for_404()`, `render_object()` returns null on a 404,
+  `yoast-head-rest-field.php:158-162`, `:209-212`). A field `_fields` left out
+  is not added; every other field stays core's. Same registration as the
+  `get_head` gate. Core's own user route exposes name and slug as before:
+  `hide_rest_users` (401 for anonymous requests) and the byline's
+  `rest_user_query` (mapped users not listed where the byline applies) are what
+  keep a hidden author out of `/wp/v2/users`.
 
 Known leaks and limits (documented, not defects):
 - **Ruling R22:** the Yoast site-representation Person (`company_or_person` =
@@ -877,7 +928,9 @@ pinned by `tests/test-status.php`:
   POLICY mode is `protected` (the main site's mode on a sub-site, not this
   site's `author_slugs`); `main_site` for BOTH slug keys on a multisite sub-site:
   `acts: false` there means "decided by the main site", and `value` shows the
-  main site's value while `source` stays this site's own; `network` for both
+  main site's value while `source` stays this site's own (under the kill switch
+  the reason is `kill_switch`, the first arm, and `value` is the policy's `core`
+  / `false`, matching the disabled fields of the settings page); `network` for both
   slug keys when the plugin is not network-active (slug protection is off on
   the whole network). The order inside the `match` is `kill_switch`,
   `activitypub`, `core_constant`, the two role-list arms, `main_site`, `network`,
@@ -953,7 +1006,11 @@ follow the main site (`jpkcom_harden_trim_slug_policy_reason()` = `main_site`):
 the fields are disabled, show the policy value with the badge *Set by the main
 site* and a note, never the *Changed by a filter* note, and `handle_save()` keeps
 their stored value as it does for block-theme keys (a constant lock comes
-first). With reason `network` (plugin not network-active, also on the main
+first). This holds under the kill switch too (open item 1): the policy keeps
+reason `main_site` on a sub-site there, and the fields show the value in effect,
+the core default (`core`, self-service off), because nothing acts and the main
+site is not read; the kill-switch notice says so. The main site keeps both
+fields editable under the kill switch. With reason `network` (plugin not network-active, also on the main
 site) the fields stay editable and the Authors section warns that author URL
 settings need network activation. The `hide_rest_users` warning reads the
 policy mode, not this site's value. Import still stores both keys, as it stores
@@ -1116,11 +1173,11 @@ the module and asserts; a failure exits 1.
 - `test-authors-common.php` — `authors.php` (flags, marker, `byline_for`, the archive decision's four rules and the filter, user-table helpers) and `tests/stubs-users.php`; the multisite ActivityPub scan (hourly rescan, lock, stale answer, (de)activation callbacks); the ActivityPub cases run in `fixture-authors-activitypub.php` (constant and class, one process each: a constant cannot be undefined)
 - `test-authors-archive.php` — the `template_redirect` @0 gate: every input (path, `author_name`, `author=N`, lists, negatives, invalid parts, singular, feeds, `/random/author/`), preview rights, plain permalinks, a missing user, no notice, Rank Math's `Paper` reset on every forced 404 (`tests/stubs-rankmath.php`)
 - `test-authors-links.php` — hidden authors in the users sitemap, `wp_list_authors`, the author link and the three blocks (anchor regexp edge cases), Rank Math and Yoast sitemap hooks
-- `test-authors-slugs.php` — the slug rules, the random slug (collisions via the draw filter), the name slug, the multisite policy resolver, the registrar's cost with every switch off (no pause read, no `switch_to_blog()`, lazy slug callbacks on multisite), the REST guard (authorisation gate before the rules, R17 message), the enforcement backstop, the search-column oracle; `fixture-authors-slugs-constant.php` (constant, kill switch) and `fixture-authors-search.php` (no `WP_CLI`) run as subprocesses
-- `test-authors-placeholders.php` — accounts (create/update/delete/mapped sites/join site, the raw `'*'` password), every login guard and the mapping clean-up
+- `test-authors-slugs.php` — the slug rules, the random slug (collisions via the draw filter), the name slug, the multisite policy resolver (also under the kill switch), the registrar's cost with every switch off and on multisite with only this site's own `author_slugs` protected (no pause read, no `switch_to_blog()`, lazy slug callbacks on multisite), the REST guard (authorisation gate before the rules, R17 message), the enforcement backstop, the search-column oracle; `fixture-authors-slugs-constant.php` (constant, kill switch) and `fixture-authors-search.php` (no `WP_CLI`) run as subprocesses
+- `test-authors-placeholders.php` — accounts (create/update/delete/mapped sites/join site, the raw `'*'` password), every login guard (the application-password meta guard: add, longer, new UUID, changed hash and non-list values refused; delete one, delete all, record use and equal updates pass; real users untouched) and the mapping clean-up
 - `test-authors-byline.php` — the byline rewrite: where it applies (front end, REST, AJAX, CLI, cron, editors), every output hook, REST posts/comments/users/queries, the placeholder archive query, counts, avatars, feeds
-- `test-authors-seo.php` — Rank Math, Yoast SEO and The SEO Framework output (fixture arrays copy the plugins' shapes), the R22 site Person, blanked social tags, the Yoast `get_head` gate (a stubbed `YoastSEO()->classes` container)
-- `test-admin-authors.php` — the Authors section (note, five fields, warnings, the multisite sub-site fields and save), the user table and its handler, the bulk action, placeholders section and handlers, the profile field; `fixture-authors-admin.php` (paused) and `fixture-profile-kill.php` (kill switch with `protected`) as subprocesses
+- `test-authors-seo.php` — Rank Math, Yoast SEO and The SEO Framework output (fixture arrays copy the plugins' shapes), the R22 site Person, blanked social tags, the Yoast `get_head` gate (a stubbed `YoastSEO()->classes` container), the Yoast `yoast_head` / `yoast_head_json` user fields (audiences, `_fields`), the Rank Math `getHead` gate (`tests/stubs-rankmath-headless.php`: Rank Math's own answers as reference, every URL spelling, `author`/`author_name` REST arguments, nonexistent vs hidden, the preview audience, placeholders, an earlier result, another route, disarm after the request)
+- `test-admin-authors.php` — the Authors section (note, five fields, warnings, the multisite sub-site fields and save), the user table and its handler, the bulk action, placeholders section and handlers, the profile field; `fixture-authors-admin.php` (paused), `fixture-profile-kill.php` (kill switch with `protected`; placeholder create/edit/page flag refused with `authors_disabled`, delete allowed) and `fixture-subsite-kill.php` (kill switch on a network: sub-site slug fields disabled with the main-site note and the core default, save keeps the stored values, status agrees; main site editable) as subprocesses
 - `test-cli-authors.php` — `wp harden-trim placeholder|byline|archive|slug` against the recording stubs; every refusal compares user meta, users, options and the membership log before and after
 - `test-debug-gate.php` — the updater is the unmodified family copy (normalised SHA256), the plugin's own code never references `error_log()` in any spelling (`error_log`, `\error_log`, `namespace\error_log`, `A\error_log`, `use function`, callable string); the detector is itself checked against `fixture-error-log.php`
 
@@ -1179,8 +1236,9 @@ Not covered: the `admin_post_*` handlers end to end (real nonces, `$_FILES`,
   `fixture-kill-switch.php`) pins all 19 guard callbacks with the kill switch on
   and off, and counts them apart from the feature hooks.
 - **Authors write paths**: every admin_post handler does the capability check →
-  `wp_die( …, 403 )`, then `check_admin_referer()`, then the pause check
-  (`authors_paused` redirect), then the validator. The REST slug guard runs on
+  `wp_die( …, 403 )`, then `check_admin_referer()`, then the kill switch
+  (`authors_disabled`; not for `_placeholder_delete`, the clean-up path), then
+  the pause check (`authors_paused` redirect), then the validator. The REST slug guard runs on
   `rest_request_before_callbacks`, which core applies BEFORE `permission_callback`:
   it must answer only a caller authorised for the operation (create:
   `create_users`; update: logged in, existing target, `edit_user`) and return
