@@ -393,6 +393,13 @@ if ( ! function_exists( function: 'sanitize_title' ) ) {
 	}
 }
 
+if ( ! function_exists( function: 'sanitize_title_for_query' ) ) {
+	function sanitize_title_for_query( $title ): string {
+		$GLOBALS['jht_stfq_calls'][] = (string) $title;
+		return sanitize_title( $title );
+	}
+}
+
 if ( ! function_exists( function: 'sanitize_user' ) ) {
 	function sanitize_user( $username, $strict = false ): string {
 		$username = trim( string: strip_tags( string: (string) $username ) );

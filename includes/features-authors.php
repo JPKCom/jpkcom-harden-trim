@@ -39,6 +39,44 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_features'
 
 }
 
+if ( ! function_exists( function: 'jpkcom_harden_trim_author_ids' ) ) {
+
+	/**
+	 * The positive author IDs a query-var value names, the way core reads them.
+	 *
+	 * Core strips the value to `[0-9,-]`, URL-decodes it, splits on commas and
+	 * whitespace and takes intval() of each part; negative IDs exclude.
+	 * Both the decoded and the stripped reading are returned, so the gate
+	 * never sees fewer IDs than any core step would use.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $value The `author` query var.
+	 * @return int[] Positive, unique IDs.
+	 */
+	function jpkcom_harden_trim_author_ids( mixed $value ): array {
+		if ( ! is_scalar( $value ) ) {
+			return array();
+		}
+
+		$raw   = (string) $value;
+		$ids   = array();
+
+		foreach ( array( urldecode( $raw ), (string) preg_replace( '|[^0-9,-]|', '', $raw ) ) as $reading ) {
+			foreach ( (array) preg_split( '/[,\s]+/', $reading ) as $part ) {
+				$id = (int) $part;
+
+				if ( $id > 0 ) {
+					$ids[ $id ] = $id;
+				}
+			}
+		}
+
+		return array_values( $ids );
+	}
+
+}
+
 if ( ! function_exists( function: 'jpkcom_harden_trim_author_archive_gate' ) ) {
 
 	/**
@@ -61,28 +99,53 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_archive_gate' ) ) {
 			return;
 		}
 
-		$user = null;
+		// Core sets is_author only on non-singular requests (class-wp-query.php:1009-1017): a post URL with ?author= is no archive.
+		if ( $wp_query->is_singular || $wp_query->is_single || $wp_query->is_page ) {
+			return;
+		}
+
+		$vars     = is_object( $wp ) && isset( $wp->query_vars ) && is_array( $wp->query_vars ) ? $wp->query_vars : array();
+		$settings = jpkcom_harden_trim_settings();
+		$users    = array();
 
 		if ( $wp_query->is_author ) {
 			$object = method_exists( $wp_query, 'get_queried_object' ) ? $wp_query->get_queried_object() : $wp_query->queried_object;
-			$user   = $object instanceof WP_User ? $object : null;
-		}
 
-		if ( null === $user ) {
-			$vars = is_object( $wp ) && isset( $wp->query_vars ) && is_array( $wp->query_vars ) ? $wp->query_vars : array();
-
-			if ( isset( $vars['author'] ) && is_scalar( $vars['author'] ) && 1 === preg_match( '/^\d+$/', (string) $vars['author'] ) ) {
-				$found = get_userdata( (int) $vars['author'] );
-				$user  = $found instanceof WP_User ? $found : null;
-			} elseif ( isset( $vars['author_name'] ) && is_string( $vars['author_name'] ) && '' !== $vars['author_name'] ) {
-				// As WP_Query: a hierarchical value counts by its last segment.
-				$slug  = sanitize_title( basename( $vars['author_name'] ) );
-				$found = '' !== $slug ? get_user_by( 'slug', $slug ) : false;
-				$user  = $found instanceof WP_User ? $found : null;
+			if ( $object instanceof WP_User ) {
+				$users[ (int) $object->ID ] = $object;
 			}
 		}
 
-		if ( null === $user || jpkcom_harden_trim_author_archive_public( $user, jpkcom_harden_trim_settings() ) || jpkcom_harden_trim_can_preview_author( (int) $user->ID ) ) {
+		// Every positive ID of the list, parsed the way core does (class-wp-query.php:863, :2412-2420);
+		// the queried object only holds the first one.
+		foreach ( jpkcom_harden_trim_author_ids( $vars['author'] ?? '' ) as $id ) {
+			$found = get_userdata( $id );
+
+			if ( $found instanceof WP_User ) {
+				$users[ $id ] = $found;
+			}
+		}
+
+		if ( isset( $vars['author_name'] ) && is_string( $vars['author_name'] ) && '' !== $vars['author_name'] ) {
+			// As WP_Query (:2456): a hierarchical value counts by its last segment.
+			$slug  = sanitize_title_for_query( basename( $vars['author_name'] ) );
+			$found = '' !== $slug ? get_user_by( 'slug', $slug ) : false;
+
+			if ( $found instanceof WP_User ) {
+				$users[ (int) $found->ID ] = $found;
+			}
+		}
+
+		$hidden = false;
+
+		foreach ( $users as $id => $user ) {
+			if ( ! jpkcom_harden_trim_author_archive_public( $user, $settings ) && ! jpkcom_harden_trim_can_preview_author( $id ) ) {
+				$hidden = true;
+				break;
+			}
+		}
+
+		if ( ! $hidden ) {
 			return;
 		}
 

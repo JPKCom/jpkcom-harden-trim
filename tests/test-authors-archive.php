@@ -220,4 +220,55 @@ jpkcom_harden_trim_set_user_flag( $hidden, 'jpkcom_harden_trim_author_archive', 
 $q = jht_au_gate( array( 'author_name' => 'anna' ), $flags, $hu );
 chk( 'public archive: untouched', false === $q->is_404 );
 
+// Fix round 1: singular requests, core's author parser, sanitize_title_for_query.
+$s = jht_au_setup( $restricted + array( 'author_archive_roles' => array( 'author' ) ) );
+$pub  = jht_add_user( array( 'user_login' => 'pub', 'roles' => array( 'author' ) ) );
+$hid  = jht_add_user( array( 'user_login' => 'hid', 'roles' => array( 'subscriber' ) ) );
+$hid2 = jht_add_user( array( 'user_login' => 'hid2', 'roles' => array( 'subscriber' ) ) );
+$pub2 = jht_add_user( array( 'user_login' => 'pub2', 'roles' => array( 'author' ) ) );
+$GLOBALS['jht_user_id'] = 555;
+
+$q = jht_au_gate( array( 'author' => (string) $hid ), array( 'is_singular' => true, 'is_single' => true ) );
+chk( 'singular + ?author=<hidden ID>: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) && array() !== $q->posts );
+$q = jht_au_gate( array( 'author_name' => 'hid' ), array( 'is_singular' => true ) );
+chk( 'singular + ?author_name=<hidden slug>: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+
+$pu = get_userdata( $pub );
+foreach ( array(
+	'list 5,6'          => "$pub,$hid",
+	'negative -5,6'     => "-$pub,$hid",
+	'whitespace'        => "$hid $pub2",
+	'encoded comma'     => "$pub%2C$hid",
+	'hidden first'      => "$hid,$pub",
+	'second hidden'     => "$pub,$pub2,$hid2",
+) as $label => $value ) {
+	$q = jht_au_gate( array( 'author' => $value ), array( 'is_author' => true, 'is_archive' => true ), $pu );
+	chk( "author list ($label): 404", true === $q->is_404 && 404 === ( $GLOBALS['jht_status'] ?? null ) );
+}
+$q = jht_au_gate( array( 'author' => "-$pub,$hid" ) );
+chk( 'author list -5,6 without queried object: 404', true === $q->is_404 );
+$q = jht_au_gate( array( 'author' => "$pub,$pub2" ), array( 'is_author' => true ), $pu );
+chk( 'author list of public authors only: untouched', false === $q->is_404 && ! isset( $GLOBALS['jht_status'] ) );
+$q = jht_au_gate( array( 'author' => "-$hid,$pub" ), array( 'is_author' => true ), $pu );
+chk( 'negative (excluded) hidden ID does not 404', false === $q->is_404 );
+
+$GLOBALS['jht_stfq_calls'] = array();
+jht_au_gate( array( 'author_name' => 'hid' ) );
+chk( 'author_name goes through sanitize_title_for_query()', array( 'hid' ) === $GLOBALS['jht_stfq_calls'] );
+
+// Mapping to an existing user without the marker, and to a deleted placeholder.
+$s = jht_au_setup( $restricted + array( 'byline_placeholders' => true, 'author_archive_roles' => array( 'author' ) ) );
+$real = jht_add_user( array( 'user_login' => 'real', 'roles' => array( 'author' ) ) );
+$notph = jht_add_user( array( 'user_login' => 'notph', 'roles' => array( 'author' ) ) );
+jpkcom_harden_trim_set_user_flag( $real, 'jpkcom_harden_trim_byline', (string) $notph );
+chk( 'mapped to an existing non-placeholder: byline_for 0', 0 === jpkcom_harden_trim_byline_for( $real ) );
+chk( 'mapped to a non-placeholder: falls back to the role rule, no notice', true === jpkcom_harden_trim_author_archive_public( get_userdata( $real ), $s ) && ! isset( $GLOBALS['jht_doing_it_wrong'] ) );
+$gone = jht_add_user( array( 'user_login' => 'gone', 'roles' => array() ) );
+update_user_meta( $gone, 'jpkcom_harden_trim_placeholder', '1' );
+jpkcom_harden_trim_set_user_flag( $real, 'jpkcom_harden_trim_byline', (string) $gone );
+chk( 'mapped to a live placeholder: mapped', $gone === jpkcom_harden_trim_byline_for( $real ) );
+$GLOBALS['jht_usermeta'][ $gone ]['jpkcom_harden_trim_placeholder'] = '1';
+unset( $GLOBALS['jht_users'][ $real ] );
+chk( 'the real user is gone (placeholder still valid): byline_for 0 via get_userdata', 0 === jpkcom_harden_trim_byline_for( $real ) );
+
 summary();
