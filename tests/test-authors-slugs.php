@@ -61,6 +61,9 @@ chk( 'rule taken: ignores the own nicename', null === jpkcom_harden_trim_slug_vi
 chk( 'rule taken: a new user (null) sees every nicename', 'taken' === jpkcom_harden_trim_slug_violation( 'redaktion', null ) );
 chk( 'rule login: another user login jdoe', 'login' === jpkcom_harden_trim_slug_violation( 'jdoe', $me ) );
 chk( 'rule login: stub lookup is case-insensitive (login JDoe, candidate jdoe)', $sl_other === username_exists( 'jdoe' ) && $sl_other === get_user_by( 'slug', 'MAXI-mustermann' )->ID );
+$sl_dot = jht_add_user( array( 'user_login' => 'john.doe', 'user_nicename' => 'someone-else' ) );
+chk( 'rule login: john.doe vs candidate john-doe', 'login' === jpkcom_harden_trim_slug_violation( 'john-doe', $me ) );
+chk( 'rule login: no hyphen, no extra lookup needed', null === jpkcom_harden_trim_slug_violation( 'johndoe', $me ) );
 chk( 'rule login: the own login too', 'login' === jpkcom_harden_trim_slug_violation( 'site-admin', $me ) );
 chk( 'rule own_login: login as a hyphen-segment run', 'own_login' === jpkcom_harden_trim_slug_violation( 'the-site-admin-x', $me ) );
 chk( 'rule own_login: not a whole segment is fine', null === jpkcom_harden_trim_slug_violation( 'the-site-administrator', $me ) );
@@ -118,6 +121,7 @@ $nm = static fn( string $first, string $last, int $id = 7 ): ?string => jpkcom_h
 chk( 'from name: Max Mustermann', 'max-mustermann' === $nm( 'Max', 'Mustermann' ) );
 chk( 'from name: empty names → null', null === $nm( '', '' ) );
 chk( 'from name: refused when it reveals the login', null === $nm( 'Site', 'Admin' ) );
+chk( 'from name: Site Admin Team refused through own_login', null === $nm( 'Site Admin', 'Team' ) && 'own_login' === jpkcom_harden_trim_slug_violation( 'site-admin-team', $me ) );
 chk( 'from name: refused when taken by someone else', null === $nm( 'Maxi', 'Mustermann' ) );
 chk( 'from name: the own nicename is fine', 'redaktion' === $nm( 'Redaktion', '', $sl_me ) );
 
@@ -181,7 +185,23 @@ $st  = jpkcom_harden_trim_status();
 $row = array_column( $st['settings'], null, 'key' );
 chk( 'status sub-site: author_slugs reason main_site, value of the main site', 'main_site' === $row['author_slugs']['reason'] && 'protected' === $row['author_slugs']['value'] && false === $row['author_slugs']['acts'] );
 chk( 'status sub-site: self service reason main_site with the main value', 'main_site' === $row['author_slug_self_service']['reason'] && true === $row['author_slug_self_service']['value'] );
+chk( 'status sub-site: source stays the sub-site own (default), not filter', 'default' === $row['author_slugs']['source'] && 'default' === $row['author_slug_self_service']['source'] );
 chk( 'status sub-site: the stored own value stays reported', 'core' === $row['author_slugs']['stored'] );
+
+add_filter( 'jpkcom_harden_trim_settings', $sl_filter = static fn( array $s ): array => array_merge( $s, array( 'author_slugs' => 'protected' ) ) );
+$policy_reset();
+$row = array_column( jpkcom_harden_trim_status()['settings'], null, 'key' );
+chk( 'status sub-site: a real filter on the own value still reports source filter', 'filter' === $row['author_slugs']['source'] );
+$GLOBALS['jht_hooks'] = array();
+
+// The policy resolution leaves this site's cached settings alone (R14): a filter added late stays ignored.
+$policy_reset();
+jpkcom_harden_trim_settings();
+jpkcom_harden_trim_author_slug_policy();
+add_filter( 'jpkcom_harden_trim_settings', static fn( array $s ): array => array_merge( $s, array( 'author_slugs' => 'protected' ) ) );
+chk( 'policy on a sub-site keeps the cached settings (late filter has no effect)', 'core' === jpkcom_harden_trim_settings()['author_slugs'] );
+$GLOBALS['jht_hooks'] = array();
+$policy_reset();
 
 $GLOBALS['jht_network']['sitewide'] = array();
 $policy_reset();
@@ -201,6 +221,14 @@ $GLOBALS['jht_options'] = $main_core;
 $policy_reset();
 $row = array_column( jpkcom_harden_trim_status()['settings'], null, 'key' );
 chk( 'status main site core mode: self service unused', 'unused' === $row['author_slug_self_service']['reason'] );
+
+// A save resets the settings cache and with it the policy memo.
+$GLOBALS['jht_options']          = $main_core;
+$GLOBALS['jht_state']['blog_id'] = 1;
+$policy_reset();
+chk( 'memo: main site core mode before the save', 'core' === jpkcom_harden_trim_author_slug_policy()['mode'] );
+sl_store( array( 'author_slugs' => 'protected' ) );
+chk( 'memo: a same-request save is seen by the next policy read', 'protected' === jpkcom_harden_trim_author_slug_policy()['mode'] );
 
 // Constant and kill switch: separate processes.
 foreach ( array( 'constant', 'killswitch' ) as $mode ) {

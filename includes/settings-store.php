@@ -425,6 +425,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_settings_reset_cache' ) ) 
 	 */
 	function jpkcom_harden_trim_settings_reset_cache(): void {
 		jpkcom_harden_trim_settings_cache( 'reset' );
+
+		// The slug policy is derived from the settings; a save must not leave a stale memo.
+		if ( function_exists( function: 'jpkcom_harden_trim_author_slug_policy_reset' ) ) {
+			jpkcom_harden_trim_author_slug_policy_reset();
+		}
 	}
 
 }

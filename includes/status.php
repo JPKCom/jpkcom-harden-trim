@@ -133,17 +133,6 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 			$value    = $effective[ $key ];
 			$late     = jpkcom_harden_trim_status_late_constant( $key, $value, $core );
 
-			// Both slug keys: reason `main_site` shows the main site's value, `network` its own.
-			$policy_reason = null;
-
-			if ( null !== $slug_policy && in_array( needle: $key, haystack: array( 'author_slugs', 'author_slug_self_service' ), strict: true ) ) {
-				$policy_reason = $slug_policy['reason'];
-
-				if ( 'main_site' === $policy_reason ) {
-					$value = 'author_slugs' === $key ? $slug_policy['mode'] : $slug_policy['self_service'];
-				}
-			}
-
 			// Same order as jpkcom_harden_trim_settings(): stored, then the plugin
 			// constant, then the filter, which may replace the constant's value.
 			$source = match ( true ) {
@@ -153,6 +142,18 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 				$stored[ $key ] !== $defaults[ $key ]                      => 'stored',
 				default                                                    => 'default',
 			};
+
+			// Both slug keys: reason `main_site` shows the main site's value, `network` its own.
+			// `source` above stays this site's own; the governance is told by the reason only.
+			$policy_reason = null;
+
+			if ( null !== $slug_policy && in_array( needle: $key, haystack: array( 'author_slugs', 'author_slug_self_service' ), strict: true ) ) {
+				$policy_reason = $slug_policy['reason'];
+
+				if ( 'main_site' === $policy_reason ) {
+					$value = 'author_slugs' === $key ? $slug_policy['mode'] : $slug_policy['self_service'];
+				}
+			}
 
 			// Every arm mirrors a gate in the feature code; see CLAUDE.md before adding one.
 			$reason = match ( true ) {

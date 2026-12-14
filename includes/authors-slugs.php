@@ -84,9 +84,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_slug_violation' ) ) {
 	 * of itself, or not lower-case words joined by single hyphens), `length`
 	 * (3 to 50), `digits` (all digits), `taken` (another user's nicename; the
 	 * user's own current one is ignored), `login` (equal to any user's login:
-	 * one indexed equality lookup, case-insensitive like MySQL; a login that
-	 * only becomes the slug through sanitize_title(), such as `john.doe`, is
-	 * not found by it), `own_login` (contains the user's own login as a hyphen
+	 * one indexed equality lookup, case-insensitive like MySQL, plus one more
+	 * with every hyphen read as a dot, so `john.doe` is caught for `john-doe`;
+	 * mixed separators, `@` logins and the like stay uncovered), `own_login` (contains the user's own login as a hyphen
 	 * segment run, once it has 3 characters) and `reserved`.
 	 *
 	 * @since 1.3.0
@@ -116,7 +116,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_slug_violation' ) ) {
 			return 'taken';
 		}
 
-		if ( get_user_by( 'login', $candidate ) ) {
+		// The common `first.last` login convention becomes `first-last` through sanitize_title().
+		if ( get_user_by( 'login', $candidate ) || ( str_contains( haystack: $candidate, needle: '-' ) && get_user_by( 'login', str_replace( '-', '.', $candidate ) ) ) ) {
 			return 'login';
 		}
 
@@ -345,14 +346,14 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_author_slug_policy' ) ) {
 					if ( $on_main ) {
 						$values = jpkcom_harden_trim_settings();
 					} else {
+						// The settings cache is keyed by blog id: the main site's entry is
+						// computed under its own key and this site's entry stays untouched.
 						switch_to_blog( $main );
 
 						try {
-							jpkcom_harden_trim_settings_reset_cache();
 							$values = jpkcom_harden_trim_settings();
 						} finally {
 							restore_current_blog();
-							jpkcom_harden_trim_settings_reset_cache();
 						}
 					}
 				}
