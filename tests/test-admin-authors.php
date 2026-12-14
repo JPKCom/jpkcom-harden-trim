@@ -66,11 +66,13 @@ chk( 'section heading present between privacy and security', false !== $p_privac
 chk( 'note always shown, names ActivityPub', str_contains( $authors_part, 'ActivityPub' ) && str_contains( $authors_part, 'not its target group' ) );
 chk( 'five fields rendered', 5 === substr_count( $authors_part, '<tr class="jht-field' ) );
 chk( 'no warning by default', ! str_contains( $authors_part, 'jht-warning' ) );
-chk( 'irreversible badge on author_slugs', 1 === preg_match( '/jht-field-author_slugs.*?jht-badge-irreversible.*?<\/tr>/s', $authors_part ) );
+chk( 'no irreversible badge anywhere', ! str_contains( $html, 'jht-badge-irreversible' ) );
 chk( 'empty roles warning only in restricted', 1 === preg_match( W404, render_with( array( 'author_archives' => 'restricted' ) ) ) && 1 !== preg_match( W404, render_with( array() ) ) );
 chk( 'no roles warning when a role is set', 1 !== preg_match( W404, render_with( array( 'author_archives' => 'restricted', 'author_archive_roles' => array( 'administrator' ) ) ) ) );
-chk( 'hide_rest_users warning', str_contains( render_with( array( 'author_slugs' => 'protected', 'hide_rest_users' => false ) ), 'Hide the REST API user list' ) );
-chk( 'no hide_rest_users warning when it is on', ! str_contains( render_with( array( 'author_slugs' => 'protected', 'hide_rest_users' => true ) ), 'Hide the REST API user list" in' ) );
+define( 'WHIDE', '/<p class="jht-warning">[^<]*REST API user list/' );
+chk( 'hide_rest_users warning: protected + off', 1 === preg_match( WHIDE, render_with( array( 'author_slugs' => 'protected', 'hide_rest_users' => false ) ) ) );
+chk( 'hide_rest_users warning absent: protected + on', 1 !== preg_match( WHIDE, render_with( array( 'author_slugs' => 'protected', 'hide_rest_users' => true ) ) ) );
+chk( 'hide_rest_users warning absent: core mode', 1 !== preg_match( WHIDE, render_with( array( 'author_slugs' => 'core', 'hide_rest_users' => false ) ) ) );
 chk( '%author% warning only with placeholders on', str_contains( render_with( array( 'byline_placeholders' => true ), '/%author%/%postname%/' ), '%author%' ) && ! str_contains( render_with( array( 'byline_placeholders' => false ), '/%author%/%postname%/' ), 'jht-warning' ) && ! str_contains( render_with( array( 'byline_placeholders' => true ) ), 'jht-warning' ) );
 chk( 'no paused warning without ActivityPub', ! str_contains( $authors_part, 'currently paused' ) );
 

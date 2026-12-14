@@ -944,10 +944,6 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_field' ) ) {
 			$badges['editors'] = __( 'Affects editors', 'jpkcom-harden-trim' );
 		}
 
-		if ( in_array( 'irreversible', $entry['flags'], true ) ) {
-			$badges['irreversible'] = __( 'Rewrites stored data', 'jpkcom-harden-trim' );
-		}
-
 		if ( $entry['block_theme_unavailable'] ) {
 			$badges['block-theme'] = __( 'Not available with block themes', 'jpkcom-harden-trim' );
 		}
