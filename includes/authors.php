@@ -4,8 +4,9 @@
  *
  * Helpers the three author-protection parts (archive visibility, slug
  * protection, byline placeholders) share: the ActivityPub pause, the
- * blog-prefixed per-user flags and the placeholder marker. Loaded on every
- * request, right after features.php.
+ * blog-prefixed per-user flags and the placeholder marker. Required at plugin
+ * file load (before features.php), on every request: only function definitions,
+ * nothing is hooked or run when the file is read.
  *
  * @package JPKCom_Harden_Trim
  * @since   1.3.0
