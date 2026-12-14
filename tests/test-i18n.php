@@ -511,7 +511,7 @@ foreach ( $po_catalogues as $locale => $po_tr ) {
 $register_seed = [
 	'aktiviere', 'aktualisiere', 'beachte', 'benutze', 'deaktiviere', 'entferne', 'füge', 'gehe', 'gib',
 	'hilf', 'klicke', 'lade', 'lege', 'lies', 'nimm', 'nutze', 'öffne', 'prüfe', 'schalte', 'setze',
-	'sieh', 'speichere', 'trage', 'verwende', 'versuche', 'wähle',
+	'sieh', 'speichere', 'trage', 'verwende', 'versuche', 'wähle', 'zeige',
 ];
 
 if ( isset( $po_catalogues['de_DE_formal'] ) ) {
