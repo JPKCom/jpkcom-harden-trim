@@ -265,6 +265,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_notice_messages' ) ) {
 			'authors_saved'   => __( 'Author settings saved.', 'jpkcom-harden-trim' ),
 			'authors_paused'  => __( 'Nothing was saved: the Authors section is paused because ActivityPub was found.', 'jpkcom-harden-trim' ),
 			'slugs_protected' => __( 'Author URLs protected.', 'jpkcom-harden-trim' ),
+			'authors_disabled' => __( 'Author protection is off: JPKCOM_HARDEN_TRIM_DISABLE_ALL is set.', 'jpkcom-harden-trim' ),
 			'slugs_off'       => __( 'Nothing was changed: author URL protection is not switched on.', 'jpkcom-harden-trim' ),
 		);
 	}
@@ -755,6 +756,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_notices' ) ) {
 			'nothing_changed' => 'info',
 			'authors_paused'  => 'warning',
 			'slugs_off'       => 'warning',
+			'authors_disabled' => 'warning',
+			'slugs_protected' => (int) ( $lists['protected'][0] ?? 0 ) > 0 ? 'success' : 'warning',
 			default           => 'success',
 		};
 
@@ -785,7 +788,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_notices' ) ) {
 
 		if ( 'slugs_protected' === $code && isset( $lists['protected'][0] ) && is_scalar( $lists['protected'][0] ) ) {
 			/* translators: %d: number of users who got a random author URL. */
-			$lines[] = sprintf( __( '%d users now have a random author URL.', 'jpkcom-harden-trim' ), (int) $lists['protected'][0] );
+			$lines[] = sprintf( _n( '%d user now has a random author URL.', '%d users now have a random author URL.', (int) $lists['protected'][0], 'jpkcom-harden-trim' ), (int) $lists['protected'][0] );
 		}
 
 		$headers = array(

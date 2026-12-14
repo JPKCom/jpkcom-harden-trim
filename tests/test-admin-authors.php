@@ -492,6 +492,18 @@ foreach ( array( false, true ) as $ms ) {
 }
 chk( 'can_edit_slug agrees with the REST guard in every combination' . ( array() === $trace ? '' : ' ' . implode( '; ', $trace ) ), $agree );
 
+// edit_user false: not editable, as the REST guard (it returns the response unchanged then).
+pf_seed();
+$GLOBALS['jht_caps'] = array( 'manage_options' => true, 'edit_user' => false );
+chk( 'can_edit_slug: false without edit_user, even with manage_options', ! jpkcom_harden_trim_can_edit_slug( get_userdata( 202 ) ) );
+
+// Every draw collides: an `unavailable` error, nothing written.
+pf_seed();
+add_filter( 'jpkcom_harden_trim_random_slug_candidate', static fn(): string => 'bernd' );
+pf_save( 201, array( 'jpkcom_harden_trim_slug_action' => 'random' ) );
+chk( 'random: five colliding draws give an error and no write', 'anna' === $GLOBALS['jht_users'][201]['user_nicename'] && str_contains( pf_errors()->errors['jpkcom_harden_trim_slug'][0] ?? '', 'random author URL' ) );
+unset( $GLOBALS['jht_hooks']['jpkcom_harden_trim_random_slug_candidate'] );
+
 // Save.
 pf_seed();
 $GLOBALS['jht_user_id'] = 7;
@@ -562,7 +574,7 @@ chk( 'kill fixture ran', is_array( $rep ) );
 chk( 'kill switch: policy still says protected (premise)', is_array( $rep ) && 'protected' === ( $rep['policy'] ?? null ) );
 chk( 'kill switch: nothing editable in the field', is_array( $rep ) && false === ( $rep['editable'] ?? null ) );
 chk( 'kill switch: the save writes nothing', is_array( $rep ) && true === ( $rep['save_unchanged'] ?? null ) );
-chk( 'kill switch: the bulk handler writes nothing and redirects authors_paused', is_array( $rep ) && true === ( $rep['bulk_unchanged'] ?? null ) && str_contains( (string) ( $rep['bulk_url'] ?? '' ), 'jht_msg=authors_paused' ) );
+chk( 'kill switch: the bulk handler writes nothing and redirects authors_disabled', is_array( $rep ) && true === ( $rep['bulk_unchanged'] ?? null ) && str_contains( (string) ( $rep['bulk_url'] ?? '' ), 'jht_msg=authors_disabled' ) );
 chk( 'kill switch: no bulk form', is_array( $rep ) && false === ( $rep['bulk_form'] ?? null ) );
 
 // Bulk action.
@@ -602,7 +614,7 @@ pf_seed_bulk();
 chk( 'count: the revealing users, placeholder skipped', 3 === jpkcom_harden_trim_count_revealing_slugs() );
 $GLOBALS['jht_get_users_args'] = array();
 jpkcom_harden_trim_count_revealing_slugs();
-chk( 'count: one fields-limited query over all users (blog_id 0)', 1 === count( $GLOBALS['jht_get_users_args'] ) && array( 'ID', 'user_login', 'user_nicename' ) === ( $GLOBALS['jht_get_users_args'][0]['fields'] ?? null ) && 0 === ( $GLOBALS['jht_get_users_args'][0]['blog_id'] ?? null ) );
+chk( 'count: a fields-limited query over all users (blog_id 0), plus one placeholder query', 2 === count( $GLOBALS['jht_get_users_args'] ) && 'ids' === ( $GLOBALS['jht_get_users_args'][1]['fields'] ?? null ) && 0 === ( $GLOBALS['jht_get_users_args'][1]['blog_id'] ?? null ) && array( 'ID', 'user_login', 'user_nicename' ) === ( $GLOBALS['jht_get_users_args'][0]['fields'] ?? null ) && 0 === ( $GLOBALS['jht_get_users_args'][0]['blog_id'] ?? null ) );
 
 $GLOBALS['jht_caps'] = array( 'manage_options' => false );
 chk( 'bulk: 403 without the cap', 'die:403' === pf_bulk() && 'anna' === $GLOBALS['jht_users'][201]['user_nicename'] );
@@ -621,14 +633,27 @@ chk( 'bulk: the count reaches the notice', array( '3' ) === ( $notice['protected
 chk( 'bulk: nothing reveals afterwards', 0 === jpkcom_harden_trim_count_revealing_slugs() );
 
 $msgs = jpkcom_harden_trim_notice_messages();
-chk( 'notice codes slugs_protected and slugs_off exist', isset( $msgs['slugs_protected'], $msgs['slugs_off'] ) );
+chk( 'notice codes slugs_protected and slugs_off exist', isset( $msgs['slugs_protected'], $msgs['slugs_off'], $msgs['authors_disabled'] ) && ! str_contains( $msgs['authors_disabled'], 'ActivityPub' ) );
 $_GET = array( 'page' => jpkcom_harden_trim_page_slug(), 'jht_msg' => 'slugs_protected' );
 set_transient( jpkcom_harden_trim_notice_transient(), array( 'code' => 'slugs_protected', 'protected' => array( '3' ) ), 60 );
 ob_start();
 jpkcom_harden_trim_render_page();
 $page = (string) ob_get_clean();
 $_GET = array();
-chk( 'notice: the page names the count', 1 === preg_match( '/notice-success[^>]*>.*?3/s', $page ) && str_contains( $page, 'protected' ) );
+chk( 'notice: the page names the count', 1 === preg_match( '/notice-success/', $page ) && str_contains( $page, '3 users now have a random author URL.' ) );
+
+$_GET = array( 'page' => jpkcom_harden_trim_page_slug(), 'jht_msg' => 'slugs_protected' );
+set_transient( jpkcom_harden_trim_notice_transient(), array( 'code' => 'slugs_protected', 'protected' => array( '1' ) ), 60 );
+ob_start();
+jpkcom_harden_trim_render_page();
+$page = (string) ob_get_clean();
+chk( 'notice: singular line', str_contains( $page, '1 user now has a random author URL.' ) );
+set_transient( jpkcom_harden_trim_notice_transient(), array( 'code' => 'slugs_protected', 'protected' => array( '0' ), 'rejected' => array( 'user:201' ) ), 60 );
+ob_start();
+jpkcom_harden_trim_render_page();
+$page = (string) ob_get_clean();
+$_GET = array();
+chk( 'notice: nothing changed is no success notice', ! str_contains( $page, 'notice-success' ) && str_contains( $page, 'notice-warning' ) );
 
 pf_seed_bulk();
 add_filter( 'jpkcom_harden_trim_authors_paused', static fn(): bool => true );
@@ -647,6 +672,25 @@ $GLOBALS['jht_state']['super_admins'] = array( 9 );
 $GLOBALS['jht_caps']    = array( 'manage_options' => true );
 $GLOBALS['jht_user_id'] = 7;
 chk( 'bulk multisite: a site admin gets 403', 'die:403' === pf_bulk() && 'anna' === $GLOBALS['jht_users'][201]['user_nicename'] );
+
+// N+1: placeholder detection is one query, not one meta read per user.
+$meta_reads = static function ( int $users ): int {
+	pf_seed_bulk();
+	for ( $i = 0; $i < $users; $i++ ) {
+		jht_add_user( array( 'ID' => 400 + $i, 'user_login' => 'rev' . $i . 'xx', 'user_nicename' => 'rev' . $i . 'xx' ) );
+	}
+	$GLOBALS['jht_meta_reads'] = 0;
+	jpkcom_harden_trim_count_revealing_slugs();
+	return (int) $GLOBALS['jht_meta_reads'];
+};
+$few  = $meta_reads( 2 );
+$many = $meta_reads( 30 );
+chk( 'count: meta reads do not grow with the number of users', $few === $many && $many <= 1 );
+chk( 'count: still excludes the placeholder with many users', 3 + 30 === jpkcom_harden_trim_count_revealing_slugs() );
+pf_seed_bulk();
+$GLOBALS['jht_get_users_args'] = array();
+pf_bulk();
+chk( 'bulk handler: the same two lookups, no per-user query', 2 === count( $GLOBALS['jht_get_users_args'] ) );
 
 // Rendering of the bulk form.
 pf_seed_bulk();

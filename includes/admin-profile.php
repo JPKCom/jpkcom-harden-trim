@@ -127,7 +127,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_slug_field' ) ) {
 			'keep'   => __( 'Keep the current URL', 'jpkcom-harden-trim' ),
 			'random' => __( 'Generate a new random URL', 'jpkcom-harden-trim' ),
 			'name'   => __( 'Build it from the first and last name', 'jpkcom-harden-trim' ),
-			'custom' => __( 'Use my own:', 'jpkcom-harden-trim' ),
+			'custom' => __( 'Custom:', 'jpkcom-harden-trim' ),
 		);
 
 		echo '<fieldset><legend class="screen-reader-text">' . esc_html__( 'Author URL', 'jpkcom-harden-trim' ) . '</legend>';
@@ -245,7 +245,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_save_slug_field' ) ) {
 		$result = wp_update_user( array( 'ID' => $user_id, 'user_nicename' => $slug ) );
 
 		if ( is_wp_error( $result ) ) {
-			jpkcom_harden_trim_slug_profile_errors( 'add', jpkcom_harden_trim_slug_rule_message( 'default' ) );
+			jpkcom_harden_trim_slug_profile_errors( 'add', jpkcom_harden_trim_slug_rule_message_for( 'default', (int) get_current_user_id() ) );
 		}
 	}
 

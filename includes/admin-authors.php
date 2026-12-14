@@ -482,12 +482,29 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_revealing_slug_ids' ) ) {
 		foreach ( $rows as $row ) {
 			$id = (int) ( $row->ID ?? 0 );
 
-			if ( $id > 0 && jpkcom_harden_trim_slug_reveals_login_text( (string) ( $row->user_nicename ?? '' ), (string) ( $row->user_login ?? '' ) ) && ! jpkcom_harden_trim_is_placeholder( $id ) ) {
+			if ( $id > 0 && jpkcom_harden_trim_slug_reveals_login_text( (string) ( $row->user_nicename ?? '' ), (string) ( $row->user_login ?? '' ) ) ) {
 				$ids[] = $id;
 			}
 		}
 
-		return $ids;
+		if ( array() === $ids ) {
+			return array();
+		}
+
+		// One meta query for every placeholder of the network, not one read per revealing user.
+		$placeholders = array_map(
+			'intval',
+			get_users(
+				array(
+					'blog_id'    => 0,
+					'fields'     => 'ids',
+					'meta_key'   => 'jpkcom_harden_trim_placeholder',
+					'meta_value' => '1',
+				)
+			)
+		);
+
+		return array_values( array_diff( $ids, $placeholders ) );
 	}
 
 }
@@ -535,7 +552,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_slug_bulk' ) ) {
 			wp_nonce_field( 'jpkcom_harden_trim_protect_slugs' );
 			echo '<input type="hidden" name="action" value="jpkcom_harden_trim_protect_slugs" />';
 			/* translators: %d: number of users. */
-			$confirm = sprintf( __( 'Give %d users a random author URL? Their old author URLs stop working.', 'jpkcom-harden-trim' ), $count );
+			$confirm = sprintf( _n( 'Give %d user a random author URL? The old author URL stops working.', 'Give %d users a random author URL? Their old author URLs stop working.', $count, 'jpkcom-harden-trim' ), $count );
 			echo '<button type="submit" class="button" data-jht-confirm="' . esc_attr( $confirm ) . '">' . esc_html__( 'Give every user whose author URL reveals the login a random one', 'jpkcom-harden-trim' ) . '</button>';
 			echo '</form>';
 		}
@@ -567,7 +584,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_protect_slugs' ) ) 
 
 		check_admin_referer( 'jpkcom_harden_trim_protect_slugs' );
 
-		if ( jpkcom_harden_trim_kill_switch() || jpkcom_harden_trim_authors_paused() ) {
+		if ( jpkcom_harden_trim_kill_switch() ) {
+			jpkcom_harden_trim_redirect_with_notice( 'authors_disabled' );
+		}
+
+		if ( jpkcom_harden_trim_authors_paused() ) {
 			jpkcom_harden_trim_redirect_with_notice( 'authors_paused' );
 		}
 

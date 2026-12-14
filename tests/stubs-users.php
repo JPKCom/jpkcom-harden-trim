@@ -155,6 +155,7 @@ if ( ! function_exists( function: 'username_exists' ) ) {
 
 if ( ! function_exists( function: 'get_user_meta' ) ) {
 	function get_user_meta( int $user_id, string $key = '', bool $single = false ) {
+		$GLOBALS['jht_meta_reads'] = (int) ( $GLOBALS['jht_meta_reads'] ?? 0 ) + 1;
 		$meta = $GLOBALS['jht_usermeta'][ $user_id ] ?? array();
 
 		if ( array_key_exists( key: $key, array: $meta ) ) {
