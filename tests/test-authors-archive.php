@@ -415,6 +415,23 @@ chk( 'author part with more than 19 digits: 404', true === $q->is_404 && count( 
 chk( 'author_ids: PHP_INT_MIN part is invalid', true === jpkcom_harden_trim_author_ids( '-9223372036854775808' )['invalid'] && count( $au_php_errors ) === $au_before );
 
 
+// Rank Math builds its Paper (title, og:title, og:url, JSON-LD WebPage) on `wp`, before this gate:
+// the forced 404 must rebuild it, or the head of the 404 names the hidden author.
+$q = jht_au_gate( array( 'author' => '10' ) );
+chk( 'Rank Math absent: the 404 is answered without it', true === $q->is_404 && ! class_exists( class: '\RankMath\Paper\Paper', autoload: false ) );
+require_once __DIR__ . '/stubs-rankmath.php';
+\RankMath\Paper\Paper::get();
+$GLOBALS['jht_rm_paper_resets'] = array();
+$q = jht_au_gate( array( 'author' => '10' ) );
+chk( 'Rank Math: the forced 404 resets the cached Paper exactly once', true === $q->is_404 && 1 === count( $GLOBALS['jht_rm_paper_resets'] ) );
+chk( 'Rank Math: the Paper is rebuilt from the 404 (is_404, no author, no queried object)', array( array( 'is_404' => true, 'is_author' => false, 'queried' => null ) ) === $GLOBALS['jht_rm_paper_resets'] );
+$GLOBALS['jht_rm_paper_resets'] = array();
+$q = jht_au_gate( array( 'author' => '1020' ) );
+chk( 'Rank Math: a public author leaves the Paper alone', false === $q->is_404 && array() === $GLOBALS['jht_rm_paper_resets'] );
+$GLOBALS['jht_rm_paper_resets'] = array();
+jpkcom_harden_trim_force_404( $GLOBALS['wp_query'] );
+chk( 'Rank Math: every force_404() caller (block_author_enum too) resets the Paper', 1 === count( $GLOBALS['jht_rm_paper_resets'] ) );
+
 restore_error_handler();
 chk( 'no PHP notice, warning or deprecation: ' . implode( ' | ', $au_php_errors ), array() === $au_php_errors );
 

@@ -115,6 +115,14 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_force_404' ) ) {
 
 			header( 'Content-Type: ' . ( is_string( $type ) && '' !== $type ? $type : 'text/html' ) . '; charset=' . ( is_string( $charset ) && '' !== $charset ? $charset : 'UTF-8' ) );
 		}
+
+		// Rank Math builds its Paper on `wp` (class-frontend.php:94), before template_redirect, and caches
+		// title, description, robots and canonical in it; og:title, og:url, twitter:title and the JSON-LD
+		// WebPage read them at wp_head. Rebuilt now, it sees the 404 (class-paper.php:553 reset(), :135
+		// Error_404), so the head equals that of a nonexistent URL. Its other objects decide at wp_head.
+		if ( class_exists( class: '\RankMath\Paper\Paper', autoload: false ) && method_exists( '\RankMath\Paper\Paper', 'reset' ) ) {
+			\RankMath\Paper\Paper::reset();
+		}
 	}
 
 }
