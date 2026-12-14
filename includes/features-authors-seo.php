@@ -2,9 +2,16 @@
 /**
  * Author protection: SEO plugin integrations
  *
- * Part 1 here: hidden authors leave the Rank Math and Yoast author sitemaps.
+ * Part 1: hidden authors leave the Rank Math and Yoast author sitemaps.
  * (The core provider is handled in features-authors.php; The SEO Framework
  * has no author sitemap of its own and uses core's.)
+ *
+ * Part 2: while the byline rewrite is on, Rank Math, Yoast SEO and The SEO
+ * Framework show a mapped author's placeholder instead. All three read
+ * `$post->post_author` directly and build schema and meta from the real
+ * user, so the core author filters do not reach them. Every callback returns
+ * its input unchanged unless the byline rewrite applies and the post's stored
+ * author is mapped.
  *
  * @package JPKCom_Harden_Trim
  * @since   1.3.0
@@ -37,6 +44,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_seo' ) ) 
 		if ( class_exists( class: '\WPSEO_Options' ) ) {
 			add_filter( 'wpseo_sitemap_exclude_author', 'jpkcom_harden_trim_filter_yoast_exclude_author' );
 			add_filter( 'wpseo_sitemap_entry', 'jpkcom_harden_trim_filter_sitemap_entry', 10, 3 );
+		}
+
+		if ( true === ( $settings['byline_placeholders'] ?? false ) ) {
+			jpkcom_harden_trim_register_authors_seo_byline();
 		}
 	}
 
@@ -112,6 +123,565 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_yoast_exclude_autho
 				static fn( $user ): bool => jpkcom_harden_trim_author_public_for( (int) ( is_object( $user ) ? ( $user->ID ?? 0 ) : $user ) )
 			)
 		);
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_seo_byline' ) ) {
+
+	/**
+	 * Register the byline hooks of the SEO plugins, each only while that plugin is present.
+	 *
+	 * Rank Math: `rank_math/json_ld` runs at 15, below the TLC client theme's
+	 * enrichment at 20 (class-jsonld.php:73, :149 call it as a filter).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return void
+	 */
+	function jpkcom_harden_trim_register_authors_seo_byline(): void {
+		if ( class_exists( class: '\RankMath\Helper' ) ) {
+			add_filter( 'rank_math/json_ld', 'jpkcom_harden_trim_rank_math_json_ld', 15, 2 );
+			add_filter( 'rank_math/opengraph/facebook/article_author', 'jpkcom_harden_trim_seo_blank_author' );
+			add_filter( 'rank_math/opengraph/twitter/twitter_creator', 'jpkcom_harden_trim_seo_blank_author' );
+			add_filter( 'rank_math/opengraph/slack_enhanced_data', 'jpkcom_harden_trim_rank_math_slack' );
+			add_filter( 'rank_math/replacements', 'jpkcom_harden_trim_rank_math_replacements', 10, 2 );
+		}
+
+		if ( class_exists( class: '\WPSEO_Options' ) ) {
+			add_filter( 'wpseo_schema_person_user_id', 'jpkcom_harden_trim_yoast_person_user_id' );
+			add_filter( 'wpseo_schema_article', 'jpkcom_harden_trim_yoast_schema_author', 10, 2 );
+			add_filter( 'wpseo_schema_webpage', 'jpkcom_harden_trim_yoast_schema_author', 10, 2 );
+			add_filter( 'wpseo_meta_author', 'jpkcom_harden_trim_yoast_meta_author', 10, 2 );
+			add_filter( 'wpseo_enhanced_slack_data', 'jpkcom_harden_trim_yoast_slack', 10, 2 );
+			add_filter( 'wpseo_opengraph_author_facebook', 'jpkcom_harden_trim_seo_blank_author', 10, 2 );
+			add_filter( 'wpseo_twitter_creator_account', 'jpkcom_harden_trim_seo_blank_author' );
+		}
+
+		if ( class_exists( class: '\The_SEO_Framework\Load' ) || function_exists( function: 'tsf' ) ) {
+			add_filter( 'the_seo_framework_schema_graph_data', 'jpkcom_harden_trim_tsf_graph', 10, 2 );
+			add_filter( 'the_seo_framework_meta_render_data', 'jpkcom_harden_trim_tsf_render_data' );
+		}
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_seo_mapped' ) ) {
+
+	/**
+	 * The mapped author of a post: the real user and the placeholder shown instead.
+	 *
+	 * Reads the stored `post_author` of the given post object, or of the global
+	 * post. Empty unless the byline rewrite applies, the author is mapped and
+	 * the placeholder exists.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $post A post (any object with `post_author`), or null for the global post.
+	 * @return array{real?:int, placeholder?:int, user?:WP_User} Empty when nothing is to be rewritten.
+	 */
+	function jpkcom_harden_trim_seo_mapped( mixed $post = null ): array {
+		if ( ! is_object( $post ) || ! isset( $post->post_author ) ) {
+			$post = $GLOBALS['post'] ?? null;
+		}
+
+		if ( ! is_object( $post ) || ! isset( $post->post_author ) ) {
+			return array();
+		}
+
+		$real        = (int) $post->post_author;
+		$placeholder = jpkcom_harden_trim_byline_target( $real );
+		$user        = $placeholder > 0 ? get_userdata( $placeholder ) : false;
+
+		if ( ! $user instanceof WP_User ) {
+			return array();
+		}
+
+		return array(
+			'real'        => $real,
+			'placeholder' => $placeholder,
+			'user'        => $user,
+		);
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_seo_presentation_post' ) ) {
+
+	/**
+	 * The post of a Yoast presentation (`context->post`, else `source`).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $presentation Yoast indexable presentation, or anything.
+	 * @return object|null
+	 */
+	function jpkcom_harden_trim_seo_presentation_post( mixed $presentation ): ?object {
+		if ( ! is_object( $presentation ) ) {
+			return null;
+		}
+
+		$post = $presentation->context->post ?? null;
+
+		if ( is_object( $post ) && isset( $post->post_author ) ) {
+			return $post;
+		}
+
+		$post = $presentation->source ?? null;
+
+		return is_object( $post ) && isset( $post->post_author ) ? $post : null;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_seo_blank_author' ) ) {
+
+	/**
+	 * Empty the author's social profile (`article:author`, `twitter:creator`) of a mapped author.
+	 *
+	 * Rank Math `rank_math/opengraph/facebook/article_author` and
+	 * `…/twitter/twitter_creator` (class-opengraph.php:171-181: an empty value
+	 * suppresses the tag), Yoast `wpseo_opengraph_author_facebook`
+	 * (article-author-presenter.php:39) and `wpseo_twitter_creator_account`
+	 * (indexable-post-type-presentation.php:392).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $value        Tag value.
+	 * @param mixed $presentation Yoast presentation, when the filter passes one.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_seo_blank_author( mixed $value, mixed $presentation = null ): mixed {
+		return array() === jpkcom_harden_trim_seo_mapped( jpkcom_harden_trim_seo_presentation_post( $presentation ) ) ? $value : '';
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_seo_replace_written_by' ) ) {
+
+	/**
+	 * Replace the "Written by" value of a Slack data array with the placeholder's name.
+	 *
+	 * The label is translated by the SEO plugin, so the entry is found by its
+	 * label in that plugin's text domain, by the English label, or by holding
+	 * the real author's display name.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param array<mixed> $data   Label => value.
+	 * @param array<mixed> $mapped The mapped author (see jpkcom_harden_trim_seo_mapped()).
+	 * @param string       $domain Text domain of the SEO plugin.
+	 * @return array<mixed>
+	 */
+	function jpkcom_harden_trim_seo_replace_written_by( array $data, array $mapped, string $domain ): array {
+		$label = function_exists( function: 'translate' ) ? (string) translate( 'Written by', $domain ) : 'Written by';
+		$real  = get_userdata( (int) $mapped['real'] );
+		$name  = $real instanceof WP_User ? (string) $real->display_name : '';
+
+		foreach ( $data as $key => $value ) {
+			if ( is_string( $value ) && ( (string) $key === $label || 'Written by' === (string) $key || ( '' !== $name && $value === $name ) ) ) {
+				$data[ $key ] = (string) $mapped['user']->display_name;
+			}
+		}
+
+		return $data;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_slack' ) ) {
+
+	/**
+	 * `rank_math/opengraph/slack_enhanced_data`: the "Written by" value is the placeholder's name.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $data Label => value (class-slack.php:98, :266).
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_rank_math_slack( mixed $data ): mixed {
+		$mapped = is_array( $data ) ? jpkcom_harden_trim_seo_mapped() : array();
+
+		return array() === $mapped ? $data : jpkcom_harden_trim_seo_replace_written_by( $data, $mapped, 'seo-by-rank-math' );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_replacements' ) ) {
+
+	/**
+	 * `rank_math/replacements`: `%name%` and `%post_author%` are the placeholder's name.
+	 *
+	 * Rank Math takes the user from `$args->post_author` (class-author-variables.php:93),
+	 * so the mapping looks at the same object and falls back to the global post.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $replacements Variable => value (class-replacer.php:113).
+	 * @param mixed $args         The post, term or taxonomy the variables come from.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_rank_math_replacements( mixed $replacements, mixed $args = null ): mixed {
+		if ( ! is_array( $replacements ) || ( ! isset( $replacements['%name%'] ) && ! isset( $replacements['%post_author%'] ) ) ) {
+			return $replacements;
+		}
+
+		$mapped = jpkcom_harden_trim_seo_mapped( $args );
+
+		if ( array() === $mapped ) {
+			return $replacements;
+		}
+
+		foreach ( array( '%name%', '%post_author%' ) as $variable ) {
+			if ( isset( $replacements[ $variable ] ) ) {
+				$replacements[ $variable ] = (string) $mapped['user']->display_name;
+			}
+		}
+
+		return $replacements;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_json_ld' ) ) {
+
+	/**
+	 * `rank_math/json_ld` @15: the ProfilePage/Person entity and every author reference show the placeholder.
+	 *
+	 * The Author snippet (snippets/class-author.php:32-48) builds `ProfilePage`
+	 * from `$jsonld->post->post_author`: `@id` and `url` from
+	 * `get_author_posts_url()` (or the page URL + `#author` when archives are
+	 * off), `name` from `get_the_author()`, `description`, `sameAs` and `image`
+	 * from the real user's meta and avatar. The Article puts
+	 * `author = { @id, name }` next to it (snippets/class-article.php:46-55) and
+	 * stored schemas carry `author` too. Below the theme's enrichment at 20, so
+	 * the theme still finds the Person by `get_author_posts_url( post_author )`.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $data   Entities by key.
+	 * @param mixed $jsonld The JsonLD instance (unused: the global post decides).
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_rank_math_json_ld( mixed $data, mixed $jsonld = null ): mixed {
+		if ( ! is_array( $data ) ) {
+			return $data;
+		}
+
+		$mapped = jpkcom_harden_trim_seo_mapped();
+
+		if ( array() === $mapped ) {
+			return $data;
+		}
+
+		$real_user = get_userdata( $mapped['real'] );
+		$ph_url    = (string) get_author_posts_url( $mapped['placeholder'] );
+		$ids       = array( $ph_url, (string) get_author_posts_url( $mapped['real'] ) );
+		$names     = array( (string) $mapped['user']->display_name );
+
+		if ( is_array( $data['ProfilePage'] ?? null ) && is_string( $data['ProfilePage']['@id'] ?? null ) ) {
+			$ids[] = $data['ProfilePage']['@id'];
+		}
+
+		if ( $real_user instanceof WP_User ) {
+			$names[] = (string) $real_user->display_name;
+		}
+
+		$avatar = function_exists( function: 'get_avatar_url' ) ? get_avatar_url( $mapped['placeholder'] ) : false;
+
+		return jpkcom_harden_trim_rank_math_walk(
+			$data,
+			array(
+				'ids'    => array_values( array_filter( array_unique( $ids ), static fn( string $id ): bool => '' !== $id ) ),
+				'names'  => array_values( array_filter( array_unique( $names ), static fn( string $n ): bool => '' !== $n ) ),
+				'url'    => $ph_url,
+				'name'   => (string) $mapped['user']->display_name,
+				'avatar' => is_string( $avatar ) ? $avatar : '',
+			),
+			false
+		);
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_walk' ) ) {
+
+	/**
+	 * Rewrite the author nodes of a Rank Math JSON-LD tree.
+	 *
+	 * A node is the author's when its `@id` is one of the author's ids, or when
+	 * it sits under `author` / `ProfilePage` and carries the author's name.
+	 * Such a node gets the placeholder's name, `@id` and `url`; the real user's
+	 * `sameAs` and `description` go, and `image` becomes the placeholder's
+	 * avatar (dropped when there is none).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param array<mixed>       $node      A node of the tree.
+	 * @param array<string,mixed> $ctx      Author context: ids, names, url, name, avatar.
+	 * @param bool               $in_author Whether the node is an author reference by position.
+	 * @return array<mixed>
+	 */
+	function jpkcom_harden_trim_rank_math_walk( array $node, array $ctx, bool $in_author ): array {
+		foreach ( $node as $key => $value ) {
+			if ( is_array( $value ) ) {
+				$node[ $key ] = jpkcom_harden_trim_rank_math_walk( $value, $ctx, 'author' === $key || 'ProfilePage' === $key );
+			}
+		}
+
+		$id         = $node['@id'] ?? null;
+		$id_match   = is_string( $id ) && in_array( $id, $ctx['ids'], true );
+		$name_match = $in_author && is_string( $node['name'] ?? null ) && in_array( $node['name'], $ctx['names'], true );
+
+		if ( ! $id_match && ! $name_match ) {
+			return $node;
+		}
+
+		if ( $id_match && ! str_ends_with( haystack: (string) $id, needle: '#author' ) ) {
+			$node['@id'] = $ctx['url'];
+		}
+
+		if ( isset( $node['name'] ) || $name_match ) {
+			$node['name'] = $ctx['name'];
+		}
+
+		if ( is_string( $node['url'] ?? null ) && '' !== $node['url'] ) {
+			$node['url'] = $ctx['url'];
+		}
+
+		unset( $node['sameAs'], $node['description'] );
+
+		if ( array_key_exists( 'image', $node ) ) {
+			if ( is_array( $node['image'] ) && '' !== $ctx['avatar'] ) {
+				$node['image']['@id'] = $ctx['avatar'];
+				$node['image']['url'] = $ctx['avatar'];
+
+				if ( isset( $node['image']['caption'] ) ) {
+					$node['image']['caption'] = $ctx['name'];
+				}
+			} else {
+				unset( $node['image'] );
+			}
+		}
+
+		return $node;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_person_user_id' ) ) {
+
+	/**
+	 * `wpseo_schema_person_user_id`: a mapped user is the placeholder in the Person piece.
+	 *
+	 * The filter's value is the post's author (author.php:70-87), the user
+	 * archive's object, or the represented site user (person.php:77); every
+	 * mapped ID is swapped.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $user_id The user ID determined so far.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_yoast_person_user_id( mixed $user_id ): mixed {
+		if ( ! is_int( $user_id ) || $user_id <= 0 ) {
+			return $user_id;
+		}
+
+		$placeholder = jpkcom_harden_trim_byline_target( $user_id );
+
+		return $placeholder > 0 ? $placeholder : $user_id;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_schema_author' ) ) {
+
+	/**
+	 * `wpseo_schema_article` and `wpseo_schema_webpage`: the piece's `author` is the placeholder.
+	 *
+	 * Article puts `get_userdata( post_author )->display_name` into `author.name`
+	 * and `get_user_schema_id( post_author )` into `author.@id`
+	 * (generators/schema/article.php:42-49); WebPage adds `author.@id`
+	 * (webpage.php:93-95). The id comes from
+	 * `YoastSEO()->helpers->schema->id->get_user_schema_id()` (id-helper.php:21);
+	 * when that is unavailable the `@id` stays and only the name changes.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $piece   The graph piece (array, or false when removed).
+	 * @param mixed $context Yoast's Meta_Tags_Context.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_yoast_schema_author( mixed $piece, mixed $context = null ): mixed {
+		if ( ! is_array( $piece ) || ! is_array( $piece['author'] ?? null ) ) {
+			return $piece;
+		}
+
+		$mapped = jpkcom_harden_trim_seo_mapped( is_object( $context ) ? ( $context->post ?? null ) : null );
+
+		if ( array() === $mapped ) {
+			return $piece;
+		}
+
+		if ( isset( $piece['author']['name'] ) ) {
+			$piece['author']['name'] = (string) $mapped['user']->display_name;
+		}
+
+		if ( isset( $piece['author']['@id'] ) && function_exists( function: 'YoastSEO' ) ) {
+			$helper = YoastSEO()->helpers->schema->id ?? null;
+
+			if ( is_object( $helper ) && method_exists( object_or_class: $helper, method: 'get_user_schema_id' ) ) {
+				$id = (string) $helper->get_user_schema_id( $mapped['placeholder'], $context );
+
+				if ( '' !== $id ) {
+					$piece['author']['@id'] = $id;
+				}
+			}
+		}
+
+		return $piece;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_meta_author' ) ) {
+
+	/**
+	 * `wpseo_meta_author`: the placeholder's name in `<meta name="author">`.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $name         The display name (meta-author-presenter.php:57).
+	 * @param mixed $presentation The indexable presentation.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_yoast_meta_author( mixed $name, mixed $presentation = null ): mixed {
+		if ( ! is_string( $name ) || '' === $name ) {
+			return $name;
+		}
+
+		$mapped = jpkcom_harden_trim_seo_mapped( jpkcom_harden_trim_seo_presentation_post( $presentation ) );
+
+		return array() === $mapped ? $name : (string) $mapped['user']->display_name;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_yoast_slack' ) ) {
+
+	/**
+	 * `wpseo_enhanced_slack_data`: the "Written by" value is the placeholder's name.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $data         Label => value (enhanced-data-presenter.php:50, :64).
+	 * @param mixed $presentation The indexable presentation.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_yoast_slack( mixed $data, mixed $presentation = null ): mixed {
+		$mapped = is_array( $data ) ? jpkcom_harden_trim_seo_mapped( jpkcom_harden_trim_seo_presentation_post( $presentation ) ) : array();
+
+		return array() === $mapped ? $data : jpkcom_harden_trim_seo_replace_written_by( $data, $mapped, 'wordpress-seo' );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_tsf_graph' ) ) {
+
+	/**
+	 * `the_seo_framework_schema_graph_data`: the Author entity and its references are the placeholder's.
+	 *
+	 * TSF's Author entity has `@id` = front-page URL + `#/schema/Person/` +
+	 * `wp_hash( "tsf+$author_id" )`, `name` = the user's display name, `sameAs`
+	 * from its profile pages and a `description` (entities/author.class.php:79-122);
+	 * `WebPage.author` references the `@id`. Every `@id` ending in the real
+	 * author's hash gets the placeholder's hash with the prefix kept as TSF built it.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $graph Sequential list of entities (schema.class.php:143).
+	 * @param mixed $args  Query arguments (unused: the global post decides).
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_tsf_graph( mixed $graph, mixed $args = null ): mixed {
+		if ( ! is_array( $graph ) || ! function_exists( function: 'wp_hash' ) ) {
+			return $graph;
+		}
+
+		$mapped = jpkcom_harden_trim_seo_mapped();
+
+		if ( array() === $mapped ) {
+			return $graph;
+		}
+
+		return jpkcom_harden_trim_tsf_walk(
+			$graph,
+			'#/schema/Person/' . wp_hash( 'tsf+' . $mapped['real'] ),
+			'#/schema/Person/' . wp_hash( 'tsf+' . $mapped['placeholder'] ),
+			(string) $mapped['user']->display_name
+		);
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_tsf_walk' ) ) {
+
+	/**
+	 * Rewrite the author's `@id` suffix, name and profile data in a TSF graph.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param array<mixed> $node Graph or entity.
+	 * @param string       $old  Suffix of the real author's `@id`.
+	 * @param string       $new  Suffix of the placeholder's `@id`.
+	 * @param string       $name The placeholder's display name.
+	 * @return array<mixed>
+	 */
+	function jpkcom_harden_trim_tsf_walk( array $node, string $old, string $new, string $name ): array {
+		foreach ( $node as $key => $value ) {
+			if ( is_array( $value ) ) {
+				$node[ $key ] = jpkcom_harden_trim_tsf_walk( $value, $old, $new, $name );
+			}
+		}
+
+		if ( is_string( $node['@id'] ?? null ) && str_ends_with( haystack: $node['@id'], needle: $old ) ) {
+			$node['@id'] = substr( string: $node['@id'], offset: 0, length: -strlen( string: $old ) ) . $new;
+
+			if ( isset( $node['name'] ) ) {
+				$node['name'] = $name;
+			}
+
+			unset( $node['sameAs'], $node['description'] );
+		}
+
+		return $node;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_tsf_render_data' ) ) {
+
+	/**
+	 * `the_seo_framework_meta_render_data`: no `article:author` or `twitter:creator` for a mapped author.
+	 *
+	 * The ids are the generators' (generator/facebook.class.php:56,
+	 * generator/twitter.class.php:94); the filtered array is written back by TSF
+	 * (head.class.php:182-188).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $tags_render_data Tag id => render data.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_tsf_render_data( mixed $tags_render_data ): mixed {
+		if ( ! is_array( $tags_render_data ) || array() === jpkcom_harden_trim_seo_mapped() ) {
+			return $tags_render_data;
+		}
+
+		unset( $tags_render_data['article:author'], $tags_render_data['twitter:creator'] );
+
+		return $tags_render_data;
 	}
 
 }

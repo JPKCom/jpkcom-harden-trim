@@ -1,0 +1,372 @@
+<?php
+/**
+ * Tests for the byline rewrite in the SEO plugins' public output
+ * (includes/features-authors-seo.php): Rank Math, Yoast SEO, The SEO Framework.
+ *
+ * Mapped user 5 -> placeholder 9; user 6 is unmapped. Fixture arrays copy the
+ * output shapes of the plugins (see the report for file:line evidence).
+ *
+ * @package JPKCom_Harden_Trim
+ * @since 1.3.0
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/stubs-users.php';
+require_once __DIR__ . '/stubs-query.php';
+
+$root = dirname( path: __DIR__ );
+
+$sx_php_errors = array();
+set_error_handler( static function ( int $no, string $str, string $file, int $line ) use ( &$sx_php_errors ): bool {
+	if ( $no & ( E_NOTICE | E_WARNING | E_DEPRECATED | E_USER_NOTICE | E_USER_WARNING | E_USER_DEPRECATED ) ) {
+		$sx_php_errors[] = "$str ($file:$line)";
+	}
+	return true;
+} );
+
+if ( ! defined( constant_name: 'JPKCOM_HARDEN_TRIM_URL' ) ) {
+	define( constant_name: 'JPKCOM_HARDEN_TRIM_URL', value: 'https://example.test/wp-content/plugins/jpkcom-harden-trim/' );
+}
+
+foreach ( array( 'settings-schema', 'settings-store', 'features', 'authors', 'authors-slugs', 'authors-placeholders', 'features-privacy', 'features-authors', 'features-authors-seo' ) as $jht_module ) {
+	require_once $root . '/includes/' . $jht_module . '.php';
+}
+
+// Core and plugin stubs.
+
+if ( ! function_exists( function: 'wp_doing_ajax' ) ) {
+	function wp_doing_ajax(): bool {
+		return ! empty( $GLOBALS['jht_ajax'] );
+	}
+}
+if ( ! function_exists( function: 'wp_is_serving_rest_request' ) ) {
+	function wp_is_serving_rest_request(): bool {
+		return ! empty( $GLOBALS['jht_rest'] );
+	}
+}
+if ( ! function_exists( function: 'wp_doing_cron' ) ) {
+	function wp_doing_cron(): bool {
+		return ! empty( $GLOBALS['jht_cron'] );
+	}
+}
+if ( ! function_exists( function: 'get_author_posts_url' ) ) {
+	function get_author_posts_url( $author_id, $slug = '' ): string {
+		$user = get_userdata( (int) $author_id );
+		$nice = $user ? (string) $user->user_nicename : '';
+		return (string) apply_filters( 'author_link', 'https://example.test/author/' . $nice . '/', (int) $author_id, $nice );
+	}
+}
+if ( ! function_exists( function: 'get_avatar_data' ) ) {
+	function get_avatar_data( $id_or_email, $args = null ): array {
+		$args = is_array( $args ) ? $args : array();
+		$args = apply_filters( 'pre_get_avatar_data', $args, $id_or_email );
+		if ( isset( $args['url'] ) ) {
+			return $args;
+		}
+		$id          = $id_or_email instanceof WP_User ? $id_or_email->ID : (int) $id_or_email;
+		$args['url'] = 'https://gravatar.test/' . $id;
+		return $args;
+	}
+}
+if ( ! function_exists( function: 'get_avatar_url' ) ) {
+	function get_avatar_url( $id_or_email, $args = null ) {
+		$data = get_avatar_data( $id_or_email, $args );
+		return $data['url'] ?? false;
+	}
+}
+if ( ! function_exists( function: 'translate' ) ) {
+	function translate( string $text, string $domain = 'default' ): string {
+		return $text;
+	}
+}
+if ( ! function_exists( function: 'wp_hash' ) ) {
+	function wp_hash( string $data ): string {
+		return 'h' . md5( $data );
+	}
+}
+if ( ! function_exists( function: 'YoastSEO' ) ) {
+	function YoastSEO() {
+		if ( ! empty( $GLOBALS['jht_yoast_off'] ) ) {
+			return null;
+		}
+		return new class() {
+			public object $helpers;
+
+			public function __construct() {
+				$id            = new class() {
+					public function get_user_schema_id( $user_id, $context ): string {
+						$user = get_userdata( (int) $user_id );
+						return $user ? $context->site_url . '#/schema/person/y' . md5( $user->user_login . $user_id ) : '';
+					}
+				};
+				$this->helpers = (object) array( 'schema' => (object) array( 'id' => $id ) );
+			}
+		};
+	}
+}
+
+eval( 'namespace RankMath; class Helper {}' );
+eval( 'class WPSEO_Options {}' );
+eval( 'namespace The_SEO_Framework; class Load {}' );
+
+/** @return array<string,mixed> */
+function jht_sx_setup( array $settings = array( 'byline_placeholders' => true ), int $post_author = 5 ): array {
+	jht_reset_wp();
+	jht_reset_users();
+	$GLOBALS['jht_caps']    = array();
+	$GLOBALS['jht_user_id'] = 0;
+	$GLOBALS['jht_yoast_off'] = false;
+	$GLOBALS['jht_options'][ jpkcom_harden_trim_option_name() ] = array(
+		'schema'   => 1,
+		'updated'  => '',
+		'settings' => array_merge( jpkcom_harden_trim_defaults(), $settings ),
+	);
+	jpkcom_harden_trim_settings_reset_cache();
+	jpkcom_harden_trim_hidden_author_ids( true );
+	unset( $GLOBALS['authordata'] );
+
+	jht_add_user( array( 'ID' => 5, 'user_login' => 'real5', 'user_nicename' => 'real-five', 'display_name' => 'Real Five', 'description' => 'real bio', 'user_url' => 'https://real.test' ) );
+	jht_add_user( array( 'ID' => 6, 'user_login' => 'real6', 'user_nicename' => 'real-six', 'display_name' => 'Real Six', 'description' => 'six bio', 'user_url' => 'https://six.test' ) );
+	jht_add_user( array( 'ID' => 9, 'user_login' => 'ph9', 'user_nicename' => 'redaktion', 'display_name' => 'Redaktion', 'description' => 'team bio', 'user_url' => 'https://ph.test' ) );
+	update_user_meta( 9, 'jpkcom_harden_trim_placeholder', '1' );
+	jpkcom_harden_trim_set_user_flag( 5, 'jpkcom_harden_trim_byline', '9' );
+
+	$GLOBALS['post'] = (object) array( 'ID' => 100, 'post_author' => $post_author );
+
+	return jpkcom_harden_trim_settings();
+}
+
+function jht_sx_ctx( string $ctx ): void {
+	$GLOBALS['jht_state']['is_admin']  = 'admin' === $ctx;
+	$GLOBALS['jht_state']['logged_in'] = in_array( $ctx, array( 'admin', 'cron' ), true );
+	$GLOBALS['jht_rest']               = false;
+	$GLOBALS['jht_ajax']               = false;
+	$GLOBALS['jht_cron']               = 'cron' === $ctx;
+	$GLOBALS['jht_caps']['edit_posts'] = 'admin' === $ctx;
+}
+
+function jht_sx_on( int $post_author = 5 ): void {
+	$s = jht_sx_setup( array( 'byline_placeholders' => true ), $post_author );
+	jht_sx_ctx( 'front' );
+	jpkcom_harden_trim_register_authors_features( $s );
+}
+
+$RM_URL_REAL = 'https://example.test/author/real-five/';
+$RM_URL_PH   = 'https://example.test/author/redaktion/';
+
+// Registration.
+
+$seo_hooks = array(
+	'rank_math/json_ld', 'rank_math/opengraph/facebook/article_author', 'rank_math/opengraph/twitter/twitter_creator',
+	'rank_math/opengraph/slack_enhanced_data', 'rank_math/replacements',
+	'wpseo_schema_person_user_id', 'wpseo_schema_article', 'wpseo_schema_webpage', 'wpseo_meta_author', 'wpseo_enhanced_slack_data',
+	'wpseo_opengraph_author_facebook', 'wpseo_twitter_creator_account',
+	'the_seo_framework_schema_graph_data', 'the_seo_framework_meta_render_data',
+);
+
+$s = jht_sx_setup( array( 'author_archives' => 'restricted' ) );
+jpkcom_harden_trim_register_authors_features( $s );
+$any = false;
+foreach ( $seo_hooks as $h ) {
+	$any = $any || false !== has_filter( $h );
+}
+chk( 'registration: byline off (restricted only) registers no SEO byline hook', false === $any );
+chk( 'registration: the sitemap hooks of restricted mode stay', false !== has_filter( 'rank_math/sitemap/entry' ) );
+
+$s = jht_sx_setup( array() );
+jpkcom_harden_trim_register_authors_features( $s );
+$any = false;
+foreach ( $seo_hooks as $h ) {
+	$any = $any || false !== has_filter( $h );
+}
+chk( 'registration: default settings register no SEO byline hook', false === $any );
+
+jht_sx_on();
+$all = true;
+foreach ( $seo_hooks as $h ) {
+	$all = $all && false !== has_filter( $h );
+}
+chk( 'registration: byline on registers every SEO byline hook', $all );
+chk( 'registration: json_ld at 15, below the theme at 20', 15 === has_filter( 'rank_math/json_ld', 'jpkcom_harden_trim_rank_math_json_ld' ) );
+
+// Rank Math.
+
+/** @return array<string,mixed> */
+function jht_sx_rm_data( string $url, string $name = 'Real Five' ): array {
+	return array(
+		'WebPage'     => array( '@type' => 'WebPage', '@id' => 'https://example.test/p/#webpage', 'url' => 'https://example.test/p/' ),
+		'ProfilePage' => array(
+			'@type'       => 'Person',
+			'@id'         => $url,
+			'name'        => $name,
+			'description' => 'real bio',
+			'url'         => $url,
+			'image'       => array( '@type' => 'ImageObject', '@id' => 'https://gravatar.test/5', 'url' => 'https://gravatar.test/5', 'caption' => $name, 'inLanguage' => 'de' ),
+			'sameAs'      => array( 'https://real.test', 'https://facebook.com/real' ),
+			'worksFor'    => array( '@id' => 'https://example.test/#organization' ),
+		),
+		'richSnippet' => array(
+			'@type'     => 'Article',
+			'headline'  => 'Hello',
+			'author'    => array( '@id' => $url, 'name' => $name ),
+			'publisher' => array( '@id' => 'https://example.test/#organization' ),
+		),
+		'schema-9'    => array( '@type' => 'BlogPosting', 'author' => array( '@type' => 'Person', 'name' => $name ) ),
+	);
+}
+
+$in  = jht_sx_rm_data( $RM_URL_REAL );
+$out = jpkcom_harden_trim_rank_math_json_ld( $in, new stdClass() );
+chk( 'rank math: ProfilePage @id is the placeholder URL', $RM_URL_PH === $out['ProfilePage']['@id'] );
+chk( 'rank math: ProfilePage url is the placeholder URL', $RM_URL_PH === $out['ProfilePage']['url'] );
+chk( 'rank math: ProfilePage name is the placeholder name', 'Redaktion' === $out['ProfilePage']['name'] );
+chk( 'rank math: sameAs and description of the real user are dropped', ! array_key_exists( 'sameAs', $out['ProfilePage'] ) && ! array_key_exists( 'description', $out['ProfilePage'] ) );
+chk( 'rank math: image is the placeholder avatar, caption its name', 'https://gravatar.test/9' === $out['ProfilePage']['image']['url'] && 'https://gravatar.test/9' === $out['ProfilePage']['image']['@id'] && 'Redaktion' === $out['ProfilePage']['image']['caption'] && 'de' === $out['ProfilePage']['image']['inLanguage'] );
+chk( 'rank math: worksFor and @type stay', array( '@id' => 'https://example.test/#organization' ) === $out['ProfilePage']['worksFor'] && 'Person' === $out['ProfilePage']['@type'] );
+chk( 'rank math: Article author reference follows', array( '@id' => $RM_URL_PH, 'name' => 'Redaktion' ) === $out['richSnippet']['author'] );
+chk( 'rank math: a name-only author in a stored schema follows', array( '@type' => 'Person', 'name' => 'Redaktion' ) === $out['schema-9']['author'] );
+chk( 'rank math: other entities untouched', $in['WebPage'] === $out['WebPage'] && $in['richSnippet']['publisher'] === $out['richSnippet']['publisher'] && 'Hello' === $out['richSnippet']['headline'] );
+
+// A mapped author whose id is the page URL + #author (archives disabled in Rank Math).
+$in  = jht_sx_rm_data( 'https://example.test/p/#author' );
+$in['ProfilePage']['url'] = '';
+$out = jpkcom_harden_trim_rank_math_json_ld( $in, new stdClass() );
+chk( 'rank math: the #author id is kept, empty url stays empty, name and references follow', 'https://example.test/p/#author' === $out['ProfilePage']['@id'] && '' === $out['ProfilePage']['url'] && 'Redaktion' === $out['ProfilePage']['name'] && 'https://example.test/p/#author' === $out['richSnippet']['author']['@id'] && 'Redaktion' === $out['richSnippet']['author']['name'] );
+
+// With the author link already mapped by the byline hook, the snippet's own @id is the placeholder's.
+$in  = jht_sx_rm_data( $RM_URL_PH );
+$out = jpkcom_harden_trim_rank_math_json_ld( $in, new stdClass() );
+chk( 'rank math: an @id that is already the placeholder URL still loses sameAs and description', ! isset( $out['ProfilePage']['sameAs'] ) && ! isset( $out['ProfilePage']['description'] ) && $RM_URL_PH === $out['ProfilePage']['@id'] );
+
+// Unmapped author: identical.
+jht_sx_on( 6 );
+$in = jht_sx_rm_data( 'https://example.test/author/real-six/', 'Real Six' );
+chk( 'rank math: an unmapped author gives the identical array', $in === jpkcom_harden_trim_rank_math_json_ld( $in, new stdClass() ) );
+chk( 'rank math: a non-array passes through', 'x' === jpkcom_harden_trim_rank_math_json_ld( 'x', null ) );
+
+jht_sx_on( 5 );
+jht_sx_ctx( 'cron' );
+$in = jht_sx_rm_data( $RM_URL_REAL );
+chk( 'rank math: where the byline does not apply (cron) the array is identical', $in === jpkcom_harden_trim_rank_math_json_ld( $in, new stdClass() ) );
+jht_sx_ctx( 'front' );
+unset( $GLOBALS['post'] );
+chk( 'rank math: no global post gives the identical array', $in === jpkcom_harden_trim_rank_math_json_ld( $in, new stdClass() ) );
+$GLOBALS['post'] = (object) array( 'ID' => 100, 'post_author' => 5 );
+
+chk( 'rank math og: facebook article:author blank for a mapped author', '' === jpkcom_harden_trim_seo_blank_author( 'https://facebook.com/real' ) );
+chk( 'rank math og: twitter:creator blank for a mapped author', '' === jpkcom_harden_trim_seo_blank_author( '@real' ) );
+$GLOBALS['post']->post_author = 6;
+chk( 'rank math og: an unmapped author keeps the value', 'https://facebook.com/six' === jpkcom_harden_trim_seo_blank_author( 'https://facebook.com/six' ) );
+$GLOBALS['post']->post_author = 5;
+
+$in  = array( 'Written by' => 'Real Five', 'Time to read' => '3 minutes' );
+chk( 'rank math slack: Written by is the placeholder name', array( 'Written by' => 'Redaktion', 'Time to read' => '3 minutes' ) === jpkcom_harden_trim_rank_math_slack( $in ) );
+$in  = array( 'Geschrieben von' => 'Real Five', 'Time to read' => '3 minutes' );
+chk( 'rank math slack: a translated label is found by the real name', 'Redaktion' === jpkcom_harden_trim_rank_math_slack( $in )['Geschrieben von'] );
+$GLOBALS['post']->post_author = 6;
+$in = array( 'Written by' => 'Real Six', 'Time to read' => '3 minutes' );
+chk( 'rank math slack: unmapped identical', $in === jpkcom_harden_trim_rank_math_slack( $in ) );
+chk( 'rank math slack: a non-array passes through', 'x' === jpkcom_harden_trim_rank_math_slack( 'x' ) );
+$GLOBALS['post']->post_author = 5;
+
+$in  = array( '%name%' => 'Real Five', '%post_author%' => 'Real Five', '%sep%' => '-', '%title%' => 'T' );
+$out = jpkcom_harden_trim_rank_math_replacements( $in, (object) array( 'post_author' => 5 ) );
+chk( 'rank math replacements: %name% and %post_author% are the placeholder name, the rest untouched', array( '%name%' => 'Redaktion', '%post_author%' => 'Redaktion', '%sep%' => '-', '%title%' => 'T' ) === $out );
+$in = array( '%name%' => 'Real Six', '%post_author%' => 'Real Six' );
+chk( 'rank math replacements: args naming an unmapped author, global post mapped: identical', $in === jpkcom_harden_trim_rank_math_replacements( $in, (object) array( 'post_author' => 6 ) ) );
+$in = array( '%name%' => 'Real Five' );
+chk( 'rank math replacements: no args falls back to the global post', array( '%name%' => 'Redaktion' ) === jpkcom_harden_trim_rank_math_replacements( $in, array() ) );
+chk( 'rank math replacements: a set without the keys is identical', array( '%sep%' => '-' ) === jpkcom_harden_trim_rank_math_replacements( array( '%sep%' => '-' ), (object) array( 'post_author' => 5 ) ) );
+
+// Yoast.
+
+chk( 'yoast person id: a mapped id becomes the placeholder', 9 === jpkcom_harden_trim_yoast_person_user_id( 5 ) );
+chk( 'yoast person id: an unmapped id stays', 6 === jpkcom_harden_trim_yoast_person_user_id( 6 ) );
+chk( 'yoast person id: false and 0 pass through', false === jpkcom_harden_trim_yoast_person_user_id( false ) && 0 === jpkcom_harden_trim_yoast_person_user_id( 0 ) );
+jht_sx_ctx( 'cron' );
+chk( 'yoast person id: not applied in cron', 5 === jpkcom_harden_trim_yoast_person_user_id( 5 ) );
+jht_sx_ctx( 'front' );
+
+$ctx = (object) array( 'site_url' => 'https://example.test/', 'post' => (object) array( 'ID' => 100, 'post_author' => 5 ) );
+$real_id = $ctx->site_url . '#/schema/person/y' . md5( 'real5' . 5 );
+$ph_id   = $ctx->site_url . '#/schema/person/y' . md5( 'ph9' . 9 );
+$article = array( '@type' => 'Article', '@id' => 'https://example.test/p/#article', 'headline' => 'H', 'author' => array( 'name' => 'Real Five', '@id' => $real_id ), 'isPartOf' => array( '@id' => 'https://example.test/p/#webpage' ) );
+$out     = jpkcom_harden_trim_yoast_schema_author( $article, $ctx );
+chk( 'yoast article: author @id and name are the placeholder\'s', array( 'name' => 'Redaktion', '@id' => $ph_id ) === $out['author'] && $article['isPartOf'] === $out['isPartOf'] && 'H' === $out['headline'] );
+$webpage = array( '@type' => 'WebPage', '@id' => 'https://example.test/p/#webpage', 'author' => array( '@id' => $real_id ) );
+$out     = jpkcom_harden_trim_yoast_schema_author( $webpage, $ctx );
+chk( 'yoast webpage: author @id is the placeholder\'s Person id', array( '@id' => $ph_id ) === $out['author'] );
+$plain = array( '@type' => 'WebPage', '@id' => 'https://example.test/p/#webpage' );
+chk( 'yoast webpage: without an author the piece is identical', $plain === jpkcom_harden_trim_yoast_schema_author( $plain, $ctx ) );
+$ctx6 = (object) array( 'site_url' => 'https://example.test/', 'post' => (object) array( 'ID' => 101, 'post_author' => 6 ) );
+$art6 = array( '@type' => 'Article', 'author' => array( 'name' => 'Real Six', '@id' => $ctx->site_url . '#/schema/person/y6' ) );
+chk( 'yoast article: an unmapped author gives the identical piece', $art6 === jpkcom_harden_trim_yoast_schema_author( $art6, $ctx6 ) );
+$GLOBALS['jht_yoast_off'] = true;
+$out = jpkcom_harden_trim_yoast_schema_author( $article, $ctx );
+chk( 'yoast article: id helper absent: @id left, name still the placeholder\'s', $real_id === $out['author']['@id'] && 'Redaktion' === $out['author']['name'] );
+$GLOBALS['jht_yoast_off'] = false;
+chk( 'yoast article: false (a removed piece) passes through', false === jpkcom_harden_trim_yoast_schema_author( false, $ctx ) );
+
+$pres = (object) array(
+	'context' => (object) array( 'post' => (object) array( 'post_author' => 5 ) ),
+	'source'  => (object) array( 'post_author' => 5 ),
+);
+chk( 'yoast meta author: the placeholder name', 'Redaktion' === jpkcom_harden_trim_yoast_meta_author( 'Real Five', $pres ) );
+$pres6 = (object) array( 'context' => (object) array( 'post' => (object) array( 'post_author' => 6 ) ), 'source' => (object) array( 'post_author' => 6 ) );
+chk( 'yoast meta author: an unmapped author keeps the name even when the global post is mapped', 'Real Six' === jpkcom_harden_trim_yoast_meta_author( 'Real Six', $pres6 ) );
+chk( 'yoast meta author: an empty value stays empty', '' === jpkcom_harden_trim_yoast_meta_author( '', $pres ) );
+$in = array( 'Written by' => 'Real Five', 'Est. reading time' => '2 minutes' );
+chk( 'yoast slack: Written by is the placeholder name', array( 'Written by' => 'Redaktion', 'Est. reading time' => '2 minutes' ) === jpkcom_harden_trim_yoast_slack( $in, $pres ) );
+$in = array( 'Written by' => 'Real Six' );
+chk( 'yoast slack: unmapped identical', $in === jpkcom_harden_trim_yoast_slack( $in, $pres6 ) );
+chk( 'yoast og/twitter: facebook blank for a mapped author', '' === jpkcom_harden_trim_seo_blank_author( 'https://facebook.com/real', $pres ) );
+chk( 'yoast og/twitter: twitter blank for a mapped author (no presentation: global post)', '' === jpkcom_harden_trim_seo_blank_author( 'real' ) );
+chk( 'yoast og/twitter: unmapped keeps', 'six' === jpkcom_harden_trim_seo_blank_author( 'six', $pres6 ) );
+
+// The SEO Framework.
+
+$h5 = wp_hash( 'tsf+5' );
+$h9 = wp_hash( 'tsf+9' );
+$h8 = wp_hash( 'tsf+8' );
+$tsf_graph = array(
+	array( '@type' => 'WebSite', '@id' => 'https://example.test/#/schema/WebSite/abc', 'name' => 'Site' ),
+	array( '@type' => 'WebPage', '@id' => 'https://example.test/p/#/schema/WebPage/def', 'author' => array( '@id' => 'https://example.test/#/schema/Person/' . $h5 ) ),
+	array( '@type' => 'Person', '@id' => 'https://example.test/#/schema/Person/' . $h5, 'name' => 'Real Five', 'sameAs' => array( 'https://facebook.com/real' ), 'description' => 'real bio' ),
+	array( '@type' => 'Person', '@id' => 'https://example.test/#/schema/Person/' . $h8, 'name' => 'Someone Else', 'sameAs' => array( 'https://x.test' ) ),
+);
+$out = jpkcom_harden_trim_tsf_graph( $tsf_graph, null );
+chk( 'tsf: the Author entity has the placeholder @id (wp_hash tsf+ scheme, same prefix) and name', 'https://example.test/#/schema/Person/' . $h9 === $out[2]['@id'] && 'Redaktion' === $out[2]['name'] );
+chk( 'tsf: sameAs and description of the real user are dropped', ! array_key_exists( 'sameAs', $out[2] ) && ! array_key_exists( 'description', $out[2] ) );
+chk( 'tsf: WebPage.author reference follows', array( '@id' => 'https://example.test/#/schema/Person/' . $h9 ) === $out[1]['author'] );
+chk( 'tsf: other entities (even another Person) untouched', $tsf_graph[0] === $out[0] && $tsf_graph[3] === $out[3] );
+
+$GLOBALS['post']->post_author = 6;
+chk( 'tsf: an unmapped author gives the identical graph', $tsf_graph === jpkcom_harden_trim_tsf_graph( $tsf_graph, null ) );
+$GLOBALS['post']->post_author = 5;
+$other = array( $tsf_graph[3] );
+chk( 'tsf: a graph whose Person hash is not the post author\'s is untouched', $other === jpkcom_harden_trim_tsf_graph( $other, null ) );
+chk( 'tsf: a non-array passes through', 'x' === jpkcom_harden_trim_tsf_graph( 'x', null ) );
+jht_sx_ctx( 'cron' );
+chk( 'tsf: not applied in cron', $tsf_graph === jpkcom_harden_trim_tsf_graph( $tsf_graph, null ) );
+jht_sx_ctx( 'front' );
+
+$tags = array(
+	'og:title'       => array( 'attributes' => array( 'property' => 'og:title', 'content' => 'T' ) ),
+	'article:author' => array( 'attributes' => array( 'property' => 'article:author', 'content' => 'https://facebook.com/real' ) ),
+	'twitter:creator' => array( 'attributes' => array( 'name' => 'twitter:creator', 'content' => '@real' ) ),
+);
+$out = jpkcom_harden_trim_tsf_render_data( $tags );
+chk( 'tsf render data: article:author and twitter:creator are unset for a mapped author', array( 'og:title' ) === array_keys( $out ) && $tags['og:title'] === $out['og:title'] );
+$GLOBALS['post']->post_author = 6;
+chk( 'tsf render data: an unmapped author gives the identical array', $tags === jpkcom_harden_trim_tsf_render_data( $tags ) );
+$GLOBALS['post']->post_author = 5;
+chk( 'tsf render data: a non-array passes through', 'x' === jpkcom_harden_trim_tsf_render_data( 'x' ) );
+
+chk( 'no PHP notice, warning or deprecation', array() === $sx_php_errors );
+if ( array() !== $sx_php_errors ) {
+	fwrite( STDERR, implode( "\n", $sx_php_errors ) . "\n" );
+}
+
+summary();
