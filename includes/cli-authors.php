@@ -85,26 +85,28 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_cli_authors_guard' ) ) {
 if ( ! function_exists( function: 'jpkcom_harden_trim_cli_user' ) ) {
 
 	/**
-	 * Resolve a user by ID, login or e-mail, as WP-CLI's own fetcher does.
+	 * Resolve a user the way WP-CLI's own user fetcher does.
+	 *
+	 * A numeric argument is an ID only (no fallback to a login that merely
+	 * looks like a number); an e-mail address is tried as e-mail, then as
+	 * login; anything else is a login.
 	 *
 	 * @since 1.3.0
 	 *
-	 * @param string $ident ID, login or e-mail.
+	 * @param string $ident ID, e-mail or login.
 	 * @return WP_User
 	 */
 	function jpkcom_harden_trim_cli_user( string $ident ): WP_User {
-		$user = false;
-
 		if ( is_numeric( $ident ) ) {
 			$user = get_user_by( 'id', (int) $ident );
-		}
-
-		if ( ! $user ) {
-			$user = get_user_by( 'login', $ident );
-		}
-
-		if ( ! $user ) {
+		} elseif ( is_email( $ident ) ) {
 			$user = get_user_by( 'email', $ident );
+
+			if ( ! $user ) {
+				$user = get_user_by( 'login', $ident );
+			}
+		} else {
+			$user = get_user_by( 'login', $ident );
 		}
 
 		if ( ! $user instanceof WP_User ) {
@@ -757,6 +759,10 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_Slug_CLI' ) ) {
 		public function set( array $args, array $assoc_args ): void {
 			jpkcom_harden_trim_cli_authors_guard( 'author_slugs' );
 
+			if ( 'main_site' === jpkcom_harden_trim_author_slug_policy()['reason'] ) {
+				WP_CLI::error( 'Author URLs are network-wide and the main site decides: run slug set with --url of the main site; nothing was changed.' );
+			}
+
 			$user      = jpkcom_harden_trim_cli_user( (string) ( $args[0] ?? '' ) );
 			$id        = (int) $user->ID;
 			$given     = isset( $args[1] ) ? trim( string: $args[1] ) : '';
@@ -895,6 +901,10 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_Slug_CLI' ) ) {
 
 			if ( array() !== $result['failed'] ) {
 				WP_CLI::warning( 'Could not be changed: ' . implode( separator: ', ', array: $result['failed'] ) . '.' );
+			}
+
+			if ( array() !== $result['failed'] ) {
+				WP_CLI::error( "{$result['done']} user(s) now have a random author URL; " . count( $result['failed'] ) . ' could not be changed.' );
 			}
 
 			WP_CLI::success( "{$result['done']} user(s) now have a random author URL." );

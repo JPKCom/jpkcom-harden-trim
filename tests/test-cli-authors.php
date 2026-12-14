@@ -45,6 +45,12 @@ if ( ! class_exists( 'JPKCom_Harden_Trim_Slug_CLI' ) || ! class_exists( 'JPKCom_
 	summary();
 }
 
+if ( ! function_exists( 'is_email' ) ) {
+	function is_email( $email ) {
+		return false !== filter_var( $email, FILTER_VALIDATE_EMAIL ) ? $email : false;
+	}
+}
+
 /**
  * Run one subcommand.
  *
@@ -232,6 +238,11 @@ ca_seed( CA_ON );
 chk( 'resolve by ID', null === ca_run( 'slug', 'get', array( '203' ) ) && str_contains( (string) ( WP_CLI::of( 'line' )[0] ?? '' ), 'carla' ) );
 chk( 'resolve by login', null === ca_run( 'slug', 'get', array( 'carla' ) ) );
 chk( 'resolve by e-mail', null === ca_run( 'slug', 'get', array( 'carla@example.test' ) ) );
+jht_add_user( array( 'ID' => 300, 'user_login' => '999', 'user_nicename' => 'numlogin' ) );
+jht_add_user( array( 'ID' => 301, 'user_login' => 'mail@login.test', 'user_nicename' => 'maillogin', 'user_email' => 'other@example.test' ) );
+ca_refuses( 'a numeric argument is an ID only, never a login named like it', 'byline', 'set', array( '999', '204' ), array(), '999' );
+chk( 'a login that is a number is not resolved by the number', ! isset( $GLOBALS['jht_usermeta'][300]['wp_jpkcom_harden_trim_byline'] ) );
+chk( 'an e-mail-shaped login is resolved (e-mail first, then login)', null === ca_run( 'slug', 'get', array( 'mail@login.test' ) ) && str_contains( (string) ( WP_CLI::of( 'line' )[0] ?? '' ), 'maillogin' ) );
 ca_refuses( 'an unknown user', 'slug', 'get', array( 'nobody' ), array(), 'nobody' );
 ca_refuses( 'an unknown user ID on byline set', 'byline', 'set', array( '999', '204' ), array(), '999' );
 
@@ -330,6 +341,22 @@ jpkcom_harden_trim_author_slug_policy_reset();
 chk( 'slug set on multisite, network-active: works', null === ca_run( 'slug', 'set', array( '201', 'neue-url' ) ) && 'neue-url' === $GLOBALS['jht_users'][201]['user_nicename'] );
 $GLOBALS['jht_state']['multisite'] = false;
 
+// A sub-site (plugin network-active, main site protected): slug set is refused, protect-all is not.
+ca_seed( CA_ON );
+$GLOBALS['jht_state']['multisite']  = true;
+$GLOBALS['jht_network']['sitewide'] = array( 'jpkcom-harden-trim/jpkcom-harden-trim.php' );
+jht_switch_site( 3 );
+jpkcom_harden_trim_settings_reset_cache();
+jpkcom_harden_trim_author_slug_policy_reset();
+chk( 'sub-site fixture: reason main_site, main site protected', 'main_site' === jpkcom_harden_trim_author_slug_policy()['reason'] && 'protected' === jpkcom_harden_trim_author_slug_policy()['mode'] );
+ca_refuses( 'slug set on a sub-site (reason main_site)', 'slug', 'set', array( '201', 'neue-url' ), array(), '--url of the main site' );
+chk( 'slug set on a sub-site: says nothing was changed', str_contains( (string) ( WP_CLI::of( 'error' )[0] ?? '' ), 'nothing was changed' ) );
+chk( 'slug protect-all still runs on a sub-site', null === ca_run( 'slug', 'protect_all', array(), array( 'yes' => true ) ) );
+jht_switch_site( 1 );
+$GLOBALS['jht_state']['multisite'] = false;
+jpkcom_harden_trim_settings_reset_cache();
+jpkcom_harden_trim_author_slug_policy_reset();
+
 // ---------------------------------------------------------------- slug audit and protect-all.
 ca_seed( CA_ON );
 $GLOBALS['jht_users'][201]['user_nicename'] = 'anna';
@@ -352,6 +379,13 @@ chk( 'protect-all --yes runs through', null === ca_run( 'slug', 'protect_all', a
 chk( 'protect-all: exactly the revealing users got a random slug, placeholder untouched', 1 === preg_match( '/^[a-z][a-z0-9]{11}$/', (string) $GLOBALS['jht_users'][201]['user_nicename'] ) && 1 === preg_match( '/^[a-z][a-z0-9]{11}$/', (string) $GLOBALS['jht_users'][203]['user_nicename'] ) && 1 === preg_match( '/^[a-z][a-z0-9]{11}$/', (string) $GLOBALS['jht_users'][205]['user_nicename'] ) && 'zq7x' === $GLOBALS['jht_users'][202]['user_nicename'] && 'ph-redaktion' === $GLOBALS['jht_users'][204]['user_nicename'] );
 chk( 'protect-all: success line with the count', 1 === count( WP_CLI::of( 'success' ) ) && str_contains( WP_CLI::of( 'success' )[0], '3' ) );
 chk( 'protect-all: nothing left to do, no confirm', null === ca_run( 'slug', 'protect_all' ) && array() === WP_CLI::of( 'confirm' ) && 1 === count( WP_CLI::of( 'success' ) ) );
+
+// A user that cannot be changed: warning, then an error (exit code 1).
+ca_seed( CA_ON );
+add_filter( 'jpkcom_harden_trim_random_slug_candidate', static fn( string $slug ): string => 'carla' );
+$ca_msg = ca_run( 'slug', 'protect_all', array(), array( 'yes' => true ) );
+chk( 'protect-all with failures: warning, then an error', null !== $ca_msg && 1 === count( WP_CLI::of( 'error' ) ) && 1 === count( WP_CLI::of( 'warning' ) ) && array() === WP_CLI::of( 'success' ) );
+$GLOBALS['jht_hooks'] = array();
 
 // Paged user query.
 ca_seed( CA_ON );
