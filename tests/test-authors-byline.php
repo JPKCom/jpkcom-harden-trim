@@ -476,6 +476,23 @@ chk( 'comment_class: unmapped unchanged', $in === apply_filters( 'comment_class'
 $c->user_id = 0;
 chk( 'comment_class: guest comment unchanged', $in === apply_filters( 'comment_class', $in, array(), '1', $c, $post6 ) );
 
+// get_comment_author_url: core stored the real user_url in comment_author_url at submission (comment.php:4201).
+chk( 'comment author url: hooked while the byline rewrite is on', false !== has_filter( 'get_comment_author_url', 'jpkcom_harden_trim_byline_comment_author_url' ) );
+$c->user_id = 5;
+chk( 'comment author url: a mapped commenter links the placeholder user_url', 'https://ph.test' === apply_filters( 'get_comment_author_url', 'https://real.test', '1', $c ) );
+$GLOBALS['jht_users'][9]['user_url'] = '';
+chk( 'comment author url: a placeholder without user_url gives an empty URL', '' === apply_filters( 'get_comment_author_url', 'https://real.test', '1', $c ) );
+$GLOBALS['jht_users'][9]['user_url'] = 'https://ph.test';
+$c->user_id = 6;
+chk( 'comment author url: an unmapped commenter unchanged', 'https://six.test' === apply_filters( 'get_comment_author_url', 'https://six.test', '1', $c ) );
+$c->user_id = 0;
+chk( 'comment author url: a guest comment unchanged', 'https://guest.test' === apply_filters( 'get_comment_author_url', 'https://guest.test', '1', $c ) );
+chk( 'comment author url: no comment object unchanged', 'https://x.test' === apply_filters( 'get_comment_author_url', 'https://x.test', 0, null ) );
+$c->user_id = 5;
+jht_bl_ctx( 'admin' );
+chk( 'comment author url: admin screens unchanged', 'https://real.test' === apply_filters( 'get_comment_author_url', 'https://real.test', '1', $c ) );
+jht_bl_ctx( 'front' );
+
 // list authors: mapped users leave the list, include/exclude rule of Task 5 kept
 $GLOBALS['jht_post_counts'] = array( 5 => 4, 6 => 2, 9 => 1 );
 jpkcom_harden_trim_hidden_author_ids( true );

@@ -877,7 +877,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_byline_hooks' ) )
 	 * the_author (:40), the_modified_author (:118), author_link (:420),
 	 * author_feed_link (link-template.php:905), pre_get_avatar_data (:4528),
 	 * the `post_author` display filter (post.php:3403), comment_class
-	 * (comment-template.php:600), oembed_response_data (embed.php:629),
+	 * (comment-template.php:600), get_comment_author_url (:381), oembed_response_data (embed.php:629),
 	 * get_usernumposts (user.php:645), wp_list_authors_args (:502).
 	 *
 	 * @since 1.3.0
@@ -901,6 +901,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_byline_hooks' ) )
 		add_filter( 'get_usernumposts', 'jpkcom_harden_trim_byline_usernumposts', 10, 4 );
 		add_filter( 'the_modified_author', 'jpkcom_harden_trim_byline_modified_author' );
 		add_filter( 'comment_class', 'jpkcom_harden_trim_byline_comment_class', 10, 5 );
+		add_filter( 'get_comment_author_url', 'jpkcom_harden_trim_byline_comment_author_url', 10, 3 );
 		// After the hidden-author callback (10): both apply the same include/exclude rule.
 		add_filter( 'wp_list_authors_args', 'jpkcom_harden_trim_byline_list_authors', 11, 2 );
 		add_action( 'rest_api_init', 'jpkcom_harden_trim_byline_register_rest' );
@@ -1574,6 +1575,44 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_comment_class' ) ) 
 		$remove[] = 'comment-author-' . (int) $comment->user_id;
 
 		return array_values( array_diff( $classes, $remove ) );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_comment_author_url' ) ) {
+
+	/**
+	 * `get_comment_author_url`: a mapped commenter links the placeholder's website.
+	 *
+	 * Core copies the real `user_url` into `comment_author_url` at submission
+	 * (comment.php:4201), and get_comment_author_link() links it. Mirrors the
+	 * REST rewrite of `author_url` (jpkcom_harden_trim_byline_rest_comment()):
+	 * the placeholder's `user_url`, escaped as core escapes the stored value
+	 * (comment-template.php:368), or '' when it has none. The stored name
+	 * stays (a documented leak).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $url        The comment author's URL.
+	 * @param mixed $comment_id Comment ID (unused).
+	 * @param mixed $comment    The comment.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_comment_author_url( mixed $url, mixed $comment_id = 0, mixed $comment = null ): mixed {
+		if ( ! is_object( $comment ) || ! isset( $comment->user_id ) ) {
+			return $url;
+		}
+
+		$placeholder = jpkcom_harden_trim_byline_target( (int) $comment->user_id );
+
+		if ( $placeholder <= 0 ) {
+			return $url;
+		}
+
+		$user = get_userdata( $placeholder );
+		$link = $user instanceof WP_User ? (string) ( $user->user_url ?? '' ) : '';
+
+		return '' === $link ? '' : esc_url( $link, array( 'http', 'https' ) );
 	}
 
 }
