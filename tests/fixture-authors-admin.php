@@ -16,7 +16,7 @@ require_once __DIR__ . '/stubs-users.php';
 define( 'JPKCOM_HARDEN_TRIM_FILE', dirname( path: __DIR__ ) . '/jpkcom-harden-trim.php' );
 define( 'ACTIVITYPUB_PLUGIN_VERSION', '9.5.0' );
 
-foreach ( array( 'settings-schema', 'settings-store', 'authors', 'admin-page', 'admin-authors' ) as $jht_module ) {
+foreach ( array( 'settings-schema', 'settings-store', 'authors', 'authors-placeholders', 'admin-page', 'admin-authors' ) as $jht_module ) {
 	require_once dirname( path: __DIR__ ) . '/includes/' . $jht_module . '.php';
 }
 

@@ -80,6 +80,9 @@ function register_deactivation_hook( string $file, $callback ): void {
  * The two Abilities API registration hooks are left out: abilities.php adds
  * them on purpose whatever the kill switch says, because the ability is how
  * to see that the kill switch is on. They are reported as `abilities`.
+ * The placeholder login guards (authors-placeholders.php) are left out the
+ * same way: they act whatever the kill switch says and are reported as
+ * `guards` (see jht_is_guard_callback()).
  *
  * @return int
  */
@@ -90,10 +93,44 @@ function jht_count_hooks(): int {
 			continue;
 		}
 		foreach ( $priorities as $list ) {
-			$count += count( $list );
+			foreach ( $list as $callback ) {
+				if ( ! jht_is_guard_callback( $callback ) ) {
+					++$count;
+				}
+			}
 		}
 	}
 	return $count;
+}
+
+/**
+ * Whether a recorded callback is one of the placeholder login guards.
+ *
+ * @param mixed $callback Recorded callback.
+ * @return bool
+ */
+function jht_is_guard_callback( mixed $callback ): bool {
+	return is_string( $callback ) && ( str_starts_with( haystack: $callback, needle: 'jpkcom_harden_trim_guard_' ) || 'jpkcom_harden_trim_cleanup_mappings' === $callback );
+}
+
+/**
+ * The placeholder guard callbacks that are registered, by hook.
+ *
+ * @return list<string> `hook:callback` pairs.
+ */
+function jht_guard_hooks(): array {
+	$found = array();
+	foreach ( $GLOBALS['jht_hooks'] as $hook => $priorities ) {
+		foreach ( $priorities as $list ) {
+			foreach ( $list as $callback ) {
+				if ( jht_is_guard_callback( $callback ) ) {
+					$found[] = $hook . ':' . $callback;
+				}
+			}
+		}
+	}
+	sort( array: $found );
+	return $found;
 }
 
 require_once dirname( path: __DIR__ ) . '/jpkcom-harden-trim.php';
@@ -113,6 +150,7 @@ echo json_encode(
 		'called'       => $GLOBALS['jht_register_called'],
 		'new_hooks'    => jht_count_hooks() - $jht_before,
 		'store_loaded' => function_exists( 'jpkcom_harden_trim_settings' ),
+		'guards'       => jht_guard_hooks(),
 		'abilities'    => array() !== ( $GLOBALS['jht_hooks']['wp_abilities_api_init'] ?? array() ) && array() !== ( $GLOBALS['jht_hooks']['wp_abilities_api_categories_init'] ?? array() ),
 		'invalid'      => function_exists( 'jpkcom_harden_trim_invalid_constants' ) ? jpkcom_harden_trim_invalid_constants() : null,
 		'xmlrpc'       => array() !== ( $GLOBALS['jht_hooks']['xmlrpc_enabled'] ?? array() ) || array() !== ( $GLOBALS['jht_hooks']['wp_xmlrpc_server_class'] ?? array() ),

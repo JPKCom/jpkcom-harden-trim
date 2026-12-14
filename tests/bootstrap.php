@@ -87,14 +87,16 @@ jht_reset_wp();
 
 if ( ! function_exists( function: 'add_action' ) ) {
 	function add_action( string $hook_name, $callback, int $priority = 10, int $accepted_args = 1 ): bool {
-		$GLOBALS['jht_hooks'][ $hook_name ][ $priority ][] = $callback;
+		$GLOBALS['jht_hooks'][ $hook_name ][ $priority ][]     = $callback;
+		$GLOBALS['jht_hook_argc'][ $hook_name ][ $priority ][] = $accepted_args;
 		return true;
 	}
 }
 
 if ( ! function_exists( function: 'add_filter' ) ) {
 	function add_filter( string $hook_name, $callback, int $priority = 10, int $accepted_args = 1 ): bool {
-		$GLOBALS['jht_hooks'][ $hook_name ][ $priority ][] = $callback;
+		$GLOBALS['jht_hooks'][ $hook_name ][ $priority ][]     = $callback;
+		$GLOBALS['jht_hook_argc'][ $hook_name ][ $priority ][] = $accepted_args;
 		return true;
 	}
 }

@@ -120,6 +120,8 @@ $out = json_decode( json: $run['out'], associative: true );
 chk( 'load order: features.php is loaded before features-*.php (' . trim( string: $run['out'] ) . ')', 0 === $run['exit'] && 'shared' === ( $out['result'] ?? null ) );
 chk( 'load order: authors.php loads after features.php (its helper exists) and before every features-*.php', 'shared' === ( $out['authors'] ?? null ) && true === ( $out['authors_first'] ?? null ) );
 chk( 'load order: authors-slugs.php loads right after authors.php, on every request', true === ( $out['slugs_after_authors'] ?? null ) );
+chk( 'load order: authors-placeholders.php loads after authors-slugs.php, on every request', true === ( $out['placeholders_after_slugs'] ?? null ) );
+chk( 'load order: the placeholder guards are registered after the whole module loop (every features-*.php is loaded)', 'after-features' === ( $out['guards_registered'] ?? null ) );
 chk( 'load order: every features-*.php still loaded', array( 'zzz' ) === ( $out['zzz'] ?? null ) );
 
 // Kill switch: parsed like every other boolean constant (filter_var), an unparseable value is ignored and named.
@@ -142,6 +144,31 @@ foreach ( array(
 	$out = json_decode( json: $run['out'], associative: true );
 	chk( "kill switch {$bm_json}: " . ( $bm_expect['killed'] ? 'no feature registered' : 'features registered' ) . ' (' . trim( string: $run['out'] ) . ')', 0 === $run['exit'] && is_array( $out ) && ! $bm_expect['killed'] === $out['called'] );
 	chk( "kill switch {$bm_json}: " . ( $bm_expect['invalid'] ? 'named as invalid' : 'not named as invalid' ), is_array( $out ) && $bm_expect['invalid'] === in_array( needle: 'JPKCOM_HARDEN_TRIM_DISABLE_ALL', haystack: (array) ( $out['invalid'] ?? array() ), strict: true ) );
+}
+
+// The placeholder login guards act whatever the kill switch says: registered with it on and off,
+// and not counted as feature hooks (the "no feature registered" runs above count 0 new hooks).
+$bm_guards_expected = array(
+	'allow_password_reset:jpkcom_harden_trim_guard_password_reset',
+	'authenticate:jpkcom_harden_trim_guard_authenticate',
+	'delete_user:jpkcom_harden_trim_guard_reassign',
+	'deleted_user:jpkcom_harden_trim_cleanup_mappings',
+	'determine_current_user:jpkcom_harden_trim_guard_current_user',
+	'lostpassword_user_data:jpkcom_harden_trim_guard_lostpassword_user',
+	'map_meta_cap:jpkcom_harden_trim_guard_meta_cap',
+	'remove_user_from_blog:jpkcom_harden_trim_cleanup_mappings',
+	'send_auth_cookies:jpkcom_harden_trim_guard_auth_cookies',
+	'wp_authenticate_user:jpkcom_harden_trim_guard_authenticate_user',
+	'wp_dropdown_users_args:jpkcom_harden_trim_guard_dropdown',
+	'wp_insert_post_data:jpkcom_harden_trim_guard_post_author',
+	'wp_is_application_passwords_available_for_user:jpkcom_harden_trim_guard_app_passwords',
+	'wp_pre_insert_user_data:jpkcom_harden_trim_guard_user_data',
+);
+foreach ( array( 'killed' => array( 'JHT_KILL' => '1' ), 'not killed' => array( 'JHT_KILL' => '0' ) ) as $bm_label => $bm_env ) {
+	$run = jht_run_fixture( __DIR__ . '/fixture-kill-switch.php', $bm_env );
+	$out = json_decode( json: $run['out'], associative: true );
+	chk( "placeholder guards, {$bm_label}: all 14 callbacks registered (" . trim( string: $run['out'] ) . ')', is_array( $out ) && $bm_guards_expected === ( $out['guards'] ?? null ) );
+	chk( "placeholder guards, {$bm_label}: not counted as feature hooks", is_array( $out ) && ( 'killed' === $bm_label ? 0 === $out['new_hooks'] : 1 === $out['new_hooks'] ) );
 }
 
 // Kill switch with the real registrar and every feature module (JHT_REAL=1): the site-wide

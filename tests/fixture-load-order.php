@@ -23,8 +23,9 @@ $jht_tmp = sys_get_temp_dir() . '/jht-load-order-' . getmypid();
 file_put_contents( $jht_tmp . '/includes/features.php', "<?php\nfunction jht_shared_helper(): string { return 'shared'; }\nfunction jpkcom_harden_trim_register_features( array \$s ): void {}\n" );
 file_put_contents( $jht_tmp . '/includes/authors.php', "<?php\n\$GLOBALS['jht_order_authors'] = jht_shared_helper();\n" );
 file_put_contents( $jht_tmp . '/includes/authors-slugs.php', "<?php\n\$GLOBALS['jht_order_slugs'] = isset( \$GLOBALS['jht_order_authors'] );\n" );
+file_put_contents( $jht_tmp . '/includes/authors-placeholders.php', "<?php\n\$GLOBALS['jht_order_placeholders'] = isset( \$GLOBALS['jht_order_slugs'] );\nfunction jpkcom_harden_trim_register_placeholder_guards(): void { \$GLOBALS['jht_order_guards'] = isset( \$GLOBALS['jht_order_zzz'] ) ? 'after-features' : 'before-features'; }\n" );
 file_put_contents( $jht_tmp . '/includes/features-aaa.php', "<?php\n\$GLOBALS['jht_order_result'] = jht_shared_helper();\n\$GLOBALS['jht_order_authors_first'] = isset( \$GLOBALS['jht_order_authors'] );\n" );
-file_put_contents( $jht_tmp . '/includes/features-zzz.php', "<?php\n\$GLOBALS['jht_order_list'][] = 'zzz';\n" );
+file_put_contents( $jht_tmp . '/includes/features-zzz.php', "<?php\n\$GLOBALS['jht_order_list'][] = 'zzz';\n\$GLOBALS['jht_order_zzz'] = true;\n" );
 
 define( 'JPKCOM_HARDEN_TRIM_PATH', $jht_tmp . '/' );
 
@@ -69,5 +70,7 @@ echo json_encode(
 		'authors'       => $GLOBALS['jht_order_authors'] ?? null,
 		'authors_first' => $GLOBALS['jht_order_authors_first'] ?? null,
 		'slugs_after_authors' => $GLOBALS['jht_order_slugs'] ?? null,
+		'placeholders_after_slugs' => $GLOBALS['jht_order_placeholders'] ?? null,
+		'guards_registered' => $GLOBALS['jht_order_guards'] ?? null,
 	)
 );

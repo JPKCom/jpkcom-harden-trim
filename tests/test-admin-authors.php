@@ -22,7 +22,7 @@ if ( ! defined( constant_name: 'JPKCOM_HARDEN_TRIM_FILE' ) ) {
 jht_reset_admin();
 jht_reset_users();
 
-foreach ( array( 'settings-schema', 'settings-store', 'authors', 'authors-slugs', 'features-authors', 'admin-page', 'admin-authors', 'admin-profile' ) as $jht_module ) {
+foreach ( array( 'settings-schema', 'settings-store', 'authors', 'authors-slugs', 'features-authors', 'authors-placeholders', 'admin-page', 'admin-authors', 'admin-profile' ) as $jht_module ) {
 	if ( is_file( filename: $root . '/includes/' . $jht_module . '.php' ) ) {
 		require_once $root . '/includes/' . $jht_module . '.php';
 	}
@@ -30,6 +30,8 @@ foreach ( array( 'settings-schema', 'settings-store', 'authors', 'authors-slugs'
 
 chk( 'admin-authors API exists', function_exists( function: 'jpkcom_harden_trim_render_authors_extras' ) && function_exists( function: 'jpkcom_harden_trim_authors_warnings' ) );
 chk( 'user table API exists', function_exists( function: 'jpkcom_harden_trim_render_authors_users' ) && function_exists( function: 'jpkcom_harden_trim_handle_authors_users' ) );
+
+chk( 'the admin screens use the shared placeholder query (no second local placeholder helper)', ! function_exists( function: 'jpkcom_harden_trim_authors_placeholder_users' ) && function_exists( function: 'jpkcom_harden_trim_placeholders' ) );
 
 if ( ! function_exists( function: 'jpkcom_harden_trim_render_authors_extras' ) ) {
 	summary();

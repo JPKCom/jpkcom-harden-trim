@@ -64,6 +64,8 @@ function jht_reset_users(): void {
 	$GLOBALS['jht_site_transients'] = array();
 	$GLOBALS['jht_network']         = array( 'sitewide' => array(), 'sites' => array() );
 	$GLOBALS['jht_deleted_users']   = array();
+	$GLOBALS['jht_wpmu_deleted']    = array();
+	$GLOBALS['jht_wpdb_updates']    = array();
 	$GLOBALS['jht_cleaned_users']   = array();
 	$GLOBALS['jht_next_user_id']    = 100;
 	$GLOBALS['jht_blog_stack']      = array();
@@ -112,9 +114,9 @@ function jht_add_user( array $row ): int {
  *
  * @return string
  */
-function jht_blog_prefix(): string {
+function jht_blog_prefix( ?int $blog_id = null ): string {
 	// Core: the bare base prefix on a single site and for blog 1, wp_{id}_ for other blogs (class-wpdb.php).
-	$blog = (int) ( $GLOBALS['jht_state']['blog_id'] ?? 1 );
+	$blog = $blog_id ?? (int) ( $GLOBALS['jht_state']['blog_id'] ?? 1 );
 	return $blog > 1 ? 'wp_' . $blog . '_' : 'wp_';
 }
 
@@ -288,10 +290,33 @@ if ( ! class_exists( class: 'WP_User_Query' ) ) {
 }
 
 if ( ! class_exists( class: 'JhtWpdbPrefix' ) ) {
-	/** Minimal $wpdb: the per-site prefix only. */
+	/** Minimal $wpdb: the per-site prefix and the users table update. */
 	class JhtWpdbPrefix {
-		public function get_blog_prefix(): string {
-			return jht_blog_prefix();
+		public string $users = 'wp_users';
+
+		public function get_blog_prefix( ?int $blog_id = null ): string {
+			return jht_blog_prefix( $blog_id );
+		}
+
+		/**
+		 * Update rows of the users table (the only table the stub knows).
+		 *
+		 * @param string              $table Table name.
+		 * @param array<string,mixed> $data  Columns.
+		 * @param array<string,mixed> $where Match, by ID.
+		 * @return int|false Rows changed.
+		 */
+		public function update( string $table, array $data, array $where ): int|false {
+			$GLOBALS['jht_wpdb_updates'][] = array( $table, $data, $where );
+			$id                            = (int) ( $where['ID'] ?? 0 );
+
+			if ( $table !== $this->users || ! isset( $GLOBALS['jht_users'][ $id ] ) ) {
+				return 0;
+			}
+
+			$GLOBALS['jht_users'][ $id ] = array_merge( $GLOBALS['jht_users'][ $id ], $data );
+
+			return 1;
 		}
 	}
 }
@@ -555,6 +580,7 @@ if ( ! function_exists( function: 'wp_delete_user' ) ) {
 
 if ( ! function_exists( function: 'wpmu_delete_user' ) ) {
 	function wpmu_delete_user( int $id ): bool {
+		$GLOBALS['jht_wpmu_deleted'][] = $id;
 		return wp_delete_user( $id );
 	}
 }
@@ -566,6 +592,12 @@ if ( ! function_exists( function: 'clean_user_cache' ) ) {
 }
 
 // Sanitising.
+
+if ( ! function_exists( function: 'sanitize_textarea_field' ) ) {
+	function sanitize_textarea_field( $str ): string {
+		return trim( string: strip_tags( string: (string) $str ) );
+	}
+}
 
 if ( ! function_exists( function: 'sanitize_title' ) ) {
 	function sanitize_title( $title ): string {

@@ -152,30 +152,6 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_authors_users_per_page' ) 
 
 }
 
-if ( ! function_exists( function: 'jpkcom_harden_trim_authors_placeholder_users' ) ) {
-
-	/**
-	 * The placeholder accounts, by the marker meta; on multisite network-wide.
-	 *
-	 * @since 1.3.0
-	 *
-	 * @return list<WP_User>
-	 */
-	function jpkcom_harden_trim_authors_placeholder_users(): array {
-		$args = array(
-			'meta_key'   => 'jpkcom_harden_trim_placeholder', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-			'meta_value' => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-		);
-
-		if ( is_multisite() ) {
-			$args['blog_id'] = 0;
-		}
-
-		return array_values( array: array_filter( array: get_users( $args ), callback: static fn( mixed $user ): bool => $user instanceof WP_User ) );
-	}
-
-}
-
 if ( ! function_exists( function: 'jpkcom_harden_trim_render_authors_users' ) ) {
 
 	/**
@@ -198,7 +174,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_authors_users' ) ) 
 
 		jpkcom_harden_trim_render_slug_bulk();
 
-		$placeholders = jpkcom_harden_trim_authors_placeholder_users();
+		$placeholders = jpkcom_harden_trim_placeholders();
 		$exclude      = array_map( static fn( WP_User $user ): int => (int) $user->ID, $placeholders );
 		$base         = array(
 			'capability' => 'edit_posts',
@@ -492,17 +468,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_revealing_slug_ids' ) ) {
 		}
 
 		// One meta query for every placeholder of the network, not one read per revealing user.
-		$placeholders = array_map(
-			'intval',
-			get_users(
-				array(
-					'blog_id'    => 0,
-					'fields'     => 'ids',
-					'meta_key'   => 'jpkcom_harden_trim_placeholder',
-					'meta_value' => '1',
-				)
-			)
-		);
+		$placeholders = jpkcom_harden_trim_placeholder_ids();
 
 		return array_values( array_diff( $ids, $placeholders ) );
 	}

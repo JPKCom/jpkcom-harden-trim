@@ -124,7 +124,8 @@ add_action( 'plugins_loaded', static function (): void {
 	// features.php holds the helpers the feature modules share, so it comes
 	// first; glob() alone would sort "features-*.php" before it ('-' < '.').
 	// authors.php (shared author-protection helpers) follows it and must load on
-	// every request, not only in wp-admin; authors-slugs.php (slug rules and policy) right after it.
+	// every request, not only in wp-admin; authors-slugs.php (slug rules and policy) right after it,
+	// then authors-placeholders.php (placeholder accounts and their login guards).
 	$modules = array(
 		'includes/settings-schema.php',
 		'includes/settings-store.php',
@@ -133,6 +134,7 @@ add_action( 'plugins_loaded', static function (): void {
 		'includes/features.php',
 		'includes/authors.php',
 		'includes/authors-slugs.php',
+		'includes/authors-placeholders.php',
 	);
 
 	$feature_files = glob( JPKCOM_HARDEN_TRIM_PATH . 'includes/features-*.php' ) ?: array();
@@ -161,6 +163,13 @@ add_action( 'plugins_loaded', static function (): void {
 		if ( file_exists( $file ) ) {
 			require_once $file;
 		}
+	}
+
+	// The placeholder login guards act whatever the kill switch says: they decide only by the
+	// global marker meta, and a placeholder must stay unusable for authentication on every
+	// request. Registered here, after the modules and before the kill switch is honoured.
+	if ( function_exists( 'jpkcom_harden_trim_register_placeholder_guards' ) ) {
+		jpkcom_harden_trim_register_placeholder_guards();
 	}
 
 	// Kill switch, parsed like every boolean constant ('false' / 'off' do not kill).

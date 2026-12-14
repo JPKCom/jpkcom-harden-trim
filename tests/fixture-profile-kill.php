@@ -18,7 +18,7 @@ require_once __DIR__ . '/stubs-users.php';
 define( 'JPKCOM_HARDEN_TRIM_FILE', dirname( path: __DIR__ ) . '/jpkcom-harden-trim.php' );
 define( 'JPKCOM_HARDEN_TRIM_DISABLE_ALL', true );
 
-foreach ( array( 'settings-schema', 'settings-store', 'authors', 'authors-slugs', 'features-authors', 'admin-page', 'admin-authors', 'admin-profile' ) as $jht_module ) {
+foreach ( array( 'settings-schema', 'settings-store', 'authors', 'authors-slugs', 'features-authors', 'authors-placeholders', 'admin-page', 'admin-authors', 'admin-profile' ) as $jht_module ) {
 	require_once dirname( path: __DIR__ ) . '/includes/' . $jht_module . '.php';
 }
 
