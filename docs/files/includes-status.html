@@ -316,7 +316,7 @@ that the answer is false, as it is for the feature code.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/status.php"><a href="files/includes-status.html"><abbr title="includes/status.php">status.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">107</span>
+    <span class="phpdocumentor-element-found-in__line">112</span>
 
     </aside>
 
@@ -340,8 +340,13 @@ defined before the plugin loaded decides instead of the plugin),
 request, and if not, why: <code class="prettyprint">kill_switch</code>, <code class="prettyprint">core_constant</code> (also a core
 constant another plugin defined before this one could),
 <code class="prettyprint">block_theme</code> (not available with a block theme), <code class="prettyprint">plain_permalinks</code>
-(the author-enumeration block needs pretty permalinks), <code class="prettyprint">unused</code> (a
-role list nothing reads right now) or <code class="prettyprint">off</code>.
+(the author-enumeration block needs pretty permalinks), <code class="prettyprint">unsupported</code>
+(WordPress has no such feature yet: random content redirects before
+7.2), <code class="prettyprint">activitypub</code> (the authors feature is paused because ActivityPub
+was found), <code class="prettyprint">unused</code> (a role list or switch nothing reads right now),
+<code class="prettyprint">main_site</code> (on a sub-site the slug policy comes from the main site),
+<code class="prettyprint">network</code> (slug protection needs the plugin to be network-active) or
+<code class="prettyprint">off</code>.
 Role-scoped features (<code class="prettyprint">role_scoped</code>) still skip users holding an
 exempt role; that is decided per user and is not reflected in <code class="prettyprint">acts</code>.</li>
 </ul>
@@ -379,7 +384,7 @@ exempt role; that is decided per user and is not reflected in <code class="prett
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/status.php"><a href="files/includes-status.html"><abbr title="includes/status.php">status.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">211</span>
+    <span class="phpdocumentor-element-found-in__line">246</span>
 
     </aside>
 
@@ -466,7 +471,7 @@ plugin's own definition equals the setting.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/status.php"><a href="files/includes-status.html"><abbr title="includes/status.php">status.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">238</span>
+    <span class="phpdocumentor-element-found-in__line">273</span>
 
     </aside>
 

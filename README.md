@@ -3,7 +3,7 @@
 **Plugin Name:** JPKCom Harden & Trim  
 **Plugin URI:** https://github.com/JPKCom/jpkcom-harden-trim  
 **Description:** Secure, private & lean WordPress: hardening, privacy and performance tweaks with safe defaults.  
-**Version:** 1.2.1  
+**Version:** 1.3.0  
 **Author:** Jean Pierre Kolb <jpk@jpkc.com>  
 **Author URI:** https://www.jpkc.com  
 **Contributors:** JPKCom  
@@ -11,7 +11,7 @@
 **Requires at least:** 7.1  
 **Tested up to:** 7.2  
 **Requires PHP:** 8.3  
-**Stable tag:** 1.2.1  
+**Stable tag:** 1.3.0  
 **License:** GPL-2.0-or-later  
 **License URI:** https://www.gnu.org/licenses/gpl-2.0.html  
 **Text Domain:** jpkcom-harden-trim  
@@ -38,11 +38,18 @@ to the switch. The defaults only remove things nobody sees (generator tags,
 fingerprint headers, an emoji script, user enumeration paths) and add headers
 that match what browsers already do.
 
-**One deliberate exception: XML-RPC.** The XML-RPC switch is **on** by default
-and in every preset, so `xmlrpc.php` is refused on every site that runs this
-plugin unless you switch it off. Jetpack, the WordPress mobile apps and incoming
-pingbacks stop working while it is on; see the Security table and the changelog
-of 1.1.0.
+**Two deliberate exceptions: XML-RPC and random content redirects.** The XML-RPC
+switch is **on** by default and in every preset, so `xmlrpc.php` is refused on
+every site that runs this plugin unless you switch it off. Jetpack, the WordPress
+mobile apps and incoming pingbacks stop working while it is on; see the Security
+table and the changelog of 1.1.0. The switch for the random content redirects
+WordPress 7.2 added (`/random/`, `?random`) is on by default and in every preset
+as well; nothing in WordPress itself links to them.
+
+The five **Authors** switches (author archives, slugs, byline placeholders)
+ship off, no preset ever turns them on, and neither activation nor an update
+writes a slug, creates a user or changes any author page. They are not meant
+for sites that federate their content; see "Authors" below.
 
 Three presets on the settings page (Harmless, Recommended, Strict) apply a
 whole set of switches at once. A preset only assigns the keys it manages, never
@@ -88,7 +95,7 @@ would pretend to do something.
 
 | Setting | Default | Constant | What it does |
 |---|---|---|---|
-| Block author enumeration | on | `JPKCOM_HARDEN_TRIM_BLOCK_AUTHOR_ENUM` | Logged-out `?author=N` requests get a 404 instead of core's redirect to `/author/<nicename>/`. Only with pretty permalinks. A request passes only when the ActivityPub plugin itself answers it with the actor document: ActivityPub classifies it as an ActivityPub request (its own content negotiation, not a header match), `author` is the only query argument (of the URL WordPress rebuilds from the `Host` header, as ActivityPub reads it), the user is an ActivityPub actor and the request is no feed, trackback, robots.txt, favicon or sitemap request (ActivityPub never answers those; `/feed/?author=N` would otherwise serve the author's feed). So federation keeps resolving author actors, while every other probe, whatever its `Accept` header, gets the 404 from this plugin. One limit: ActivityPub reads `author=N` from the URL itself, so an ActivityStreams request with extra arguments (`?author=1&x=1`) still gets the actor document from ActivityPub, the same document it publishes over its REST API, and never for a user who is not an actor. If ActivityPub still falls back to the theme page (an unsigned request under Authorized Fetch), that page becomes the 404 too. Without ActivityPub, or with a version whose functions are missing, nothing passes. The filter `jpkcom_harden_trim_author_enum_exempt` can override the decision per request. |
+| Block author enumeration | on | `JPKCOM_HARDEN_TRIM_BLOCK_AUTHOR_ENUM` | Logged-out `?author=N` requests get a 404 instead of core's redirect to `/author/<nicename>/`. Only with pretty permalinks. A request passes only when the ActivityPub plugin itself answers it with the actor document: ActivityPub classifies it as an ActivityPub request (its own content negotiation, not a header match), `author` is the only query argument (of the URL WordPress rebuilds from the `Host` header, as ActivityPub reads it), the user is an ActivityPub actor and the request is no feed, trackback, robots.txt, favicon or sitemap request (ActivityPub never answers those; `/feed/?author=N` would otherwise serve the author's feed). So federation keeps resolving author actors, while every other probe, whatever its `Accept` header, gets the 404 from this plugin. One limit: ActivityPub reads `author=N` from the URL itself, so an ActivityStreams request with extra arguments (`?author=1&x=1`) still gets the actor document from ActivityPub, the same document it publishes over its REST API, and never for a user who is not an actor. If ActivityPub still falls back to the theme page (an unsigned request under Authorized Fetch), that page becomes the 404 too. Without ActivityPub, or with a version whose functions are missing, nothing passes. The filter `jpkcom_harden_trim_author_enum_exempt` can override the decision per request. Rank Math's headless REST route `rankmath/v1/getHead?url=` (when "Headless CMS Support" is switched on in Rank Math) builds a page's head without the theme request this check runs in, so the same rule is applied inside it: `author=N` passed to the route answers as for a nonexistent author URL. There is no ActivityPub exemption and no filter call on that route, because ActivityPub never answers it. |
 | Hide REST users | on | `JPKCOM_HARDEN_TRIM_HIDE_REST_USERS` | `/wp/v2/users` answers 401 for unauthenticated requests. Cookie and application-password authentication still work. |
 | oEmbed author | on | `JPKCOM_HARDEN_TRIM_OEMBED_AUTHOR` | oEmbed responses name the site instead of the author. |
 | Sitemap users | on | `JPKCOM_HARDEN_TRIM_SITEMAP_USERS` | Removes the users provider from core sitemaps. |
@@ -105,6 +112,194 @@ sends to third parties and exposes about its users. They do not replace a
 privacy policy, a consent tool, a data processing agreement or legal advice.
 The embed switch in particular is no consent solution.
 
+### Authors
+
+Out of the box WordPress publishes every author's **login** in the author URL
+(`/author/<login>/`), and display name and nickname often equal it too. A login
+is half of a credential. This section lets you decide who has a public author
+page, which URL slug it uses, and optionally whose name appears on content at
+all. Everything is **off by default**, global (the role exemption does not
+apply), never part of a preset, and untouched by activation or an update.
+
+**Not for sites that federate.** Sites that publish their content to the
+Fediverse, for example with the ActivityPub plugin, are not the target group of
+this section, and it must not have side effects on them. While ActivityPub is
+active on the site (on multisite: on any site of the network) the whole section
+is paused: none of the five switches registers a hook, no slug is written, no
+placeholder can be created or edited. Only the login lock of existing
+placeholder accounts stays. See the FAQ entry "Is this for ActivityPub sites?".
+
+| Setting | Default | Constant | What it does |
+|---|---|---|---|
+| Author archives | `core` (`core`, `restricted`) | `JPKCOM_HARDEN_TRIM_AUTHOR_ARCHIVES` | `core` leaves WordPress alone. `restricted` makes an archive public only for users whose role is in the list below, or whose per-user override says *public*. Every other author archive answers 404, for anonymous and logged-in visitors alike; only the user themself and administrators (`manage_options` on this site) can still open it. The 404 covers `/author/<slug>/` (with paging, `/feed/` and `/embed/`), `?author_name=`, `?author=N`, `/random/author/<slug>/`, and any other request that is limited to a hidden author, under any permalink structure. The 404 page names nobody, also in the head an SEO plugin writes: Rank Math's title, Open Graph, Twitter and JSON-LD are those of a nonexistent URL. Yoast SEO's public REST route `yoast/v1/get_head?url=` answers a hidden author's archive URL with its own 404, as for a URL that does not exist, and so does Rank Math's headless route `rankmath/v1/getHead?url=` (when "Headless CMS Support" is switched on in Rank Math), for every spelling of the URL WordPress understands, also `?author=N` or `?author_name=` passed to the route itself. Yoast's REST fields `yoast_head` and `yoast_head_json` of a hidden author in `/wp/v2/users` (and in an embedded post author) are `null`, as Yoast answers for a user it has no head for; the rest of the user data is WordPress's. All of this uses the archive's audience: the author themself and administrators still get the real answer. Yoast's REST user fields also stay for logged-in users who can edit posts (editors, authors, contributors), the same audience the byline placeholders leave alone over REST: WordPress's own user data in the same response already shows them the name and the archive URL. Hidden authors also leave the core users sitemap, the Rank Math and Yoast author sitemaps and `wp_list_authors()`, and the "posts by" link of the author template tag and of the Post Author, Post Author Name and Avatar blocks loses its anchor (the name stays). The URL returned by `get_author_posts_url()` is not changed, so a theme that prints it itself links to a 404. SEO plugins print it too: Yoast SEO's schema of a post by a hidden author (the `Person` url, also in the post's own REST `yoast_head` and `yoast_head_json`) keeps the author's name and that URL, unless Yoast's author archives are switched off. Global. |
+| Roles with a public archive | none | `JPKCOM_HARDEN_TRIM_AUTHOR_ARCHIVE_ROLES` | Read only in `restricted` mode. **An empty list acts**: every archive without a *public* override answers 404, and the settings page warns about it. On multisite a super admin counts as `administrator`. |
+| Author URL slugs | `core` (`core`, `protected`) | `JPKCOM_HARDEN_TRIM_AUTHOR_SLUGS` | `protected` keeps the login out of author URLs and keeps it out when users are created, edited, imported or changed over REST, WP-CLI or by other plugins. See "Author URL slugs" below. **This rewrites stored data and switching it off does not restore the old slugs.** Old author URLs answer 404 afterwards. Global. |
+| Let users change their own slug | off | `JPKCOM_HARDEN_TRIM_AUTHOR_SLUG_SELF_SERVICE` | Read only with protected slugs. Users may change their own slug on their profile within the same rules. Single site only; on multisite only super admins change slugs. Residual risk: see "Why was my author URL refused?" in the FAQ. Global. |
+| Byline placeholders | off | `JPKCOM_HARDEN_TRIM_BYLINE_PLACEHOLDERS` | Placeholder accounts can be created and users can be shown on the public site as one of them. See "Byline placeholders" below. Global. |
+
+**Per-user archive override.** In `restricted` mode every user of this site who
+can edit posts gets an override in the user table below the Authors section:
+*by role*, *public* or *hidden*. It is stored per site and is not part of the
+export. Rules that are not a policy but part of the byline promise also apply
+in `core` mode while byline placeholders are on: a user who is shown as a
+placeholder has a hidden archive, and a placeholder has a public archive only
+when its author page is switched on.
+
+#### Author URL slugs
+
+In `protected` mode every write path is checked, not only the form: the REST
+API (`/wp/v2/users`, `/wp/v2/users/<id>`, `/wp/v2/users/me`, answered with a
+400 that names the rule), WP-CLI, `wp_update_user()` of other plugins and
+imports. A save that does not change the slug is never touched.
+
+A slug other than a random one must:
+
+- be 3 to 50 characters of lower-case letters and digits with single hyphens
+  between them, and not consist of digits only;
+- not be another user's slug (core would append `-2`);
+- not equal any user's login. The check compares the candidate with the logins
+  case-insensitively and once more with every hyphen read as a dot, so
+  `john-doe` is refused for the login `john.doe`. **It does not cover** a login
+  that mixes separators (`john_doe.x`), an e-mail address used as login, or any
+  other login that only becomes the slug after more than that normalisation;
+- not contain the user's own login (once it has 3 characters) as a whole word
+  or run of words between hyphens (`anna-schmidt` is refused for the login
+  `anna`, `joanna` is not). Other users' logins are checked for equality only;
+- not be the author base, `feed`, `page`, `embed`, `admin`, `random` or the
+  site's `random` base. The random base is translated per site language
+  (`zufall` in German), so on a multisite network a slug that is free on one
+  site can be the reserved word of another site; slugs are network-wide, the
+  reserved list is not.
+
+A new user gets a random slug (a letter and 11 characters) at creation, unless
+the creator supplied a slug that passes the rules. This is the only automatic
+write, and it happens only after an administrator switched on `protected`.
+
+The profile screen gets an **Author URL** field (keep, new random URL, build
+from first and last name, custom) for users who may change it, and warns when
+the display name or nickname still equals the login. The settings page shows
+how many users have a slug that reveals the login and offers one confirmed
+bulk action that gives each of them a random one. Both write through
+`wp_update_user()`. The profile field is saved when the profile form posts,
+before WordPress validates the rest of the form; if WordPress then reports a
+different profile error, the new slug stays saved.
+
+REST user search: callers without `list_users` can search `user_login` by
+substring in core. With protected slugs that column is replaced by the user ID
+for them, so the search cannot be used to find logins. Switch on **Hide REST
+users** as well; without it the REST API still lists every author's slug and
+display name, and the settings page warns about it.
+
+**Consequences:** old author URLs answer 404 (no redirects, because a redirect
+would link the old slug, which is often the login, to the new one);
+`author-<old-slug>.php` templates and `is_author( 'old' )` stop matching; with
+`%author%` in the permalink structure post URLs change (they keep working, core
+rebuilds them from the new slug).
+
+**Multisite.** Users and slugs are network-wide, so the **main site's** values
+of the two slug switches (or a `wp-config.php` constant) decide for the whole
+network, and only while the plugin is network-active; otherwise protection is
+off, the status says `network` and the Authors section warns about it. On a
+sub-site both switches are shown disabled with the main site's value (saving
+there keeps the site's own stored value), and `wp harden-trim status` reports
+the reason `main_site`, which means "decided by the main site". There
+`wp harden-trim set` refuses both keys (use `--url` of the main site),
+`reset` leaves them as they are, and `get` and `import` say that the main
+site decides (for a key a constant sets, `get` prints the constant's value
+without that note: the constant decides). Under the kill
+switch a sub-site still cannot change them: they stay disabled and show the
+WordPress default (`core`, self-service off), because nothing acts then. Changing a slug
+needs a super admin there; self-service is not offered. A request on a site
+whose Authors switches are all off costs nothing extra (a site's own stored
+slug values do not count, because the main site's decide): the main site's values
+are read only when a user is saved or searched, and the network-wide
+ActivityPub check runs at most once an hour, in one request at a time
+(activating or deactivating ActivityPub updates it at once).
+
+#### Byline placeholders
+
+A placeholder is a user account that exists only to appear as a byline: it has
+a name, a slug, a bio and optionally a public author page, a random login
+(`jht-byline-…`), no e-mail address, no role and a password that can never
+match. **Display only**: `post_author` is never rewritten, and the editor,
+wp-admin, permissions, e-mails and revisions keep seeing the real author. On
+the public site, a user you map to a placeholder in the user table appears as
+that placeholder: in the loop and feeds, the author template tags and blocks,
+author links and feed links, avatars, oEmbed, `wp_list_authors()`, comment
+classes, the REST API (post `author` and its link, comment `author`, link,
+`author_url` and avatars, the users list and `?author=` queries) and in the
+output of Rank Math, Yoast SEO and The SEO Framework (JSON-LD, `<meta
+name="author">`, Open Graph and Twitter author tags, Slack data, replacement
+variables). The mapping is one placeholder per real user. A placeholder with an
+author page lists the posts of everyone mapped to it, is listed in
+`wp_list_authors()` and, while "Sitemap users" is switched off, gets its own
+`jhtbylines` sitemap in the core sitemap index.
+
+Where the rewrite applies: front-end requests for every visitor, including
+logged-in ones and an internal `rest_do_request()` during a page render; REST
+and `admin-ajax.php` requests unless the current user can `edit_posts`, so
+editors see the real authors in the block editor (the `edit` context is never
+rewritten); never wp-admin screens, WP-CLI or cron. The filter
+`jpkcom_harden_trim_byline_applies` has the final say.
+
+**Placeholder accounts can never log in, by any path, at any time.** The login
+lock is registered when the plugin file loads, decides by a marker on the
+account alone, and stays active while every Authors switch is off, while the
+section is paused and under the kill switch. It refuses password and e-mail
+login (with the answer WordPress gives for an unknown name), cookies and
+application passwords (creating one is refused too, also through WP-CLI;
+deleting one the account already holds still works),
+password reset, `wp_set_current_user()`, switching to
+the account (User Switching, super admins), editing or promoting it, setting a
+password or e-mail address on it, posts assigned to it (the stored author stays)
+and reassigning posts to it when deleting a user. After deactivation or on a
+network site where the plugin is not active the account still cannot log in by
+itself, but a super admin could set a password through core screens there.
+
+Who may manage placeholders: `manage_options` on a single site; on multisite
+only super admins, because the accounts are network-wide. Site administrators
+only map users and switch the per-site author page of a placeholder on or off.
+Creating or editing a placeholder, or switching its author page, on the
+settings page and in WP-CLI, needs "Byline placeholders" switched on and is
+refused under the kill switch; deleting one also works with the switch off and
+under the kill switch. A placeholder in use cannot be deleted. Saving the
+per-user table (archive override and mapping) is refused under the kill switch
+too, as `wp harden-trim archive set` and `byline set` are.
+
+**Limits, stated plainly.** The rewrite changes what the site prints, not what
+the database holds, so some leaks remain:
+
+- Code that reads `$post->post_author` and calls `get_userdata()` itself, and
+  theme templates that print `get_author_posts_url()` of the real author, are
+  not reached. `%author%` in the permalink structure puts the real slug into
+  post URLs; the settings page warns about it.
+- **On the front end `get_the_author_meta( 'user_email' )` and `…( 'login' )`
+  without an ID return the placeholder's values** (an empty string and its
+  internal login) after the loop has set up a mapped post. "Contact the
+  author" features of themes and plugins therefore do not work for mapped
+  authors.
+- The stored comment author name of a mapped user stays as it was written, also
+  in the REST `author_name` of comments. Everything else of the comment
+  (author ID, the author's website link on the front end and in REST, avatars,
+  CSS classes) is rewritten. So where a comment list, the Latest Comments block
+  or the REST comments show that stored name next to the placeholder's link and
+  avatar, the mapping is visible for every mapped user who comments. Accepted:
+  the name is what the commenter wrote.
+- Yoast SEO caches the sitemap XML: a newly hidden author stays in it until the
+  cache expires. Its schema aggregator cache and the dynamic-permalinks option
+  are documented leaks of the same kind.
+- The Yoast "site represents a person" identity is a public identity you chose
+  and is never rewritten: a mapped user who is also that person stays visible as
+  publisher and keeps the real `article:author` and `twitter:creator` on their
+  own posts.
+- For a mapped post the Open Graph and Twitter author tags are blanked. That
+  also removes the site-wide default author handle (Rank Math Facebook author
+  URLs and Twitter author names, The SEO Framework's Facebook author) for those
+  posts.
+- A theme that enriches Rank Math's `ProfilePage` node itself, by matching
+  `get_author_posts_url()`, can add real profile data back to the placeholder's
+  node.
+
 ### Security
 
 | Setting | Default | Constant | What it does |
@@ -117,6 +312,7 @@ The embed switch in particular is no consent solution.
 | `Permissions-Policy` | off | `JPKCOM_HARDEN_TRIM_HEADER_PERMISSIONS` | Sends `camera=(), microphone=(), geolocation=()`. |
 | `Strict-Transport-Security` | off | `JPKCOM_HARDEN_TRIM_HEADER_HSTS` | Sends `max-age=31536000` over HTTPS only, no subdomains, no preload. Browsers remember it; only switch it on when HTTPS works everywhere. |
 | REST JSONP | on | `JPKCOM_HARDEN_TRIM_REST_JSONP` | Turns off JSONP for the REST API. |
+| Disable random content redirects | **on** | `JPKCOM_HARDEN_TRIM_RANDOM_CONTENT` | WordPress 7.2 redirects `/random/` to a random published post (the path follows the site language: `/zufall/` in German), also in front of author, category, tag and post type archives (`/random/category/news/`), and the same for the `?random` parameter on any home or archive URL. Every such request is sent uncacheable, so page caches and CDNs never absorb it, and when the archive is small compared with the whole site WordPress reads all its posts in random order; the pool it caches for that needs a persistent object cache. This switch turns the feature off through WordPress's own `wp_enable_random_content_redirect` filter: the paths answer like any unknown URL, the parameter is ignored. The rewrite rules are regenerated once whenever the switch changes, also through a constant, a preset, the kill switch or deactivation. No effect before WordPress 7.2. Global. |
 | File editor | off | `JPKCOM_HARDEN_TRIM_FILE_EDIT` | Turns off the theme and plugin file editors. Locked when `DISALLOW_FILE_EDIT` is set in `wp-config.php`. |
 | Application passwords | `unchanged` (`unchanged`, `disabled`, `roles`) | `JPKCOM_HARDEN_TRIM_APP_PASSWORDS` | `disabled` turns them off; `roles` limits them to the roles below. MCP and Abilities clients, the mobile app and other integrations stop working without them. |
 | Application password roles | none | `JPKCOM_HARDEN_TRIM_APP_PASSWORD_ROLES` | Roles that may use application passwords when the setting above is `roles`. With no role selected nobody can use them, administrators included; the settings page warns about it. On multisite a super admin counts as `administrator` on every site. |
@@ -150,18 +346,19 @@ settings page marks each switch accordingly. The filter
 
 | Preset | Content |
 |---|---|
-| Harmless | The defaults above (including XML-RPC refused). |
+| Harmless | The defaults above (including XML-RPC and random content redirects refused). |
 | Recommended | Harmless plus optimized heartbeat, `X-Frame-Options`, no dashboard events widget, embed privacy, file editor off, 20 revisions. |
 | Strict | Recommended plus hashed asset versions, no post embeds, no comment reply script, no dashicons, local avatars, anonymised comment IPs, no remote editor content, no core AI, `Permissions-Policy`, 5 revisions, 2 minute autosave. |
 
-XML-RPC is refused in every preset (Harmless, Recommended and Strict all list it
-as on), so applying a preset never reopens it. The flip side: applying a preset
-switches it **on** again, also on a site where you had turned it off (for
-example for Jetpack). A `wp-config.php` constant keeps it off regardless.
+XML-RPC and the random content redirects are refused in every preset (Harmless,
+Recommended and Strict all list both switches as on), so applying a preset never
+reopens them. The flip side: applying a preset switches them **on** again, also
+on a site where you had turned one off (for example XML-RPC for Jetpack). A
+`wp-config.php` constant keeps a switch off regardless.
 
 Never touched by any preset: disabling comments, block library CSS, global
-styles, HSTS, feed link removal, application password settings and the role
-lists. Every other switch gets the preset's value or its default, so a preset
+styles, HSTS, feed link removal, application password settings, the role
+lists and the five Authors switches. Every other switch gets the preset's value or its default, so a preset
 never switches heartbeat off or removes asset versions, but it does reset a
 disabled heartbeat or removed asset versions. Applying a preset asks for
 confirmation and lists the keys that changed.
@@ -187,8 +384,9 @@ a value that is no boolean is ignored and named on the settings page.
 `wp harden-trim` reads and changes the settings through the same validation as
 the settings page. A value it cannot store as given (invalid, locked by a
 constant, a role that does not exist on the site, a switch the settings page
-does not offer with the active block theme) is an error, and nothing is
-written. On multisite, pick the site with `--url`.
+does not offer with the active block theme, and on a multisite sub-site the
+two author URL slug switches, which the main site decides) is an error, and
+nothing is written. On multisite, pick the site with `--url`.
 
 | Command | What it does |
 |---|---|
@@ -200,6 +398,30 @@ written. On multisite, pick the site with `--url`.
 | `wp harden-trim export` / `import <file>` | The same JSON document as the settings page; `import -` reads standard input |
 
 `set`, `reset`, `preset` and `import` accept `--dry-run`.
+
+The Authors data has four command groups of its own. They call the settings
+page's and the profile field's own functions, resolve a `<user>` the way
+WP-CLI's user commands do (a number is an ID only, otherwise e-mail or login),
+and print English only.
+
+| Command | What it does |
+|---|---|
+| `wp harden-trim placeholder list` / `create --display-name=<n> [--slug] [--bio] [--author-page]` / `update <id> …` / `delete <id> [--yes]` | List placeholders (ID, name, slug, author page of this site, mapped users), create, edit or delete one. A random slug is drawn when none is given; `delete` is refused while any site still maps a user to it |
+| `wp harden-trim byline get <user>` / `set <user> <placeholder-id\|self>` | The per-site mapping of a user. `set` needs `byline_placeholders` on; on multisite the placeholder joins the site (empty role) |
+| `wp harden-trim archive get <user>` / `set <user> <role\|public\|hidden>` | The per-site archive override and whether the archive is public now. `set` needs `author_archives` set to `restricted` |
+| `wp harden-trim slug get <user>` / `set <user> (<slug>\|--random\|--from-name)` / `audit` / `protect-all [--yes]` | A user's slug and whether it reveals the login; change it under the slug rules; list or fix every user whose slug reveals the login. These need `author_slugs` set to `protected` |
+
+A command that writes refuses and writes nothing while ActivityPub is found,
+while the kill switch is on, and while the switch that governs it is off; the
+message names the switch. Reads (`list`, `get`, `audit`) always work, and
+`placeholder delete` is a clean-up that follows the ActivityPub pause only.
+Slugs are network-wide, so on multisite `slug set` runs only on the main site
+(`--url`), the slug commands need the plugin to be network-active, and
+`placeholder delete` is refused while any site maps users to the placeholder.
+`slug protect-all` is a network-wide operation and runs from any site. The CLI has no
+current user, so capability checks do not apply. Where the settings page and
+the profile field give a user without `list_users` one generic message for a
+refused slug, the CLI names the exact rule.
 
 ### Abilities API (MCP and AI clients)
 
@@ -224,6 +446,12 @@ in every language, as in every JPKCom plugin's abilities.
 - `jpkcom_harden_trim_author_enum_exempt` (bool, query vars, Accept header,
   REQUEST_URI, requested URL as core rebuilds it) lets
   an anonymous `?author=N` request through.
+- `jpkcom_harden_trim_authors_paused` (bool) changes whether the Authors
+  section is paused; the default is "ActivityPub found".
+- `jpkcom_harden_trim_author_archive_public` (bool, `WP_User`) has the final say
+  on whether an author archive is public.
+- `jpkcom_harden_trim_byline_applies` (bool) has the final say on whether the
+  byline rewrite applies to the current request.
 
 ### Privacy of the plugin itself
 
@@ -307,6 +535,47 @@ later. On WordPress 7.2 the same goes for reactions to Notes: JPKCom Disable
 Comments before 1.0.14 refuses them even with this switch; update it to 1.0.14. Hiding the login URL stays with JPKCom Hide Login; this plugin does not
 duplicate it.
 
+### Is this for ActivityPub sites?
+
+No. The Authors section is not meant for sites that federate their content,
+for example with the ActivityPub plugin; those sites are not its target group,
+and the feature must not affect the Fediverse or the people who run such a
+site. So it steps aside by itself: while ActivityPub is active on the site (on
+multisite: on any site of the network, because users and slugs are network-wide
+and a slug change on one site would rename actors on another) none of the five
+Authors switches registers a hook, no slug is written and no placeholder can
+be created or edited. The settings page says that the section is paused, and
+`wp harden-trim status` and the ability report the reason `activitypub`. Only
+the login lock of placeholder accounts that already exist stays active, because
+it only protects accounts. If you run such a site, do without this feature. The
+other switches of this plugin keep working as before; "Block author
+enumeration" still lets ActivityPub answer actor requests.
+
+### Can a placeholder account log in?
+
+No, by no path, while the plugin runs: not with a password or e-mail address,
+not with a cookie or an application password, not by password reset, not
+through User Switching, and not under the kill switch or with every Authors
+switch off. After deactivation, or on a network site where the plugin is not
+active, the account still cannot log in by itself, but a super admin could set
+a password through core screens there. See "Byline placeholders" in the
+description for the list and this limit.
+
+### Why was my author URL refused?
+
+The rules are listed under "Author URL slugs" in the description. A user who
+can list users (on multisite: a super admin) sees the exact rule. Everybody
+else, in the profile and over REST, gets one message, "This author URL is not
+available.", for the three rules that would otherwise answer a question about
+other accounts: the URL is another user's, it equals a login, or it contains
+your own login. A login guess therefore looks like a public slug already in
+use. The residual: with "Let users change their own slug" on, a user can still
+try exact candidates, and one that is "not available" although no author page
+uses it is probably a login (or the slug of a hidden author). Without the
+switch only administrators change slugs, so this needs no precaution; switch
+"Let users change their own slug" off if your users must not be able to probe
+candidates at all.
+
 ### Does it make my site GDPR compliant?
 
 No. See the note in the description.
@@ -314,10 +583,29 @@ No. See the note in the description.
 ### What happens when I uninstall it?
 
 Deleting the plugin removes its settings option and its cached data (on
-multisite, from every site). Deactivating keeps them.
+multisite, from every site), the per-user archive, byline and author-page
+options of every site, the placeholder marker and the ActivityPub detection
+cache. Placeholder accounts are deleted too, but only those that own no post of
+any type or status on any site; a placeholder that does own one is kept and
+nothing is reassigned. **Author slugs that were rewritten stay as they are**:
+that change is irreversible. Deactivating keeps the settings; it only hands the
+rewrite rules back to WordPress, so `/random/` works again on WordPress 7.2.
 
 
 ## Changelog
+
+### 1.3.0
+* Added: **Authors** section (Settings → Harden & Trim), entirely opt-in: nothing changes on activation or update, no preset touches it, and it is paused while the ActivityPub plugin is active (such sites are not its target group). Five new switches, each also settable by constant: `author_archives` and `author_archive_roles`, `author_slugs`, `author_slug_self_service` and `byline_placeholders`
+* Added: author archive visibility. In `restricted` mode an archive is public only for the selected roles or a per-user override; every other author URL (`/author/<slug>/`, `?author_name=`, `?author=N`, `/random/author/<slug>/`, feeds, paging, embeds) answers 404, except for the user themself and administrators. Hidden authors leave the users sitemap, the Rank Math and Yoast author sitemaps, `wp_list_authors()` and the author links of the author template tag and blocks. The 404 names nobody, also in Rank Math's head, in Rank Math's headless `rankmath/v1/getHead` REST route and in Yoast SEO's public `yoast/v1/get_head` REST route; Yoast's `yoast_head` and `yoast_head_json` fields of a hidden author in the REST users route are `null` (not for users who can edit posts)
+* Added: author URL slug protection. Slugs may not be, or contain, a login. The rules are enforced on the REST API, in WP-CLI and for every other code path that saves a user; new users get a random slug; the profile gets an "Author URL" field (self-service optional); a confirmed bulk action fixes existing users. Rewritten slugs are not restored when the switch is turned off. Closes the REST user search that found logins by substring. On multisite the main site's values decide, and only while the plugin is network-active; a sub-site shows them disabled, also under the kill switch, and its own stored values cost no extra work per request. There `wp harden-trim set` refuses both switches (use `--url` of the main site) and `reset` skips them, as the settings page keeps them; `get` and `import` warn that the main site decides (`get` not for a key a constant sets: the constant decides)
+* Added: byline placeholders. Accounts that can never log in appear on the public site instead of mapped real authors: in the loop, feeds, author links, avatars, oEmbed, REST, `wp_list_authors()` and in Rank Math, Yoast SEO and The SEO Framework output. Display only; the stored author, wp-admin and the editor are untouched. Documented limits are listed in the description
+* Fixed: Rank Math's headless `rankmath/v1/getHead` REST route no longer maps an author ID to the author's name and archive URL: "Block author enumeration" now also answers `author=N` passed to that route as for a nonexistent author, as on the front end
+* Added: the login lock of placeholder accounts (no password, e-mail, cookie, application password, reset, user switching, post ownership or reassignment), always on, also with every switch off and under the kill switch. An application password a placeholder already holds can still be deleted. Under the kill switch the settings page and WP-CLI refuse to create or edit placeholders and to change the per-user archive override and mapping; deleting a placeholder stays possible
+* Added: WP-CLI `wp harden-trim placeholder|byline|archive|slug` for the placeholder accounts, the per-site mapping and archive override, and slug audit and repair. `wp harden-trim status` and the ability report the new reasons `activitypub`, `unused`, `main_site` (the main site decides) and `network`, and the new group `authors`
+* Added: uninstall removes the per-user options, the marker and placeholders that own no posts; rewritten slugs stay
+* Added: German translations of the new texts (`de_DE`, `de_DE_formal`)
+* Changed: **the random content redirects of WordPress 7.2 (`/random/`, in German `/zufall/`, and `?random`) are off on every site right after this update**, because the new "Disable random content redirects" switch is on by default and the stored settings of an earlier version do not contain it. To keep WordPress's feature, untick the switch in **Settings → Harden & Trim** or set `define( 'JPKCOM_HARDEN_TRIM_RANDOM_CONTENT', false );` in `wp-config.php`. Every preset keeps it on, so applying a preset also switches it on again
+* Added: "Disable random content redirects" switch (Security). Each such request bypasses page caches, and on a small archive of a large site without a persistent object cache it makes the database read every post of that archive in random order. The rewrite rules are regenerated once whenever the switch changes, and deactivating the plugin hands them back to WordPress. No effect before WordPress 7.2; `wp harden-trim status` and the ability report the reason `unsupported` there
 
 ### 1.2.1
 * Fixed: on WordPress 7.2, with *Disable comments* on, emoji reactions to block editor Notes did not work. WordPress 7.2 stores a reaction as a comment of type `reaction` on the same REST routes as notes; the switch answered every reaction request with its 404 and emptied WordPress's own reaction queries, so adding and removing a reaction failed, and when a note was trashed or deleted its reactions stayed behind (a deleted note's reaction was moved to the post). From WordPress 7.2 on reactions are treated like notes: requests for them reach WordPress, whose own permission checks decide. Every other request on the comment routes still gets the 404. JPKCom Disable Comments before 1.0.14 next to the switch still refuses them; update it to 1.0.14

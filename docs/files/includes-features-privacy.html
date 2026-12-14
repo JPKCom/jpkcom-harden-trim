@@ -217,6 +217,13 @@ ActivityPub&#039;s own document.</dd>
 <dd>`template_redirect` callback: answer author enumeration probes with a 404.</dd>
 
             <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_block_author_enum_head">jpkcom_harden_trim_block_author_enum_head()</a>
+    <span>
+                                &nbsp;: void    </span>
+</dt>
+<dd>`block_author_enum` inside Rank Math&#039;s headless head route: answer `author=N` with a 404.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
     <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_is_users_route">jpkcom_harden_trim_is_users_route()</a>
     <span>
                                 &nbsp;: bool    </span>
@@ -435,7 +442,7 @@ ActivityPub&#039;s own document.</dd>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">135</span>
+    <span class="phpdocumentor-element-found-in__line">141</span>
 
     </aside>
 
@@ -527,7 +534,7 @@ jpkcom_harden_trim_author_enum_exempt().</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">157</span>
+    <span class="phpdocumentor-element-found-in__line">163</span>
 
     </aside>
 
@@ -582,7 +589,7 @@ A non-string server value (no web SAPI sends one) gives '' as well.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">190</span>
+    <span class="phpdocumentor-element-found-in__line">196</span>
 
     </aside>
 
@@ -652,7 +659,7 @@ one WordPress ignores) lets that redirect through.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">249</span>
+    <span class="phpdocumentor-element-found-in__line">255</span>
 
     </aside>
 
@@ -753,7 +760,7 @@ answer is false: an unknown ActivityPub is not trusted to answer.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">305</span>
+    <span class="phpdocumentor-element-found-in__line">311</span>
 
     </aside>
 
@@ -848,7 +855,7 @@ gets the 404, because core would redirect it to /author/<nicename>/.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">346</span>
+    <span class="phpdocumentor-element-found-in__line">352</span>
 
     </aside>
 
@@ -918,7 +925,7 @@ the response into the 404 the probe would have got.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">391</span>
+    <span class="phpdocumentor-element-found-in__line">397</span>
 
     </aside>
 
@@ -957,6 +964,60 @@ redirect_canonical() sees is_404() and has nothing to guess from.</p>
     
 </article>
                     <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_block_author_enum_head">
+        jpkcom_harden_trim_block_author_enum_head()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_block_author_enum_head" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">453</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">`block_author_enum` inside Rank Math&#039;s headless head route: answer `author=N` with a 404.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_block_author_enum_head</span><span>(</span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">void</span></code>
+
+        <section class="phpdocumentor-description"><p><code class="prettyprint">GET rankmath/v1/getHead?url=</code> runs wp() but never <code class="prettyprint">template_redirect</code>
+(see jpkcom_harden_trim_rank_math_head_gate()); parse_request() reads an
+<code class="prettyprint">author</code> argument of the REST request from <code class="prettyprint">$_GET</code> (class-wp.php:331),
+so <code class="prettyprint">getHead?url=&lt;any URL with a path&gt;&amp;author=N</code> became that author's
+archive and Rank Math's head named them: the ID-to-name-and-slug mapping
+the front end answers with a 404. Called on <code class="prettyprint">pre_handle_404</code> inside that
+run, while jpkcom_harden_trim_block_author_enum() is registered. Same
+request rule (jpkcom_harden_trim_is_author_enum_request(): <code class="prettyprint">author</code> set,
+logged out, pretty permalinks, not admin), same 404. There is no
+exemption here, and the filter <code class="prettyprint">jpkcom_harden_trim_author_enum_exempt</code>
+is not asked: the exemption exists so that ActivityPub can answer with
+the actor document at <code class="prettyprint">template_include</code>, which this route never
+reaches.</p>
+</section>
+
+    
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_block_author_enum_head_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_block_author_enum_head_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.3.0</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+    
+</article>
+                    <article class="phpdocumentor-element -function - ">
     <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_is_users_route">
         jpkcom_harden_trim_is_users_route()
         <a href="namespaces/default.html#function_jpkcom_harden_trim_is_users_route" class="headerlink"><i class="fas fa-link"></i></a>
@@ -965,7 +1026,7 @@ redirect_canonical() sees is_404() and has nothing to guess from.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">446</span>
+    <span class="phpdocumentor-element-found-in__line">495</span>
 
     </aside>
 
@@ -1034,7 +1095,7 @@ not &quot;tighten&quot; this to <code class="prettyprint">\z</code>: that would 
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">468</span>
+    <span class="phpdocumentor-element-found-in__line">517</span>
 
     </aside>
 
@@ -1116,7 +1177,7 @@ kept; any other short-circuit result is replaced.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">498</span>
+    <span class="phpdocumentor-element-found-in__line">547</span>
 
     </aside>
 
@@ -1176,7 +1237,7 @@ kept; any other short-circuit result is replaced.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">522</span>
+    <span class="phpdocumentor-element-found-in__line">571</span>
 
     </aside>
 
@@ -1236,7 +1297,7 @@ kept; any other short-circuit result is replaced.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">541</span>
+    <span class="phpdocumentor-element-found-in__line">590</span>
 
     </aside>
 
@@ -1305,7 +1366,7 @@ kept; any other short-circuit result is replaced.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">559</span>
+    <span class="phpdocumentor-element-found-in__line">608</span>
 
     </aside>
 
@@ -1365,7 +1426,7 @@ kept; any other short-circuit result is replaced.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">584</span>
+    <span class="phpdocumentor-element-found-in__line">633</span>
 
     </aside>
 
@@ -1446,7 +1507,7 @@ it is not translated; translating here could load the text domain early.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">607</span>
+    <span class="phpdocumentor-element-found-in__line">656</span>
 
     </aside>
 
@@ -1488,7 +1549,7 @@ it is not translated; translating here could load the text domain early.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">625</span>
+    <span class="phpdocumentor-element-found-in__line">674</span>
 
     </aside>
 
@@ -1548,7 +1609,7 @@ it is not translated; translating here could load the text domain early.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">647</span>
+    <span class="phpdocumentor-element-found-in__line">696</span>
 
     </aside>
 
@@ -1611,7 +1672,7 @@ e-mail address. A URL another plugin already set is kept.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">675</span>
+    <span class="phpdocumentor-element-found-in__line">724</span>
 
     </aside>
 
@@ -1677,7 +1738,7 @@ anonymises its first valid address.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">725</span>
+    <span class="phpdocumentor-element-found-in__line">774</span>
 
     </aside>
 
@@ -1742,7 +1803,7 @@ unchanged when the current site does not anonymise.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">761</span>
+    <span class="phpdocumentor-element-found-in__line">810</span>
 
     </aside>
 
@@ -1849,7 +1910,7 @@ the site removed core's flood check.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">794</span>
+    <span class="phpdocumentor-element-found-in__line">843</span>
 
     </aside>
 
@@ -1909,7 +1970,7 @@ the site removed core's flood check.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">818</span>
+    <span class="phpdocumentor-element-found-in__line">867</span>
 
     </aside>
 
@@ -1975,7 +2036,7 @@ the parameter goes before a fragment.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">872</span>
+    <span class="phpdocumentor-element-found-in__line">921</span>
 
     </aside>
 
@@ -2038,7 +2099,7 @@ stay as they are. Idempotent.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">901</span>
+    <span class="phpdocumentor-element-found-in__line">950</span>
 
     </aside>
 
@@ -2098,7 +2159,7 @@ stay as they are. Idempotent.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">918</span>
+    <span class="phpdocumentor-element-found-in__line">967</span>
 
     </aside>
 
@@ -2167,7 +2228,7 @@ stay as they are. Idempotent.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">943</span>
+    <span class="phpdocumentor-element-found-in__line">992</span>
 
     </aside>
 
@@ -2248,7 +2309,7 @@ changed.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">980</span>
+    <span class="phpdocumentor-element-found-in__line">1029</span>
 
     </aside>
 
@@ -2308,7 +2369,7 @@ changed.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1005</span>
+    <span class="phpdocumentor-element-found-in__line">1054</span>
 
     </aside>
 
@@ -2374,6 +2435,7 @@ class-wp-font-library.php:96) and calling it is a fatal Error.</p>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_author_enum_guard_template">jpkcom_harden_trim_author_enum_guard_template()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_author_is_only_query_arg">jpkcom_harden_trim_author_is_only_query_arg()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_block_author_enum">jpkcom_harden_trim_block_author_enum()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_block_author_enum_head">jpkcom_harden_trim_block_author_enum_head()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_filter_avatar_data">jpkcom_harden_trim_filter_avatar_data()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_filter_browse_happy">jpkcom_harden_trim_filter_browse_happy()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_filter_comment_agent">jpkcom_harden_trim_filter_comment_agent()</a></li>

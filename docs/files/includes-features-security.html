@@ -111,8 +111,8 @@
             <p class="phpdocumentor-summary">Security features</p>
 
         
-            <section class="phpdocumentor-description"><p>Neutral login error, response headers, fingerprint headers, JSONP, file
-editor and application passwords. All of them
+            <section class="phpdocumentor-description"><p>Neutral login error, response headers, fingerprint headers, JSONP, random
+content redirects, file editor and application passwords. All of them
 are global: they act on anonymous requests, headers or constants, where no
 user context exists, so the exempt roles do not apply. Hook names were
 checked against the WordPress 7.1.3 source.</p>
@@ -220,6 +220,41 @@ checked against the WordPress 7.1.3 source.</p>
 </dt>
 <dd>`wp_is_application_passwords_available_for_user` callback for the `roles` mode.</dd>
 
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_disable_random_content">jpkcom_harden_trim_disable_random_content()</a>
+    <span>
+                                &nbsp;: bool    </span>
+</dt>
+<dd>`wp_enable_random_content_redirect` callback: no random content redirects.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_random_rules_option">jpkcom_harden_trim_random_rules_option()</a>
+    <span>
+                                &nbsp;: string    </span>
+</dt>
+<dd>Name of the per-site record of the rewrite rules&#039; random content state.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_sync_random_rules">jpkcom_harden_trim_sync_random_rules()</a>
+    <span>
+                                &nbsp;: void    </span>
+</dt>
+<dd>Flush the rewrite rules once when the random content switch changed.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_random_rules_deactivate">jpkcom_harden_trim_random_rules_deactivate()</a>
+    <span>
+                                &nbsp;: void    </span>
+</dt>
+<dd>Deactivation: let core regenerate rules this plugin stripped.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_random_rules_deactivate_site">jpkcom_harden_trim_random_rules_deactivate_site()</a>
+    <span>
+                                &nbsp;: void    </span>
+</dt>
+<dd>Deactivation on the current site; see jpkcom_harden_trim_random_rules_deactivate().</dd>
+
     </dl>
 
 
@@ -240,7 +275,7 @@ checked against the WordPress 7.1.3 source.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-security.php"><a href="files/includes-features-security.html"><abbr title="includes/features-security.php">features-security.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">60</span>
+    <span class="phpdocumentor-element-found-in__line">67</span>
 
     </aside>
 
@@ -329,7 +364,7 @@ checked against the WordPress 7.1.3 source.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-security.php"><a href="files/includes-features-security.html"><abbr title="includes/features-security.php">features-security.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">89</span>
+    <span class="phpdocumentor-element-found-in__line">96</span>
 
     </aside>
 
@@ -392,7 +427,7 @@ replaced; codes from other plugins (two-factor, captcha, lockout) stay.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-security.php"><a href="files/includes-features-security.html"><abbr title="includes/features-security.php">features-security.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">130</span>
+    <span class="phpdocumentor-element-found-in__line">137</span>
 
     </aside>
 
@@ -468,7 +503,7 @@ neutral message.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-security.php"><a href="files/includes-features-security.html"><abbr title="includes/features-security.php">features-security.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">167</span>
+    <span class="phpdocumentor-element-found-in__line">174</span>
 
     </aside>
 
@@ -561,7 +596,7 @@ here and would be sent twice.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-security.php"><a href="files/includes-features-security.html"><abbr title="includes/features-security.php">features-security.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">214</span>
+    <span class="phpdocumentor-element-found-in__line">221</span>
 
     </aside>
 
@@ -601,7 +636,7 @@ here and would be sent twice.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-security.php"><a href="files/includes-features-security.html"><abbr title="includes/features-security.php">features-security.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">237</span>
+    <span class="phpdocumentor-element-found-in__line">244</span>
 
     </aside>
 
@@ -641,7 +676,7 @@ here and would be sent twice.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-security.php"><a href="files/includes-features-security.html"><abbr title="includes/features-security.php">features-security.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">264</span>
+    <span class="phpdocumentor-element-found-in__line">271</span>
 
     </aside>
 
@@ -705,6 +740,278 @@ core's answer and a <code class="prettyprint">disabled</code> site denies.</p>
             </section>
 
 </article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_disable_random_content">
+        jpkcom_harden_trim_disable_random_content()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_disable_random_content" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-security.php"><a href="files/includes-features-security.html"><abbr title="includes/features-security.php">features-security.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">318</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">`wp_enable_random_content_redirect` callback: no random content redirects.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_disable_random_content</span><span>(</span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">bool</span></code>
+
+        <section class="phpdocumentor-description"><p>7.2 adds a front-end redirect to a random published post: <code class="prettyprint">/random/</code>
+(the base is translated, <code class="prettyprint">/zufall/</code> in German), the same base in front of
+author, taxonomy and post type archives (class-wp-rewrite.php:1578-1650),
+and the public query var <code class="prettyprint">random</code> on any home or archive URL
+(class-wp.php:755). Every such request is sent with nocache_headers()
+(query.php:1837), so page caches never absorb it, and when the 50 random
+IDs it samples hit no post of a small archive it reads every post of that
+archive with ORDER BY RAND() LIMIT 1000 (query.php:1771); the pool it
+caches for that needs a persistent object cache. With this filter false,
+WP::handle_random() ignores the query var and WP_Rewrite generates no
+random rules. A named function, not __return_false, so that
+jpkcom_harden_trim_sync_random_rules() can tell this plugin's filter from
+another plugin's.</p>
+</section>
+
+    
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_disable_random_content_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_disable_random_content_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.3.0</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+            <section>
+        <h5 class="phpdocumentor-return-value__heading">Return values</h5>
+        <span class="phpdocumentor-signature__response_type">bool</span>
+                    &mdash;
+                <section class="phpdocumentor-description"><p>Always false.</p>
+</section>
+
+            </section>
+
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_random_rules_option">
+        jpkcom_harden_trim_random_rules_option()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_random_rules_option" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-security.php"><a href="files/includes-features-security.html"><abbr title="includes/features-security.php">features-security.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">336</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">Name of the per-site record of the rewrite rules&#039; random content state.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_random_rules_option</span><span>(</span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">string</span></code>
+
+        <section class="phpdocumentor-description"><p>Holds '0' after this plugin flushed the rules without the random rules,
+'1' after it flushed them with them. uninstall.php repeats the literal.</p>
+</section>
+
+    
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_random_rules_option_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_random_rules_option_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.3.0</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+            <section>
+        <h5 class="phpdocumentor-return-value__heading">Return values</h5>
+        <span class="phpdocumentor-signature__response_type">string</span>
+                    &mdash;
+                <section class="phpdocumentor-description"><p>Option name.</p>
+</section>
+
+            </section>
+
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_sync_random_rules">
+        jpkcom_harden_trim_sync_random_rules()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_sync_random_rules" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-security.php"><a href="files/includes-features-security.html"><abbr title="includes/features-security.php">features-security.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">373</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">Flush the rewrite rules once when the random content switch changed.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_sync_random_rules</span><span>(</span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">void</span></code>
+
+        <section class="phpdocumentor-description"><p>The filter decides whether WP_Rewrite generates the random rules, but
+only when the rules are generated (core: &quot;the rewrite rules need to be
+flushed after changing the value returned by this filter&quot;, query.php:1279).
+Stale rules would keep <code class="prettyprint">/random/</code> matching <code class="prettyprint">index.php?random=1</code>, which then
+renders the blog home with status 200 instead of a 404; stale rules
+without them would leave core's feature unreachable at <code class="prettyprint">/random/</code> after
+the switch is turned off.</p>
+<p>The switch changes through the form, a preset, an import, WP-CLI, a
+constant, the settings filter, the kill switch and a plugin update (1.2.x
+stored no <code class="prettyprint">random_content</code>, so the default applies), so the state is
+compared on every request instead of at each of those places: the
+request runs with this plugin's filter registered or not, and a soft
+flush (no .htaccess) follows when that differs from the recorded state.
+Only this plugin's own filter counts. Another plugin's filter is that
+plugin's business, and one that answered differently per request would
+otherwise turn into a flush per request.</p>
+<p>Runs on <code class="prettyprint">wp_loaded</code>, after every post type and taxonomy is registered,
+so the regenerated rules are complete. Per site: rewrite rules and the
+record are options. Nothing happens before WordPress 7.2.</p>
+</section>
+
+    
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_sync_random_rules_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_sync_random_rules_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.3.0</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+    
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_random_rules_deactivate">
+        jpkcom_harden_trim_random_rules_deactivate()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_random_rules_deactivate" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-security.php"><a href="files/includes-features-security.html"><abbr title="includes/features-security.php">features-security.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">407</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">Deactivation: let core regenerate rules this plugin stripped.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_random_rules_deactivate</span><span>(</span><span class="phpdocumentor-signature__argument"><span class="phpdocumentor-signature__argument__type">bool&nbsp;</span><span class="phpdocumentor-signature__argument__name">$network_wide</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">void</span></code>
+
+        <section class="phpdocumentor-description"><p>The deactivating request still has the filter registered, so it cannot
+flush. Where the record says the rules were generated without the random
+rules, the stored rules are deleted instead, and core regenerates them on
+the next request that needs them, without this plugin. The record goes in
+any case, so a later activation compares afresh. A network deactivation
+does this on every site.</p>
+</section>
+
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$network_wide</span>
+                : <span class="phpdocumentor-argument-list__argument__type">bool</span>
+                            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>Whether the plugin is deactivated for the whole network.</p>
+</section>
+
+            </dd>
+            </dl>
+
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_random_rules_deactivate_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_random_rules_deactivate_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.3.0</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+    
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_random_rules_deactivate_site">
+        jpkcom_harden_trim_random_rules_deactivate_site()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_random_rules_deactivate_site" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-security.php"><a href="files/includes-features-security.html"><abbr title="includes/features-security.php">features-security.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">432</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">Deactivation on the current site; see jpkcom_harden_trim_random_rules_deactivate().</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_random_rules_deactivate_site</span><span>(</span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">void</span></code>
+
+    
+    
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_random_rules_deactivate_site_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_random_rules_deactivate_site_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.3.0</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+    
+</article>
             </section>
 
         
@@ -734,13 +1041,18 @@ core's answer and a <code class="prettyprint">disabled</code> site denies.</p>
                             <li class="phpdocumentor-on-this-page-section__title">Functions</li>
                 <li>
                     <ul class="phpdocumentor-list -clean">
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_disable_random_content">jpkcom_harden_trim_disable_random_content()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_filter_app_passwords_for_user">jpkcom_harden_trim_filter_app_passwords_for_user()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_filter_login_errors">jpkcom_harden_trim_filter_login_errors()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_neutral_login_errors">jpkcom_harden_trim_neutral_login_errors()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_random_rules_deactivate">jpkcom_harden_trim_random_rules_deactivate()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_random_rules_deactivate_site">jpkcom_harden_trim_random_rules_deactivate_site()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_random_rules_option">jpkcom_harden_trim_random_rules_option()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_register_security_features">jpkcom_harden_trim_register_security_features()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_remove_fingerprint_headers">jpkcom_harden_trim_remove_fingerprint_headers()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_security_headers">jpkcom_harden_trim_security_headers()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_send_security_headers">jpkcom_harden_trim_send_security_headers()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_sync_random_rules">jpkcom_harden_trim_sync_random_rules()</a></li>
                                             </ul>
                 </li>
                     </ul>

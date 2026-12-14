@@ -169,7 +169,7 @@ here and nowhere else, so changing one of them is a one-line edit.</p>
     <span>
                                 &nbsp;: array&lt;string, array&lt;string, mixed&gt;&gt;    </span>
 </dt>
-<dd>Every setting, in settings-page order (performance, head, privacy, security, roles).</dd>
+<dd>Every setting, in settings-page order (performance, head, privacy, authors, security, roles).</dd>
 
             <dt class="phpdocumentor-table-of-contents__entry -function -">
     <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_defaults">jpkcom_harden_trim_defaults()</a>
@@ -249,7 +249,7 @@ here and nowhere else, so changing one of them is a one-line edit.</p>
                 : <span class="phpdocumentor-argument-list__argument__type">string</span>
                             </dt>
             <dd class="phpdocumentor-argument-list__definition">
-                    <section class="phpdocumentor-description"><p>Section: performance, head, privacy, security, roles.</p>
+                    <section class="phpdocumentor-description"><p>Section: performance, head, privacy, authors, security, roles.</p>
 </section>
 
             </dd>
@@ -304,7 +304,7 @@ core_constant, block_theme_unavailable, flags.</p>
 
     </aside>
 
-        <p class="phpdocumentor-summary">Every setting, in settings-page order (performance, head, privacy, security, roles).</p>
+        <p class="phpdocumentor-summary">Every setting, in settings-page order (performance, head, privacy, authors, security, roles).</p>
 
     
     <code class="phpdocumentor-code phpdocumentor-signature ">
@@ -353,7 +353,7 @@ switch-off does not undo).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/settings-schema.php"><a href="files/includes-settings-schema.html"><abbr title="includes/settings-schema.php">settings-schema.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">179</span>
+    <span class="phpdocumentor-element-found-in__line">194</span>
 
     </aside>
 
@@ -401,7 +401,7 @@ switch-off does not undo).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/settings-schema.php"><a href="files/includes-settings-schema.html"><abbr title="includes/settings-schema.php">settings-schema.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">200</span>
+    <span class="phpdocumentor-element-found-in__line">215</span>
 
     </aside>
 
@@ -448,7 +448,7 @@ switch-off does not undo).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/settings-schema.php"><a href="files/includes-settings-schema.html"><abbr title="includes/settings-schema.php">settings-schema.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">251</span>
+    <span class="phpdocumentor-element-found-in__line">268</span>
 
     </aside>
 
@@ -461,8 +461,9 @@ switch-off does not undo).</p>
 
         <section class="phpdocumentor-description"><p>The excluded keys either have a break path no preset may switch on, or
 hold a decision only the site owner can make (role lists, application
-passwords, HSTS, feed discovery, comments). <code class="prettyprint">xmlrpc</code> is managed: it is
-on in every preset, so no preset can reopen XML-RPC.</p>
+passwords, HSTS, feed discovery, comments). <code class="prettyprint">xmlrpc</code> and <code class="prettyprint">random_content</code>
+are managed: they are on in every preset, so no preset can reopen XML-RPC
+or the random content redirects.</p>
 </section>
 
     

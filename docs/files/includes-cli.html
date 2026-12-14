@@ -117,8 +117,9 @@ write through jpkcom_harden_trim_save_settings(), presets through
 jpkcom_harden_trim_apply_preset(), import and export through the same
 functions as the import / export section. The command is stricter than the
 form in one respect: a value it cannot store as given (invalid, locked by a
-constant, an unknown role) is an error and nothing is written, instead of a
-notice after the fact.</p>
+constant, an unknown role, a slug key the main site decides on a multisite
+sub-site) is an error and nothing is written, instead of a notice after the
+fact.</p>
 <p>Output is English, like WP-CLI itself. Settings are per site; on multisite
 pick the site with WP-CLI's global --url parameter.</p>
 </section>

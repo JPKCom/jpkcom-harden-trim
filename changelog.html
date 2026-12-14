@@ -1,4 +1,89 @@
-<h3 id="section">1.2.1</h3>
+<h3 id="section">1.3.0</h3>
+<ul>
+<li>Added: <strong>Authors</strong> section (Settings → Harden &amp;
+Trim), entirely opt-in: nothing changes on activation or update, no
+preset touches it, and it is paused while the ActivityPub plugin is
+active (such sites are not its target group). Five new switches, each
+also settable by constant: <code>author_archives</code> and
+<code>author_archive_roles</code>, <code>author_slugs</code>,
+<code>author_slug_self_service</code> and
+<code>byline_placeholders</code></li>
+<li>Added: author archive visibility. In <code>restricted</code> mode an
+archive is public only for the selected roles or a per-user override;
+every other author URL (<code>/author/&lt;slug&gt;/</code>,
+<code>?author_name=</code>, <code>?author=N</code>,
+<code>/random/author/&lt;slug&gt;/</code>, feeds, paging, embeds)
+answers 404, except for the user themself and administrators. Hidden
+authors leave the users sitemap, the Rank Math and Yoast author
+sitemaps, <code>wp_list_authors()</code> and the author links of the
+author template tag and blocks. The 404 names nobody, also in Rank
+Math’s head, in Rank Math’s headless <code>rankmath/v1/getHead</code>
+REST route and in Yoast SEO’s public <code>yoast/v1/get_head</code> REST
+route; Yoast’s <code>yoast_head</code> and <code>yoast_head_json</code>
+fields of a hidden author in the REST users route are <code>null</code>
+(not for users who can edit posts)</li>
+<li>Added: author URL slug protection. Slugs may not be, or contain, a
+login. The rules are enforced on the REST API, in WP-CLI and for every
+other code path that saves a user; new users get a random slug; the
+profile gets an “Author URL” field (self-service optional); a confirmed
+bulk action fixes existing users. Rewritten slugs are not restored when
+the switch is turned off. Closes the REST user search that found logins
+by substring. On multisite the main site’s values decide, and only while
+the plugin is network-active; a sub-site shows them disabled, also under
+the kill switch, and its own stored values cost no extra work per
+request. There <code>wp harden-trim set</code> refuses both switches
+(use <code>--url</code> of the main site) and <code>reset</code> skips
+them, as the settings page keeps them; <code>get</code> and
+<code>import</code> warn that the main site decides (<code>get</code>
+not for a key a constant sets: the constant decides)</li>
+<li>Added: byline placeholders. Accounts that can never log in appear on
+the public site instead of mapped real authors: in the loop, feeds,
+author links, avatars, oEmbed, REST, <code>wp_list_authors()</code> and
+in Rank Math, Yoast SEO and The SEO Framework output. Display only; the
+stored author, wp-admin and the editor are untouched. Documented limits
+are listed in the description</li>
+<li>Fixed: Rank Math’s headless <code>rankmath/v1/getHead</code> REST
+route no longer maps an author ID to the author’s name and archive URL:
+“Block author enumeration” now also answers <code>author=N</code> passed
+to that route as for a nonexistent author, as on the front end</li>
+<li>Added: the login lock of placeholder accounts (no password, e-mail,
+cookie, application password, reset, user switching, post ownership or
+reassignment), always on, also with every switch off and under the kill
+switch. An application password a placeholder already holds can still be
+deleted. Under the kill switch the settings page and WP-CLI refuse to
+create or edit placeholders and to change the per-user archive override
+and mapping; deleting a placeholder stays possible</li>
+<li>Added: WP-CLI
+<code>wp harden-trim placeholder|byline|archive|slug</code> for the
+placeholder accounts, the per-site mapping and archive override, and
+slug audit and repair. <code>wp harden-trim status</code> and the
+ability report the new reasons <code>activitypub</code>,
+<code>unused</code>, <code>main_site</code> (the main site decides) and
+<code>network</code>, and the new group <code>authors</code></li>
+<li>Added: uninstall removes the per-user options, the marker and
+placeholders that own no posts; rewritten slugs stay</li>
+<li>Added: German translations of the new texts (<code>de_DE</code>,
+<code>de_DE_formal</code>)</li>
+<li>Changed: <strong>the random content redirects of WordPress 7.2
+(<code>/random/</code>, in German <code>/zufall/</code>, and
+<code>?random</code>) are off on every site right after this
+update</strong>, because the new “Disable random content redirects”
+switch is on by default and the stored settings of an earlier version do
+not contain it. To keep WordPress’s feature, untick the switch in
+<strong>Settings → Harden &amp; Trim</strong> or set
+<code>define( 'JPKCOM_HARDEN_TRIM_RANDOM_CONTENT', false );</code> in
+<code>wp-config.php</code>. Every preset keeps it on, so applying a
+preset also switches it on again</li>
+<li>Added: “Disable random content redirects” switch (Security). Each
+such request bypasses page caches, and on a small archive of a large
+site without a persistent object cache it makes the database read every
+post of that archive in random order. The rewrite rules are regenerated
+once whenever the switch changes, and deactivating the plugin hands them
+back to WordPress. No effect before WordPress 7.2;
+<code>wp harden-trim status</code> and the ability report the reason
+<code>unsupported</code> there</li>
+</ul>
+<h3 id="section-1">1.2.1</h3>
 <ul>
 <li>Fixed: on WordPress 7.2, with <em>Disable comments</em> on, emoji
 reactions to block editor Notes did not work. WordPress 7.2 stores a
@@ -27,7 +112,7 @@ release package, which would have replaced the working tree. WordPress
 <li>Changed: <code>Tested up to</code> raised to WordPress 7.2 (tested
 against 7.2-RC6), and tested with WP-CLI 3.0.1</li>
 </ul>
-<h3 id="section-1">1.2.0</h3>
+<h3 id="section-2">1.2.0</h3>
 <ul>
 <li>Added: WP-CLI command <code>wp harden-trim</code> with
 <code>status</code>, <code>get</code>, <code>set</code>,
@@ -47,7 +132,7 @@ page. Administrators only (<code>manage_options</code>);
 <li>Changed: nothing for existing sites. No setting, default or feature
 behaves differently</li>
 </ul>
-<h3 id="section-2">1.1.3</h3>
+<h3 id="section-3">1.1.3</h3>
 <ul>
 <li>Added: updates for inactive JPKCom plugins. WordPress never runs the
 code of a deactivated plugin, so its own updater never ran and it was
@@ -70,20 +155,20 @@ the renamed folder. Update information is fetched only for users who can
 update plugins, in WordPress’s update cron and in WP-CLI, never for
 anonymous visitors</li>
 </ul>
-<h3 id="section-3">1.1.2</h3>
+<h3 id="section-4">1.1.2</h3>
 <ul>
 <li>Added: a plugin icon. The update manifest now points WordPress to
 the JPKCom logo, so the Updates screen (Dashboard → Updates) shows it
 next to this plugin instead of the generic pattern wordpress.org
 generates from the slug</li>
 </ul>
-<h3 id="section-4">1.1.1</h3>
+<h3 id="section-5">1.1.1</h3>
 <ul>
 <li>Changed: the German translations call the defaults “Standardwerte”;
 “Voreinstellungen” now only means the presets, so the settings page no
 longer uses one word for both</li>
 </ul>
-<h3 id="section-5">1.1.0</h3>
+<h3 id="section-6">1.1.0</h3>
 <ul>
 <li>Changed: <strong>XML-RPC is blocked on every site right after this
 update</strong>, because the new “Disable XML-RPC” switch is on by
@@ -118,7 +203,7 @@ plugin is active</li>
 <li>Added: German translations of the new texts (<code>de_DE</code>,
 <code>de_DE_formal</code>)</li>
 </ul>
-<h3 id="section-6">1.0.1</h3>
+<h3 id="section-7">1.0.1</h3>
 <ul>
 <li>Changed: the updater keeps its manifest cache, its failure marker
 and its fetch lock in site transients. On multisite the network now
@@ -127,7 +212,7 @@ nothing changes</li>
 <li>Changed: uninstalling also removes the updater’s network-wide cache
 entries, and still the per-site ones 1.0.0 wrote</li>
 </ul>
-<h3 id="section-7">1.0.0</h3>
+<h3 id="section-8">1.0.0</h3>
 <ul>
 <li>Added: Initial release.</li>
 <li>Added: performance switches (emoji, self pingbacks, asset versions,

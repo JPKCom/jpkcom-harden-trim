@@ -132,7 +132,7 @@
         <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">49</span>
+    <span class="phpdocumentor-element-found-in__line">50</span>
 
     </aside>
 
@@ -275,6 +275,20 @@ $ wp --url=https://example.org harden-trim import harden-trim.json</p>
 <dd>Format a setting value the way `set` accepts it.</dd>
 
             <dt class="phpdocumentor-table-of-contents__entry -method -private">
+    <a class="" href="classes/JPKCom-Harden-Trim-CLI.html#method_main_site_decides">main_site_decides()</a>
+    <span>
+                                &nbsp;: bool    </span>
+</dt>
+<dd>Whether the main site decides this key instead of the current site.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -method -private">
+    <a class="" href="classes/JPKCom-Harden-Trim-CLI.html#method_main_site_value">main_site_value()</a>
+    <span>
+                                &nbsp;: mixed    </span>
+</dt>
+<dd>The value in effect for a key the main site decides, as the status reports it.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -method -private">
     <a class="" href="classes/JPKCom-Harden-Trim-CLI.html#method_parse_value">parse_value()</a>
     <span>
                                 &nbsp;: mixed    </span>
@@ -301,6 +315,13 @@ $ wp --url=https://example.org harden-trim import harden-trim.json</p>
                                 &nbsp;: void    </span>
 </dt>
 <dd>Stop with an error when a key is locked by a constant.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -method -private">
+    <a class="" href="classes/JPKCom-Harden-Trim-CLI.html#method_refuse_main_site">refuse_main_site()</a>
+    <span>
+                                &nbsp;: void    </span>
+</dt>
+<dd>Stop with an error for a key the main site decides on this sub-site.</dd>
 
             <dt class="phpdocumentor-table-of-contents__entry -method -private">
     <a class="" href="classes/JPKCom-Harden-Trim-CLI.html#method_require_key">require_key()</a>
@@ -344,7 +365,7 @@ $ wp --url=https://example.org harden-trim import harden-trim.json</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">400</span>
+    <span class="phpdocumentor-element-found-in__line">423</span>
 
     </aside>
 
@@ -426,7 +447,7 @@ $ wp harden-trim export --file=harden-trim.json
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">146</span>
+    <span class="phpdocumentor-element-found-in__line">154</span>
 
     </aside>
 
@@ -439,7 +460,12 @@ $ wp harden-trim export --file=harden-trim.json
     <div class="phpdocumentor-label-line">
         </div>
     
-        <section class="phpdocumentor-description"><h2>OPTIONS</h2>
+        <section class="phpdocumentor-description"><p>Warns when a core constant decides instead, and, on a multisite
+sub-site, when the main site decides author_slugs or
+author_slug_self_service (the printed value is then this site's own).
+A plugin constant for one of those keys decides before the main site:
+the printed value is the constant's and there is no main-site warning.</p>
+<h2>OPTIONS</h2>
 <key>
 : Setting key, as listed by `wp harden-trim status`.
 <h2>[--format=<format>]
@@ -513,7 +539,7 @@ optimized
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">447</span>
+    <span class="phpdocumentor-element-found-in__line">472</span>
 
     </aside>
 
@@ -529,7 +555,9 @@ optimized
         <section class="phpdocumentor-description"><p>Same rules as the settings page: every key is validated on its own,
 keys missing from the file keep their stored value, and settings
 locked by a constant are stored as the file says while the constant
-still wins.</p>
+still wins; on a multisite sub-site author_slugs and
+author_slug_self_service are stored too, with a warning that the main
+site decides them.</p>
 <h2>OPTIONS</h2>
 <file>
 : Export file, or `-` to read standard input.
@@ -597,7 +625,7 @@ $ cat harden-trim.json | wp harden-trim import -
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">356</span>
+    <span class="phpdocumentor-element-found-in__line">379</span>
 
     </aside>
 
@@ -687,7 +715,7 @@ $ wp harden-trim preset recommended
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">307</span>
+    <span class="phpdocumentor-element-found-in__line">330</span>
 
     </aside>
 
@@ -770,7 +798,7 @@ options:</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">249</span>
+    <span class="phpdocumentor-element-found-in__line">267</span>
 
     </aside>
 
@@ -785,7 +813,8 @@ options:</p>
     
         <section class="phpdocumentor-description"><p>Settings locked by a constant are skipped with a warning (the
 constant wins either way), and so are the settings the settings page
-does not offer with a block theme.</p>
+does not offer with a block theme and, on a multisite sub-site,
+author_slugs and author_slug_self_service (the main site decides them).</p>
 <h2>OPTIONS</h2>
 <p>[<key>...]
 : One or more setting keys.</p>
@@ -857,7 +886,7 @@ $ wp harden-trim reset --all --yes
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">202</span>
+    <span class="phpdocumentor-element-found-in__line">218</span>
 
     </aside>
 
@@ -872,8 +901,10 @@ $ wp harden-trim reset --all --yes
     
         <section class="phpdocumentor-description"><p>The value goes through the same validation as the settings page. A
 value that is not accepted, a setting locked by a constant, a role
-that does not exist on this site, and a setting the settings page
-does not offer with the active block theme are errors; nothing is
+that does not exist on this site, a setting the settings page
+does not offer with the active block theme, and on a multisite
+sub-site author_slugs and author_slug_self_service (the main site
+decides them; use --url of the main site) are errors; nothing is
 written.</p>
 <p>Values: switches take true/false (also 1/0, yes/no, on/off); choices
 take one of the listed words; post_revisions and autosave_interval
@@ -951,7 +982,7 @@ $ wp harden-trim set exempt_roles administrator,editor
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">97</span>
+    <span class="phpdocumentor-element-found-in__line">99</span>
 
     </aside>
 
@@ -967,8 +998,9 @@ $ wp harden-trim set exempt_roles administrator,editor
         <section class="phpdocumentor-description"><p>Lists the effective value, where it comes from (default, stored,
 constant, filter or a core constant), the constant that locks it, and
 whether the feature acts. A switch can be on and still do nothing:
-the reason column says why (kill_switch, core_constant, block_theme,
-plain_permalinks, unused, off). Role-scoped features additionally
+the reason column says why (kill_switch, activitypub, core_constant,
+block_theme, plain_permalinks, unsupported, unused, main_site, network,
+off). Role-scoped features additionally
 skip users holding an exempt role.</p>
 <h2>OPTIONS</h2>
 <h2>[--fields=<fields>]
@@ -1051,7 +1083,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">650</span>
+    <span class="phpdocumentor-element-found-in__line">720</span>
 
     </aside>
 
@@ -1106,7 +1138,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">569</span>
+    <span class="phpdocumentor-element-found-in__line">596</span>
 
     </aside>
 
@@ -1159,7 +1191,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">557</span>
+    <span class="phpdocumentor-element-found-in__line">584</span>
 
     </aside>
 
@@ -1219,7 +1251,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">687</span>
+    <span class="phpdocumentor-element-found-in__line">757</span>
 
     </aside>
 
@@ -1266,6 +1298,111 @@ $ wp harden-trim status --fields=key,value,stored,default
             -private
                                                         "
 >
+    <h4 class="phpdocumentor-element__name" id="method_main_site_decides">
+        main_site_decides()
+        <a href="classes/JPKCom-Harden-Trim-CLI.html#method_main_site_decides" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">625</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">Whether the main site decides this key instead of the current site.</p>
+
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility">private</span>
+                    <span class="phpdocumentor-signature__name">main_site_decides</span><span>(</span><span class="phpdocumentor-signature__argument"><span class="phpdocumentor-signature__argument__type">string&nbsp;</span><span class="phpdocumentor-signature__argument__name">$key</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">bool</span></code>
+
+    <div class="phpdocumentor-label-line">
+        </div>
+    
+        <section class="phpdocumentor-description"><p>Author URLs are network-wide: on a multisite sub-site the main site's
+slug policy governs author_slugs and author_slug_self_service
+(jpkcom_harden_trim_author_slug_policy(), reason <code class="prettyprint">main_site</code>, also under
+the kill switch). The settings page disables both fields there and keeps
+their stored value. Reason <code class="prettyprint">network</code>, the main site and a single site
+decide for themselves.</p>
+</section>
+
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$key</span>
+                : <span class="phpdocumentor-argument-list__argument__type">string</span>
+                            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>Setting key.</p>
+</section>
+
+            </dd>
+            </dl>
+
+    
+
+        
+    
+            <section>
+        <h5 class="phpdocumentor-return-value__heading">Return values</h5>
+        <span class="phpdocumentor-signature__response_type">bool</span>
+            </section>
+
+</article>
+                    <article
+        class="phpdocumentor-element
+            -method
+            -private
+                                                        "
+>
+    <h4 class="phpdocumentor-element__name" id="method_main_site_value">
+        main_site_value()
+        <a href="classes/JPKCom-Harden-Trim-CLI.html#method_main_site_value" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">637</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">The value in effect for a key the main site decides, as the status reports it.</p>
+
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility">private</span>
+                    <span class="phpdocumentor-signature__name">main_site_value</span><span>(</span><span class="phpdocumentor-signature__argument"><span class="phpdocumentor-signature__argument__type">string&nbsp;</span><span class="phpdocumentor-signature__argument__name">$key</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">mixed</span></code>
+
+    <div class="phpdocumentor-label-line">
+        </div>
+    
+    
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$key</span>
+                : <span class="phpdocumentor-argument-list__argument__type">string</span>
+                            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>author_slugs or author_slug_self_service.</p>
+</section>
+
+            </dd>
+            </dl>
+
+    
+
+        
+    
+    
+</article>
+                    <article
+        class="phpdocumentor-element
+            -method
+            -private
+                                                        "
+>
     <h4 class="phpdocumentor-element__name" id="method_parse_value">
         parse_value()
         <a href="classes/JPKCom-Harden-Trim-CLI.html#method_parse_value" class="headerlink"><i class="fas fa-link"></i></a>
@@ -1274,7 +1411,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">620</span>
+    <span class="phpdocumentor-element-found-in__line">690</span>
 
     </aside>
 
@@ -1338,7 +1475,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">668</span>
+    <span class="phpdocumentor-element-found-in__line">738</span>
 
     </aside>
 
@@ -1393,7 +1530,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">579</span>
+    <span class="phpdocumentor-element-found-in__line">606</span>
 
     </aside>
 
@@ -1440,7 +1577,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">605</span>
+    <span class="phpdocumentor-element-found-in__line">675</span>
 
     </aside>
 
@@ -1479,6 +1616,53 @@ $ wp harden-trim status --fields=key,value,stored,default
             -private
                                                         "
 >
+    <h4 class="phpdocumentor-element__name" id="method_refuse_main_site">
+        refuse_main_site()
+        <a href="classes/JPKCom-Harden-Trim-CLI.html#method_refuse_main_site" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">649</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">Stop with an error for a key the main site decides on this sub-site.</p>
+
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility">private</span>
+                    <span class="phpdocumentor-signature__name">refuse_main_site</span><span>(</span><span class="phpdocumentor-signature__argument"><span class="phpdocumentor-signature__argument__type">string&nbsp;</span><span class="phpdocumentor-signature__argument__name">$key</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">void</span></code>
+
+    <div class="phpdocumentor-label-line">
+        </div>
+    
+    
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$key</span>
+                : <span class="phpdocumentor-argument-list__argument__type">string</span>
+                            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>Setting key.</p>
+</section>
+
+            </dd>
+            </dl>
+
+    
+
+        
+    
+    
+</article>
+                    <article
+        class="phpdocumentor-element
+            -method
+            -private
+                                                        "
+>
     <h4 class="phpdocumentor-element__name" id="method_require_key">
         require_key()
         <a href="classes/JPKCom-Harden-Trim-CLI.html#method_require_key" class="headerlink"><i class="fas fa-link"></i></a>
@@ -1487,7 +1671,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">591</span>
+    <span class="phpdocumentor-element-found-in__line">661</span>
 
     </aside>
 
@@ -1542,7 +1726,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">494</span>
+    <span class="phpdocumentor-element-found-in__line">521</span>
 
     </aside>
 
@@ -1627,10 +1811,13 @@ $ wp harden-trim status --fields=key,value,stored,default
                                             <li class=""><a href="classes/JPKCom-Harden-Trim-CLI.html#method_block_theme_unavailable">block_theme_unavailable()</a></li>
                                             <li class=""><a href="classes/JPKCom-Harden-Trim-CLI.html#method_flag">flag()</a></li>
                                             <li class=""><a href="classes/JPKCom-Harden-Trim-CLI.html#method_format_value">format_value()</a></li>
+                                            <li class=""><a href="classes/JPKCom-Harden-Trim-CLI.html#method_main_site_decides">main_site_decides()</a></li>
+                                            <li class=""><a href="classes/JPKCom-Harden-Trim-CLI.html#method_main_site_value">main_site_value()</a></li>
                                             <li class=""><a href="classes/JPKCom-Harden-Trim-CLI.html#method_parse_value">parse_value()</a></li>
                                             <li class=""><a href="classes/JPKCom-Harden-Trim-CLI.html#method_printable_row">printable_row()</a></li>
                                             <li class=""><a href="classes/JPKCom-Harden-Trim-CLI.html#method_refuse_block_theme">refuse_block_theme()</a></li>
                                             <li class=""><a href="classes/JPKCom-Harden-Trim-CLI.html#method_refuse_locked">refuse_locked()</a></li>
+                                            <li class=""><a href="classes/JPKCom-Harden-Trim-CLI.html#method_refuse_main_site">refuse_main_site()</a></li>
                                             <li class=""><a href="classes/JPKCom-Harden-Trim-CLI.html#method_require_key">require_key()</a></li>
                                             <li class=""><a href="classes/JPKCom-Harden-Trim-CLI.html#method_write">write()</a></li>
                                     </ul>

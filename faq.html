@@ -54,10 +54,60 @@ which breaks block editor Notes even with this switch; update it to
 JPKCom Disable Comments before 1.0.14 refuses them even with this
 switch; update it to 1.0.14. Hiding the login URL stays with JPKCom Hide
 Login; this plugin does not duplicate it.</p>
+<h3 id="is-this-for-activitypub-sites">Is this for ActivityPub
+sites?</h3>
+<p>No. The Authors section is not meant for sites that federate their
+content, for example with the ActivityPub plugin; those sites are not
+its target group, and the feature must not affect the Fediverse or the
+people who run such a site. So it steps aside by itself: while
+ActivityPub is active on the site (on multisite: on any site of the
+network, because users and slugs are network-wide and a slug change on
+one site would rename actors on another) none of the five Authors
+switches registers a hook, no slug is written and no placeholder can be
+created or edited. The settings page says that the section is paused,
+and <code>wp harden-trim status</code> and the ability report the reason
+<code>activitypub</code>. Only the login lock of placeholder accounts
+that already exist stays active, because it only protects accounts. If
+you run such a site, do without this feature. The other switches of this
+plugin keep working as before; “Block author enumeration” still lets
+ActivityPub answer actor requests.</p>
+<h3 id="can-a-placeholder-account-log-in">Can a placeholder account log
+in?</h3>
+<p>No, by no path, while the plugin runs: not with a password or e-mail
+address, not with a cookie or an application password, not by password
+reset, not through User Switching, and not under the kill switch or with
+every Authors switch off. After deactivation, or on a network site where
+the plugin is not active, the account still cannot log in by itself, but
+a super admin could set a password through core screens there. See
+“Byline placeholders” in the description for the list and this
+limit.</p>
+<h3 id="why-was-my-author-url-refused">Why was my author URL
+refused?</h3>
+<p>The rules are listed under “Author URL slugs” in the description. A
+user who can list users (on multisite: a super admin) sees the exact
+rule. Everybody else, in the profile and over REST, gets one message,
+“This author URL is not available.”, for the three rules that would
+otherwise answer a question about other accounts: the URL is another
+user’s, it equals a login, or it contains your own login. A login guess
+therefore looks like a public slug already in use. The residual: with
+“Let users change their own slug” on, a user can still try exact
+candidates, and one that is “not available” although no author page uses
+it is probably a login (or the slug of a hidden author). Without the
+switch only administrators change slugs, so this needs no precaution;
+switch “Let users change their own slug” off if your users must not be
+able to probe candidates at all.</p>
 <h3 id="does-it-make-my-site-gdpr-compliant">Does it make my site GDPR
 compliant?</h3>
 <p>No. See the note in the description.</p>
 <h3 id="what-happens-when-i-uninstall-it">What happens when I uninstall
 it?</h3>
 <p>Deleting the plugin removes its settings option and its cached data
-(on multisite, from every site). Deactivating keeps them.</p>
+(on multisite, from every site), the per-user archive, byline and
+author-page options of every site, the placeholder marker and the
+ActivityPub detection cache. Placeholder accounts are deleted too, but
+only those that own no post of any type or status on any site; a
+placeholder that does own one is kept and nothing is reassigned.
+<strong>Author slugs that were rewritten stay as they are</strong>: that
+change is irreversible. Deactivating keeps the settings; it only hands
+the rewrite rules back to WordPress, so <code>/random/</code> works
+again on WordPress 7.2.</p>
