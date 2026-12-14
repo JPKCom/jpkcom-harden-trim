@@ -30,6 +30,7 @@ foreach ( array( 'settings-schema', 'settings-store', 'authors', 'authors-slugs'
 
 chk( 'admin-authors API exists', function_exists( function: 'jpkcom_harden_trim_render_authors_extras' ) && function_exists( function: 'jpkcom_harden_trim_authors_warnings' ) );
 chk( 'user table API exists', function_exists( function: 'jpkcom_harden_trim_render_authors_users' ) && function_exists( function: 'jpkcom_harden_trim_handle_authors_users' ) );
+chk( 'placeholder handlers are on admin_post', false !== has_action( 'admin_post_jpkcom_harden_trim_placeholder_save', 'jpkcom_harden_trim_handle_placeholder_save' ) && false !== has_action( 'admin_post_jpkcom_harden_trim_placeholder_delete', 'jpkcom_harden_trim_handle_placeholder_delete' ) );
 
 chk( 'the admin screens use the shared placeholder query (no second local placeholder helper)', ! function_exists( function: 'jpkcom_harden_trim_authors_placeholder_users' ) && function_exists( function: 'jpkcom_harden_trim_placeholders' ) );
 
@@ -714,5 +715,221 @@ $page = render_with( array( 'author_slugs' => 'protected' ) );
 $end_main = strpos( $page, '</form>' );
 $pos_bulk = strpos( $page, 'value="jpkcom_harden_trim_protect_slugs"' );
 chk( 'bulk form sits after the main form closes', false !== $end_main && false !== $pos_bulk && $pos_bulk > $end_main );
+
+// ---------------------------------------------------------------------------
+// Task 12: the "Placeholders" section and its handlers.
+// ---------------------------------------------------------------------------
+
+/**
+ * Fresh state: placeholder 204 (marker), mapped user 201, a placeholder page flag per test.
+ *
+ * @param bool $multisite Multisite request.
+ * @return void
+ */
+function ph_seed( bool $multisite = false ): void {
+	seed_users();
+	$GLOBALS['jht_transients']          = array();
+	$GLOBALS['jht_state']['multisite']  = $multisite;
+	$GLOBALS['jht_state']['blog_id']    = 1;
+	$GLOBALS['jht_user_id']             = 7;
+	$GLOBALS['jht_caps']                = array( 'manage_options' => true );
+	unset( $GLOBALS['jht_hooks']['jpkcom_harden_trim_authors_paused'] );
+	$GLOBALS['jht_options'][ jpkcom_harden_trim_option_name() ] = array(
+		'schema'   => 1,
+		'updated'  => '',
+		'settings' => array_merge( jpkcom_harden_trim_defaults(), array( 'byline_placeholders' => true ) ),
+	);
+	jpkcom_harden_trim_settings_reset_cache();
+	$GLOBALS['jht_users'][204]['display_name']  = 'Redaktion';
+	$GLOBALS['jht_users'][204]['user_nicename'] = 'redaktion';
+}
+
+/** @param array<string,mixed> $post POST body. @return string die:<status> or the redirect URL. */
+function ph_run( string $fn, array $post, string $action, bool $nonce = true ): string {
+	$_POST    = $post;
+	$_REQUEST = $nonce ? array( '_wpnonce' => 'nonce-' . $action ) : array();
+	try {
+		$fn();
+	} catch ( JhtDie $e ) {
+		return 'die:' . $e->status;
+	} catch ( JhtRedirect $e ) {
+		return $e->url;
+	}
+	return 'returned';
+}
+
+/** Render only the placeholder section. */
+function ph_render( array $get = array() ): string {
+	$_GET = $get;
+	ob_start();
+	jpkcom_harden_trim_render_placeholders( jpkcom_harden_trim_settings() );
+	$out = (string) ob_get_clean();
+	$_GET = array();
+	return $out;
+}
+
+chk( 'placeholder admin API exists', function_exists( function: 'jpkcom_harden_trim_render_placeholders' ) && function_exists( function: 'jpkcom_harden_trim_handle_placeholder_save' ) && function_exists( function: 'jpkcom_harden_trim_handle_placeholder_delete' ) );
+$msgs = jpkcom_harden_trim_notice_messages();
+chk( 'notice codes exist', isset( $msgs['placeholder_created'], $msgs['placeholder_updated'], $msgs['placeholder_deleted'], $msgs['placeholder_refused'] ) );
+
+if ( function_exists( function: 'jpkcom_harden_trim_render_placeholders' ) ) {
+	// Rendering.
+	ph_seed();
+	$GLOBALS['jht_usermeta'][204]['wp_jpkcom_harden_trim_placeholder_page'] = '1';
+	$GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_byline']           = '204';
+	$GLOBALS['jht_usermeta'][202]['wp_jpkcom_harden_trim_byline']           = '204';
+	$html = ph_render();
+	chk( 'section heading', str_contains( $html, 'id="jht-placeholders"' ) );
+	chk( 'list row: name, slug, page flag and mapped count', 1 === preg_match( '/jht-placeholder-row.*Redaktion.*redaktion.*jht-ph-mapped">2</s', $html ) && str_contains( $html, 'jht-ph-page">' ) );
+	chk( 'create form for a manager: own form with the save action and nonce', str_contains( $html, 'value="jpkcom_harden_trim_placeholder_save"' ) && str_contains( $html, 'nonce-jpkcom_harden_trim_placeholder_save' ) && str_contains( $html, 'name="jht_ph[display_name]"' ) );
+	chk( 'delete form with its own action and nonce', str_contains( $html, 'value="jpkcom_harden_trim_placeholder_delete"' ) && str_contains( $html, 'nonce-jpkcom_harden_trim_placeholder_delete' ) );
+	chk( 'edit link', str_contains( $html, 'jht_ph_edit=204' ) );
+	chk( 'every post-writing form carries a nonce', substr_count( $html, '<form method="post"' ) <= substr_count( $html, 'name="_wpnonce"' ) );
+
+	$html = ph_render( array( 'jht_ph_edit' => '204' ) );
+	chk( 'edit form is prefilled and carries the id', str_contains( $html, 'name="jht_ph[id]" value="204"' ) && str_contains( $html, 'value="Redaktion"' ) && str_contains( $html, 'value="redaktion"' ) );
+
+	$GLOBALS['jht_users'][204]['display_name'] = '<b>"x"</b>';
+	$html = ph_render();
+	chk( 'display name is escaped', ! str_contains( $html, '<b>"x"</b>' ) && str_contains( $html, '&lt;b&gt;' ) );
+	$GLOBALS['jht_users'][204]['display_name'] = 'Redaktion';
+
+	// Absent when off or paused.
+	$GLOBALS['jht_options'][ jpkcom_harden_trim_option_name() ]['settings']['byline_placeholders'] = false;
+	jpkcom_harden_trim_settings_reset_cache();
+	chk( 'nothing while placeholders are off', '' === ph_render() );
+	ph_seed();
+	add_filter( 'jpkcom_harden_trim_authors_paused', static fn(): bool => true );
+	chk( 'nothing while paused', '' === ph_render() );
+	unset( $GLOBALS['jht_hooks']['jpkcom_harden_trim_authors_paused'] );
+
+	// Multisite: a site admin sees the list and the flag toggle, no create, edit or delete.
+	ph_seed( true );
+	$GLOBALS['jht_caps'] = array( 'manage_options' => true, 'manage_network_users' => false );
+	$html = ph_render();
+	chk( 'multisite site admin: list shown', str_contains( $html, 'Redaktion' ) );
+	chk( 'multisite site admin: no create, no delete, no edit link', ! str_contains( $html, 'name="jht_ph[display_name]"' ) && ! str_contains( $html, 'jpkcom_harden_trim_placeholder_delete' ) && ! str_contains( $html, 'jht_ph_edit=' ) );
+	chk( 'multisite site admin: a page-flag form per row', str_contains( $html, 'name="jht_ph_scope" value="page"' ) && str_contains( $html, 'name="jht_ph[id]" value="204"' ) );
+	$GLOBALS['jht_caps']['manage_network_users'] = true;
+	chk( 'multisite super admin: create and delete forms', str_contains( ph_render(), 'name="jht_ph[display_name]"' ) && str_contains( ph_render(), 'jpkcom_harden_trim_placeholder_delete' ) );
+
+	// The page: after the main form closes.
+	ph_seed();
+	$page = render_with( array( 'byline_placeholders' => true ) );
+	$end  = strpos( $page, '</form>' );
+	$pos  = strpos( $page, 'id="jht-placeholders"' );
+	chk( 'section sits after the main form closes', false !== $end && false !== $pos && $pos > $end );
+}
+
+if ( function_exists( function: 'jpkcom_harden_trim_handle_placeholder_save' ) ) {
+	$save   = 'jpkcom_harden_trim_handle_placeholder_save';
+	$act    = 'jpkcom_harden_trim_placeholder_save';
+	$before = static fn(): int => count( $GLOBALS['jht_users'] );
+
+	// Cap before nonce.
+	ph_seed();
+	$GLOBALS['jht_caps'] = array( 'manage_options' => false );
+	$n = $before();
+	chk( 'save: 403 without the cap, even with a valid nonce', 'die:403' === ph_run( $save, array( 'jht_ph' => array( 'display_name' => 'Neu' ) ), $act ) && $n === $before() );
+	$GLOBALS['jht_caps'] = array( 'manage_options' => true );
+	chk( 'save: 403 on a bad nonce, nothing created', 'die:403' === ph_run( $save, array( 'jht_ph' => array( 'display_name' => 'Neu' ) ), $act, false ) && $n === $before() );
+
+	// Create.
+	$url = ph_run( $save, array( 'jht_ph' => array( 'display_name' => 'Neue Redaktion', 'slug' => 'neue-redaktion', 'bio' => 'Bio', 'author_page' => '1' ) ), $act );
+	chk( 'create: placeholder_created', str_contains( $url, 'jht_msg=placeholder_created' ) );
+	$new = get_user_by( 'slug', 'neue-redaktion' );
+	chk( 'create: the account exists, marked, with the page flag', $new instanceof WP_User && '1' === get_user_meta( (int) $new->ID, 'jpkcom_harden_trim_placeholder', true ) && 'Neue Redaktion' === $new->display_name && '1' === jpkcom_harden_trim_get_user_flag( (int) $new->ID, 'jpkcom_harden_trim_placeholder_page' ) );
+
+	// Create without a slug draws a random one; a bad slug is refused with the reason.
+	$url = ph_run( $save, array( 'jht_ph' => array( 'display_name' => 'Zufall' ) ), $act );
+	chk( 'create without slug: created', str_contains( $url, 'jht_msg=placeholder_created' ) );
+	$n   = $before();
+	$url = ph_run( $save, array( 'jht_ph' => array( 'display_name' => 'Kaputt', 'slug' => 'Bad Slug!' ) ), $act );
+	$notice = $GLOBALS['jht_transients']['jpkcom_harden_trim_notice_7']['value'] ?? array();
+	chk( 'create: a rule-breaking slug is refused with the rule message', str_contains( $url, 'jht_msg=placeholder_refused' ) && $n === $before() && is_string( $notice['reason'][0] ?? null ) && '' !== $notice['reason'][0] );
+	$url = ph_run( $save, array( 'jht_ph' => array( 'display_name' => '   ' ) ), $act );
+	chk( 'create: an empty name is refused', str_contains( $url, 'jht_msg=placeholder_refused' ) );
+
+	// Update.
+	$url = ph_run( $save, array( 'jht_ph' => array( 'id' => '204', 'display_name' => 'Redaktion neu', 'slug' => 'redaktion-neu', 'bio' => 'x', 'author_page' => '1' ) ), $act );
+	chk( 'update: placeholder_updated, fields and flag stored', str_contains( $url, 'jht_msg=placeholder_updated' ) && 'Redaktion neu' === $GLOBALS['jht_users'][204]['display_name'] && 'redaktion-neu' === $GLOBALS['jht_users'][204]['user_nicename'] && '1' === jpkcom_harden_trim_get_user_flag( 204, 'jpkcom_harden_trim_placeholder_page' ) );
+	$url = ph_run( $save, array( 'jht_ph' => array( 'id' => '204', 'display_name' => 'Redaktion neu' ) ), $act );
+	chk( 'update: an unticked page flag clears it', str_contains( $url, 'jht_msg=placeholder_updated' ) && '' === jpkcom_harden_trim_get_user_flag( 204, 'jpkcom_harden_trim_placeholder_page' ) );
+	$url = ph_run( $save, array( 'jht_ph' => array( 'id' => '201', 'display_name' => 'Hijack' ) ), $act );
+	chk( 'update: a non-placeholder is refused and untouched', str_contains( $url, 'jht_msg=placeholder_refused' ) && 'Anna' === $GLOBALS['jht_users'][201]['display_name'] );
+
+	// Paused.
+	add_filter( 'jpkcom_harden_trim_authors_paused', static fn(): bool => true );
+	$n   = $before();
+	$url = ph_run( $save, array( 'jht_ph' => array( 'display_name' => 'Pause' ) ), $act );
+	chk( 'paused: authors_paused, nothing created', str_contains( $url, 'jht_msg=authors_paused' ) && $n === $before() );
+	unset( $GLOBALS['jht_hooks']['jpkcom_harden_trim_authors_paused'] );
+
+	// Multisite.
+	ph_seed( true );
+	$GLOBALS['jht_caps'] = array( 'manage_options' => true, 'manage_network_users' => false );
+	$n = $before();
+	chk( 'multisite: a site admin cannot create (403)', 'die:403' === ph_run( $save, array( 'jht_ph' => array( 'display_name' => 'Neu' ) ), $act ) && $n === $before() );
+	chk( 'multisite: a site admin cannot edit (403)', 'die:403' === ph_run( $save, array( 'jht_ph' => array( 'id' => '204', 'display_name' => 'Hijack' ) ), $act ) && 'Redaktion' === $GLOBALS['jht_users'][204]['display_name'] );
+	$GLOBALS['jht_nonmembers'] = array( 204 );
+	$url = ph_run( $save, array( 'jht_ph_scope' => 'page', 'jht_ph' => array( 'id' => '204', 'author_page' => '1', 'display_name' => 'Hijack' ) ), $act );
+	chk( 'multisite: a site admin can set the page flag', str_contains( $url, 'jht_msg=placeholder_updated' ) && '1' === jpkcom_harden_trim_get_user_flag( 204, 'jpkcom_harden_trim_placeholder_page' ) );
+	chk( 'multisite: the flag form changes nothing else', 'Redaktion' === $GLOBALS['jht_users'][204]['display_name'] );
+	chk( 'multisite: enabling the page adds the placeholder to this site with an empty role', array( array( 1, 204, '' ) ) === $GLOBALS['jht_added_to_blog'] );
+	$url = ph_run( $save, array( 'jht_ph_scope' => 'page', 'jht_ph' => array( 'id' => '204' ) ), $act );
+	chk( 'multisite: clearing the flag', str_contains( $url, 'jht_msg=placeholder_updated' ) && '' === jpkcom_harden_trim_get_user_flag( 204, 'jpkcom_harden_trim_placeholder_page' ) );
+	$url = ph_run( $save, array( 'jht_ph_scope' => 'page', 'jht_ph' => array( 'id' => '201', 'author_page' => '1' ) ), $act );
+	chk( 'multisite: the flag form refuses a non-placeholder', str_contains( $url, 'jht_msg=placeholder_refused' ) && '' === jpkcom_harden_trim_get_user_flag( 201, 'jpkcom_harden_trim_placeholder_page' ) );
+	$GLOBALS['jht_caps'] = array( 'manage_options' => false );
+	chk( 'multisite: the flag form needs manage_options (403)', 'die:403' === ph_run( $save, array( 'jht_ph_scope' => 'page', 'jht_ph' => array( 'id' => '204', 'author_page' => '1' ) ), $act ) );
+	$GLOBALS['jht_caps'] = array( 'manage_options' => true, 'manage_network_users' => true );
+	$url = ph_run( $save, array( 'jht_ph' => array( 'display_name' => 'Netz', 'slug' => 'netz-team' ) ), $act );
+	chk( 'multisite: a super admin creates', str_contains( $url, 'jht_msg=placeholder_created' ) && get_user_by( 'slug', 'netz-team' ) instanceof WP_User );
+}
+
+if ( function_exists( function: 'jpkcom_harden_trim_handle_placeholder_delete' ) ) {
+	$del = 'jpkcom_harden_trim_handle_placeholder_delete';
+	$act = 'jpkcom_harden_trim_placeholder_delete';
+
+	ph_seed();
+	$GLOBALS['jht_caps'] = array( 'manage_options' => false );
+	chk( 'delete: 403 without the cap', 'die:403' === ph_run( $del, array( 'jht_ph_id' => '204' ), $act ) && isset( $GLOBALS['jht_users'][204] ) );
+	$GLOBALS['jht_caps'] = array( 'manage_options' => true );
+	chk( 'delete: 403 on a bad nonce', 'die:403' === ph_run( $del, array( 'jht_ph_id' => '204' ), $act, false ) && isset( $GLOBALS['jht_users'][204] ) );
+
+	$GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_byline'] = '204';
+	$url    = ph_run( $del, array( 'jht_ph_id' => '204' ), $act );
+	$notice = $GLOBALS['jht_transients']['jpkcom_harden_trim_notice_7']['value'] ?? array();
+	chk( 'delete while mapped: placeholder_refused with the reason, account kept', str_contains( $url, 'jht_msg=placeholder_refused' ) && isset( $GLOBALS['jht_users'][204] ) && str_contains( (string) ( $notice['reason'][0] ?? '' ), 'still in use' ) );
+
+	unset( $GLOBALS['jht_usermeta'][201]['wp_jpkcom_harden_trim_byline'] );
+	$url = ph_run( $del, array( 'jht_ph_id' => '201' ), $act );
+	chk( 'delete: a non-placeholder is refused and kept', str_contains( $url, 'jht_msg=placeholder_refused' ) && isset( $GLOBALS['jht_users'][201] ) );
+	$url = ph_run( $del, array( 'jht_ph_id' => '204' ), $act );
+	chk( 'delete: unmapped placeholder is deleted', str_contains( $url, 'jht_msg=placeholder_deleted' ) && ! isset( $GLOBALS['jht_users'][204] ) );
+
+	ph_seed( true );
+	$GLOBALS['jht_caps'] = array( 'manage_options' => true, 'manage_network_users' => false );
+	chk( 'delete multisite: a site admin gets 403', 'die:403' === ph_run( $del, array( 'jht_ph_id' => '204' ), $act ) && isset( $GLOBALS['jht_users'][204] ) );
+	$GLOBALS['jht_caps']['manage_network_users'] = true;
+	$url = ph_run( $del, array( 'jht_ph_id' => '204' ), $act );
+	chk( 'delete multisite: a super admin deletes the network account', str_contains( $url, 'jht_msg=placeholder_deleted' ) && array( 204 ) === $GLOBALS['jht_wpmu_deleted'] );
+
+	ph_seed();
+	add_filter( 'jpkcom_harden_trim_authors_paused', static fn(): bool => true );
+	$url = ph_run( $del, array( 'jht_ph_id' => '204' ), $act );
+	chk( 'delete paused: authors_paused, account kept', str_contains( $url, 'jht_msg=authors_paused' ) && isset( $GLOBALS['jht_users'][204] ) );
+	unset( $GLOBALS['jht_hooks']['jpkcom_harden_trim_authors_paused'] );
+}
+
+// The refused notice shows the reason, escaped.
+ph_seed();
+$_GET = array( 'page' => jpkcom_harden_trim_page_slug(), 'jht_msg' => 'placeholder_refused' );
+set_transient( jpkcom_harden_trim_notice_transient(), array( 'code' => 'placeholder_refused', 'reason' => array( 'Slug <b>bad</b>' ) ), 60 );
+ob_start();
+jpkcom_harden_trim_render_page();
+$page = (string) ob_get_clean();
+$_GET = array();
+chk( 'refused notice: an error notice naming the reason, escaped', str_contains( $page, 'notice-error' ) && str_contains( $page, 'Slug &lt;b&gt;bad&lt;/b&gt;' ) );
 
 summary();

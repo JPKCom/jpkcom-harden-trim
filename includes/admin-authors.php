@@ -581,3 +581,310 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_protect_slugs' ) ) 
 }
 
 add_action( 'admin_post_jpkcom_harden_trim_protect_slugs', 'jpkcom_harden_trim_handle_protect_slugs' );
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_placeholder_mapped_counts' ) ) {
+
+	/**
+	 * How many users of this site are mapped to each placeholder.
+	 *
+	 * One query for every user carrying a mapping on this site, then one
+	 * option read per mapped user (the meta cache is primed first).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return array<int, int> Placeholder ID => count.
+	 */
+	function jpkcom_harden_trim_placeholder_mapped_counts(): array {
+		global $wpdb;
+
+		$ids = get_users(
+			array(
+				'blog_id'      => 0,
+				'fields'       => 'ids',
+				'meta_key'     => $wpdb->get_blog_prefix() . 'jpkcom_harden_trim_byline', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_compare' => 'EXISTS',
+			)
+		);
+		$ids = array_map( 'intval', (array) $ids );
+
+		if ( array() !== $ids && function_exists( function: 'update_meta_cache' ) ) {
+			update_meta_cache( 'user', $ids );
+		}
+
+		$counts = array();
+
+		foreach ( $ids as $id ) {
+			$target = (int) jpkcom_harden_trim_get_user_flag( $id, 'jpkcom_harden_trim_byline' );
+
+			if ( $target > 0 ) {
+				$counts[ $target ] = ( $counts[ $target ] ?? 0 ) + 1;
+			}
+		}
+
+		return $counts;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_render_placeholders' ) ) {
+
+	/**
+	 * Print the "Placeholders" section: the list and the create / edit form.
+	 *
+	 * Own forms posting to admin-post.php, so render_page() calls it after the
+	 * main settings form closes. Shown while `byline_placeholders` is on and
+	 * the section is not paused. The list is network-wide. Whoever may manage
+	 * placeholders (jpkcom_harden_trim_can_manage_placeholders()) also gets the
+	 * create / edit form and a delete button; a site administrator on
+	 * multisite only gets the per-site page flag of each row.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param array<string, mixed> $effective Effective settings.
+	 * @return void
+	 */
+	function jpkcom_harden_trim_render_placeholders( array $effective ): void {
+		if ( true !== ( $effective['byline_placeholders'] ?? false ) || jpkcom_harden_trim_authors_paused() ) {
+			return;
+		}
+
+		$manage = jpkcom_harden_trim_can_manage_placeholders();
+		$site   = current_user_can( 'manage_options' );
+
+		if ( ! $manage && ! $site ) {
+			return;
+		}
+
+		$rows   = jpkcom_harden_trim_placeholders();
+		$counts = jpkcom_harden_trim_placeholder_mapped_counts();
+		$action = esc_url( admin_url( 'admin-post.php' ) );
+		$edit   = 0;
+
+		if ( $manage && isset( $_GET['jht_ph_edit'] ) && is_string( $_GET['jht_ph_edit'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
+			$edit = absint( wp_unslash( $_GET['jht_ph_edit'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
+			$edit = jpkcom_harden_trim_is_placeholder( $edit ) && false !== get_userdata( $edit ) ? $edit : 0;
+		}
+
+		echo '<h2 id="jht-placeholders">' . esc_html__( 'Placeholders', 'jpkcom-harden-trim' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Placeholder accounts stand in for real authors in the byline. They cannot log in. Whoever is mapped to a placeholder (see the user table above) appears under its name; its author page, if switched on, lists the posts of everyone mapped to it.', 'jpkcom-harden-trim' ) . '</p>';
+
+		echo '<table class="widefat striped jht-placeholders-table"><thead><tr>';
+		echo '<th scope="col">' . esc_html__( 'Name', 'jpkcom-harden-trim' ) . '</th>';
+		echo '<th scope="col">' . esc_html__( 'URL slug', 'jpkcom-harden-trim' ) . '</th>';
+		echo '<th scope="col">' . esc_html__( 'Author page on this site', 'jpkcom-harden-trim' ) . '</th>';
+		echo '<th scope="col">' . esc_html__( 'Mapped users on this site', 'jpkcom-harden-trim' ) . '</th>';
+		echo '<th scope="col">' . esc_html__( 'Actions', 'jpkcom-harden-trim' ) . '</th>';
+		echo '</tr></thead><tbody>';
+
+		if ( array() === $rows ) {
+			echo '<tr><td colspan="5">' . esc_html__( 'No placeholders yet.', 'jpkcom-harden-trim' ) . '</td></tr>';
+		}
+
+		foreach ( $rows as $user ) {
+			$id   = (int) $user->ID;
+			$page = '1' === jpkcom_harden_trim_get_user_flag( $id, 'jpkcom_harden_trim_placeholder_page' );
+
+			echo '<tr class="jht-placeholder-row">';
+			echo '<td>' . esc_html( (string) $user->display_name ) . '</td>';
+			echo '<td>' . esc_html( (string) $user->user_nicename ) . '</td>';
+			echo '<td><span class="jht-ph-page">' . ( $page ? esc_html__( 'Yes', 'jpkcom-harden-trim' ) : esc_html__( 'No', 'jpkcom-harden-trim' ) ) . '</span>';
+
+			if ( ! $manage ) {
+				// A site administrator may only switch the page of this site.
+				echo ' <form method="post" action="' . $action . '" class="jht-ph-page-form">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+				wp_nonce_field( 'jpkcom_harden_trim_placeholder_save' );
+				echo '<input type="hidden" name="action" value="jpkcom_harden_trim_placeholder_save" />';
+				echo '<input type="hidden" name="jht_ph_scope" value="page" />';
+				echo '<input type="hidden" name="jht_ph[id]" value="' . $id . '" />';
+				echo '<label><input type="checkbox" name="jht_ph[author_page]" value="1"' . ( $page ? ' checked="checked"' : '' ) . ' /> ' . esc_html__( 'Author page', 'jpkcom-harden-trim' ) . '</label> ';
+				echo '<button type="submit" class="button">' . esc_html__( 'Save', 'jpkcom-harden-trim' ) . '</button>';
+				echo '</form>';
+			}
+
+			echo '</td>';
+			echo '<td><span class="jht-ph-mapped">' . (int) ( $counts[ $id ] ?? 0 ) . '</span></td>';
+			echo '<td>';
+
+			if ( $manage ) {
+				$edit_url = add_query_arg( array( 'page' => jpkcom_harden_trim_page_slug(), 'jht_ph_edit' => $id ), admin_url( 'options-general.php' ) ) . '#jht-placeholders';
+
+				echo '<a href="' . esc_url( $edit_url ) . '">' . esc_html__( 'Edit', 'jpkcom-harden-trim' ) . '</a> ';
+				echo '<form method="post" action="' . $action . '" class="jht-ph-delete-form" style="display:inline">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+				wp_nonce_field( 'jpkcom_harden_trim_placeholder_delete' );
+				echo '<input type="hidden" name="action" value="jpkcom_harden_trim_placeholder_delete" />';
+				echo '<input type="hidden" name="jht_ph_id" value="' . $id . '" />';
+				echo '<button type="submit" class="button-link button-link-delete">' . esc_html__( 'Delete', 'jpkcom-harden-trim' ) . '</button>';
+				echo '</form>';
+			}
+
+			echo '</td></tr>';
+		}
+
+		echo '</tbody></table>';
+
+		if ( ! $manage ) {
+			return;
+		}
+
+		$current = $edit > 0 ? get_userdata( $edit ) : false;
+
+		echo '<h3>' . ( $current ? esc_html__( 'Edit placeholder', 'jpkcom-harden-trim' ) : esc_html__( 'Create placeholder', 'jpkcom-harden-trim' ) ) . '</h3>';
+		echo '<form method="post" action="' . $action . '" class="jht-ph-form">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+		wp_nonce_field( 'jpkcom_harden_trim_placeholder_save' );
+		echo '<input type="hidden" name="action" value="jpkcom_harden_trim_placeholder_save" />';
+
+		if ( $current ) {
+			echo '<input type="hidden" name="jht_ph[id]" value="' . (int) $current->ID . '" />';
+		}
+
+		$page = $current && '1' === jpkcom_harden_trim_get_user_flag( (int) $current->ID, 'jpkcom_harden_trim_placeholder_page' );
+
+		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<tr><th scope="row"><label for="jht-ph-name">' . esc_html__( 'Display name', 'jpkcom-harden-trim' ) . '</label></th>';
+		echo '<td><input type="text" class="regular-text" id="jht-ph-name" name="jht_ph[display_name]" value="' . esc_attr( $current ? (string) $current->display_name : '' ) . '" required="required" /></td></tr>';
+		echo '<tr><th scope="row"><label for="jht-ph-slug">' . esc_html__( 'URL slug', 'jpkcom-harden-trim' ) . '</label></th>';
+		echo '<td><input type="text" class="regular-text" id="jht-ph-slug" name="jht_ph[slug]" value="' . esc_attr( $current ? (string) $current->user_nicename : '' ) . '" />';
+		echo '<p class="description">' . esc_html__( 'Optional when creating: left empty, a random slug is drawn. 3 to 50 lowercase letters, digits and single hyphens.', 'jpkcom-harden-trim' ) . '</p></td></tr>';
+		echo '<tr><th scope="row"><label for="jht-ph-bio">' . esc_html__( 'Biography', 'jpkcom-harden-trim' ) . '</label></th>';
+		echo '<td><textarea class="large-text" rows="3" id="jht-ph-bio" name="jht_ph[bio]">' . esc_textarea( $current ? (string) $current->description : '' ) . '</textarea></td></tr>';
+		echo '<tr><th scope="row">' . esc_html__( 'Author page', 'jpkcom-harden-trim' ) . '</th>';
+		echo '<td><label><input type="checkbox" name="jht_ph[author_page]" value="1"' . ( $page ? ' checked="checked"' : '' ) . ' /> ' . esc_html__( 'Give this placeholder an author page on this site', 'jpkcom-harden-trim' ) . '</label></td></tr>';
+		echo '</tbody></table>';
+		submit_button( $current ? __( 'Save placeholder', 'jpkcom-harden-trim' ) : __( 'Create placeholder', 'jpkcom-harden-trim' ) );
+		echo '</form>';
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_placeholder_join_site' ) ) {
+
+	/**
+	 * Make a placeholder a member of this site (empty role), on multisite.
+	 *
+	 * The empty author archive answers 200 only for a member of the site
+	 * (class-wp.php:1045). `add_user_to_blog()` directly: the capability
+	 * checks of core's user screens say `do_not_allow` for a placeholder.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param int $id Placeholder ID.
+	 * @return void
+	 */
+	function jpkcom_harden_trim_placeholder_join_site( int $id ): void {
+		$blog_id = (int) get_current_blog_id();
+
+		if ( is_multisite() && $id > 0 && ! is_user_member_of_blog( $id, $blog_id ) ) {
+			add_user_to_blog( $blog_id, $id, '' );
+		}
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_handle_placeholder_save' ) ) {
+
+	/**
+	 * Create or edit a placeholder (admin_post_jpkcom_harden_trim_placeholder_save).
+	 *
+	 * Whoever may manage placeholders creates and edits them
+	 * (jpkcom_harden_trim_can_manage_placeholders()). The per-site page flag
+	 * alone (`jht_ph_scope` = `page`) needs only `manage_options` of this
+	 * site and changes nothing else. The capability is checked before the
+	 * nonce. Refusals redirect with `placeholder_refused` and the message of
+	 * the rule that failed (the reader is an administrator).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return void
+	 */
+	function jpkcom_harden_trim_handle_placeholder_save(): void {
+		$page_only = isset( $_POST['jht_ph_scope'] ) && is_string( $_POST['jht_ph_scope'] ) && 'page' === sanitize_key( wp_unslash( $_POST['jht_ph_scope'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked below, after the capability.
+		$allowed   = $page_only ? current_user_can( 'manage_options' ) : jpkcom_harden_trim_can_manage_placeholders();
+
+		if ( ! $allowed ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to change placeholders.', 'jpkcom-harden-trim' ), '', array( 'response' => 403 ) );
+		}
+
+		check_admin_referer( 'jpkcom_harden_trim_placeholder_save' );
+
+		if ( jpkcom_harden_trim_authors_paused() ) {
+			jpkcom_harden_trim_redirect_with_notice( 'authors_paused' );
+		}
+
+		$input = isset( $_POST['jht_ph'] ) && is_array( $_POST['jht_ph'] ) ? wp_unslash( $_POST['jht_ph'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- every value goes through the placeholder functions' sanitising.
+		$id    = isset( $input['id'] ) && is_scalar( $input['id'] ) ? absint( $input['id'] ) : 0;
+		$page  = ! empty( $input['author_page'] );
+
+		if ( $page_only ) {
+			$result = $id > 0 ? jpkcom_harden_trim_update_placeholder( $id, array( 'author_page' => $page ) ) : new WP_Error( 'jht_not_placeholder', __( 'This account is not a placeholder.', 'jpkcom-harden-trim' ) );
+		} else {
+			$fields = array(
+				'display_name' => isset( $input['display_name'] ) && is_scalar( $input['display_name'] ) ? (string) $input['display_name'] : '',
+				'slug'         => isset( $input['slug'] ) && is_scalar( $input['slug'] ) ? (string) $input['slug'] : '',
+				'bio'          => isset( $input['bio'] ) && is_scalar( $input['bio'] ) ? (string) $input['bio'] : '',
+				'author_page'  => $page,
+			);
+
+			if ( $id > 0 ) {
+				$result = jpkcom_harden_trim_update_placeholder( $id, $fields );
+			} else {
+				$result = jpkcom_harden_trim_create_placeholder( $fields );
+				$new    = is_int( $result ) ? $result : 0;
+				$result = is_wp_error( $result ) ? $result : true;
+				$id     = $new;
+			}
+		}
+
+		if ( is_wp_error( $result ) ) {
+			jpkcom_harden_trim_redirect_with_notice( 'placeholder_refused', array( 'reason' => array( $result->get_error_message() ) ) );
+		}
+
+		if ( $page && $id > 0 ) {
+			jpkcom_harden_trim_placeholder_join_site( $id );
+		}
+
+		$created = ! $page_only && ! isset( $input['id'] );
+
+		jpkcom_harden_trim_redirect_with_notice( $created ? 'placeholder_created' : 'placeholder_updated' );
+	}
+
+}
+
+add_action( 'admin_post_jpkcom_harden_trim_placeholder_save', 'jpkcom_harden_trim_handle_placeholder_save' );
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_handle_placeholder_delete' ) ) {
+
+	/**
+	 * Delete a placeholder (admin_post_jpkcom_harden_trim_placeholder_delete).
+	 *
+	 * Needs jpkcom_harden_trim_can_manage_placeholders() (a super admin on
+	 * multisite); the capability is checked before the nonce. Refused while any
+	 * site still maps a user to it.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return void
+	 */
+	function jpkcom_harden_trim_handle_placeholder_delete(): void {
+		if ( ! jpkcom_harden_trim_can_manage_placeholders() ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to delete placeholders.', 'jpkcom-harden-trim' ), '', array( 'response' => 403 ) );
+		}
+
+		check_admin_referer( 'jpkcom_harden_trim_placeholder_delete' );
+
+		if ( jpkcom_harden_trim_authors_paused() ) {
+			jpkcom_harden_trim_redirect_with_notice( 'authors_paused' );
+		}
+
+		$id     = isset( $_POST['jht_ph_id'] ) && is_scalar( $_POST['jht_ph_id'] ) ? absint( wp_unslash( $_POST['jht_ph_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked above.
+		$result = jpkcom_harden_trim_delete_placeholder( $id );
+
+		if ( is_wp_error( $result ) ) {
+			jpkcom_harden_trim_redirect_with_notice( 'placeholder_refused', array( 'reason' => array( $result->get_error_message() ) ) );
+		}
+
+		jpkcom_harden_trim_redirect_with_notice( 'placeholder_deleted' );
+	}
+
+}
+
+add_action( 'admin_post_jpkcom_harden_trim_placeholder_delete', 'jpkcom_harden_trim_handle_placeholder_delete' );

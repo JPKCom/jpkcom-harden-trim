@@ -107,6 +107,12 @@ if ( ! function_exists( function: 'wp_safe_redirect' ) ) {
 	}
 }
 
+if ( ! function_exists( function: 'esc_textarea' ) ) {
+	function esc_textarea( $text ): string {
+		return htmlspecialchars( string: (string) $text, flags: ENT_QUOTES );
+	}
+}
+
 if ( ! function_exists( function: 'admin_url' ) ) {
 	function admin_url( string $path = '', string $scheme = 'admin' ): string {
 		return 'https://example.test/wp-admin/' . ltrim( string: $path, characters: '/' );

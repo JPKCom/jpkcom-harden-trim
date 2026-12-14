@@ -903,6 +903,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_byline_hooks' ) )
 		// After the hidden-author callback (10): both apply the same include/exclude rule.
 		add_filter( 'wp_list_authors_args', 'jpkcom_harden_trim_byline_list_authors', 11, 2 );
 		add_action( 'rest_api_init', 'jpkcom_harden_trim_byline_register_rest' );
+
+		// A placeholder's archive lists its mapped users' posts; the list, counts and sitemap follow.
+		add_action( 'pre_get_posts', 'jpkcom_harden_trim_placeholder_archive_query' );
+		add_filter( 'pre_wp_list_authors_post_counts_query', 'jpkcom_harden_trim_placeholders_post_counts', 10, 2 );
+		add_action( 'init', 'jpkcom_harden_trim_register_placeholder_sitemap' );
 	}
 
 }
@@ -1675,6 +1680,248 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_rest_user_query' ) 
 		$mapped = jpkcom_harden_trim_byline_mapped_ids();
 
 		return array() === $mapped ? $args : jpkcom_harden_trim_list_args_without( $args, $mapped );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_placeholder_archive_query' ) ) {
+
+	/**
+	 * `pre_get_posts`: a placeholder's archive lists the posts of its mapped users.
+	 *
+	 * Acts on the main query only, and on every main query whose author
+	 * constraint names a placeholder with the page flag on (not just the
+	 * archive template: `?author=<placeholder>&s=x` and the archive's feeds
+	 * would otherwise reveal that the byline is not the stored author), while
+	 * the byline rewrite applies. Without the page flag the archive gate
+	 * (template_redirect @0) answers 404 first, so the query is left alone.
+	 *
+	 * Sets `author_name` to `''` (it would restrict the query to the
+	 * placeholder's own posts, class-wp-query.php:2456-2461), `author` to the
+	 * placeholder (core keeps it as the queried object, :4088-4093, and adds
+	 * it to `author__in` itself, :2412-2420) and merges the IDs mapped to the
+	 * placeholder on this site into `author__in`. A negative placeholder ID
+	 * adds the mapped users to `author__not_in`.
+	 *
+	 * When nobody is mapped and the constraint names only placeholders, no
+	 * result is forced with `post__in = array( 0 )`, never with
+	 * `author__in = array( 0 )` (that would match posts stored with
+	 * post_author 0). The archive then renders core's empty 200, because a
+	 * placeholder is a member of the site (class-wp.php:1045).
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param WP_Query $query The query.
+	 * @return void
+	 */
+	function jpkcom_harden_trim_placeholder_archive_query( WP_Query $query ): void {
+		if ( ! $query->is_main_query() || ! jpkcom_harden_trim_byline_applies() ) {
+			return;
+		}
+
+		$raw = $query->get( 'author' );
+		$raw = is_scalar( $raw ) ? preg_replace( '|[^0-9,-]|', '', (string) $raw ) : '';
+		$raw = is_string( $raw ) ? $raw : '';
+		$ids = array();
+
+		foreach ( '' === $raw ? array() : preg_split( '/[,\s]+/', $raw ) as $part ) {
+			$ids[] = (int) $part;
+		}
+
+		$name  = $query->get( 'author_name' );
+		$named = 0;
+
+		if ( is_string( $name ) && '' !== $name ) {
+			// As WP_Query (:2447): a hierarchical value counts by its last segment.
+			$slug = sanitize_title_for_query( basename( $name ) );
+			$user = '' !== $slug ? get_user_by( 'slug', $slug ) : false;
+
+			if ( $user instanceof WP_User && jpkcom_harden_trim_is_placeholder( (int) $user->ID ) ) {
+				$named = (int) $user->ID;
+			}
+		}
+
+		$positive = array();
+		$negative = array();
+		$real     = false;
+
+		foreach ( $ids as $id ) {
+			if ( 0 === $id ) {
+				continue;
+			}
+
+			if ( $id > 0 && jpkcom_harden_trim_is_placeholder( $id ) ) {
+				$positive[ $id ] = $id;
+			} elseif ( $id < 0 && jpkcom_harden_trim_is_placeholder( -$id ) ) {
+				$negative[ -$id ] = -$id;
+			} elseif ( $id > 0 ) {
+				$real = true;
+			}
+		}
+
+		if ( $named > 0 ) {
+			$positive[ $named ] = $named;
+		}
+
+		// Only a placeholder with its page flag on has an archive; without it the gate answers 404.
+		$positive = array_filter( $positive, static fn( int $id ): bool => '1' === jpkcom_harden_trim_get_user_flag( $id, 'jpkcom_harden_trim_placeholder_page' ) );
+
+		if ( array() === $positive && array() === $negative ) {
+			return;
+		}
+
+		$mapped_by = array();
+
+		foreach ( jpkcom_harden_trim_byline_mapped_ids() as $user_id ) {
+			$target = jpkcom_harden_trim_byline_for( $user_id );
+
+			if ( $target > 0 ) {
+				$mapped_by[ $target ][] = $user_id;
+			}
+		}
+
+		if ( array() !== $positive ) {
+			if ( $named > 0 && isset( $positive[ $named ] ) ) {
+				// The queried object is found by `author` once `author_name` is gone.
+				$query->set( 'author_name', '' );
+
+				if ( '' === $raw ) {
+					$query->set( 'author', (string) $named );
+				} else {
+					$query->set( 'author', $raw . ',' . $named );
+				}
+			}
+
+			$mapped = array();
+
+			foreach ( $positive as $id ) {
+				$mapped = array_merge( $mapped, $mapped_by[ $id ] ?? array() );
+			}
+
+			$in = array_merge( array_map( 'intval', (array) $query->get( 'author__in' ) ), $mapped );
+			$in = array_values( array_unique( $in ) );
+
+			$query->set( 'author__in', $in );
+
+			if ( array() === $in && ! $real && array() === $negative ) {
+				// Nothing is mapped: no results, without matching posts stored with post_author 0.
+				$query->set( 'post__in', array( 0 ) );
+			}
+		}
+
+		if ( array() !== $negative ) {
+			$out = array_map( 'intval', (array) $query->get( 'author__not_in' ) );
+
+			foreach ( $negative as $id ) {
+				$out = array_merge( $out, $mapped_by[ $id ] ?? array() );
+			}
+
+			$query->set( 'author__not_in', array_values( array_unique( $out ) ) );
+		}
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_placeholders_post_counts' ) ) {
+
+	/**
+	 * `pre_wp_list_authors_post_counts_query`: a placeholder with an author page counts its mapped users' posts.
+	 *
+	 * Core (author-template.php:514-531) skips authors with no posts when
+	 * `hide_empty` is on, and a placeholder owns none, so it would never be
+	 * listed. The filter replaces core's counting query, so the same query is
+	 * run here (same SQL as core) unless an earlier callback supplied counts;
+	 * then the sum of the mapped users' counts is added under each placeholder
+	 * with the page flag. Mapped users stay in the counts (the list callbacks
+	 * remove them from the list). Returns the input untouched when the byline
+	 * does not apply, no placeholder has an author page or nobody is mapped.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param mixed $counts      Counts keyed by author ID, or false.
+	 * @param mixed $parsed_args Parsed wp_list_authors() args (unused).
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_placeholders_post_counts( mixed $counts, mixed $parsed_args = array() ): mixed {
+		global $wpdb;
+
+		if ( ! jpkcom_harden_trim_byline_applies() ) {
+			return $counts;
+		}
+
+		$mapped = jpkcom_harden_trim_byline_mapped_ids();
+
+		if ( array() === $mapped ) {
+			return $counts;
+		}
+
+		$targets = array();
+
+		foreach ( $mapped as $user_id ) {
+			$target = jpkcom_harden_trim_byline_for( $user_id );
+
+			if ( $target > 0 && '1' === jpkcom_harden_trim_get_user_flag( $target, 'jpkcom_harden_trim_placeholder_page' ) ) {
+				$targets[ $user_id ] = $target;
+			}
+		}
+
+		if ( array() === $targets ) {
+			return $counts;
+		}
+
+		if ( ! is_array( $counts ) ) {
+			$counts = array();
+			$rows   = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the query core runs itself, author-template.php:517.
+				"SELECT DISTINCT post_author, COUNT(ID) AS count
+				FROM $wpdb->posts
+				WHERE " . get_private_posts_cap_sql( 'post' ) . '
+				GROUP BY post_author'
+			);
+
+			foreach ( (array) $rows as $row ) {
+				$counts[ (int) $row->post_author ] = $row->count;
+			}
+		}
+
+		foreach ( $targets as $user_id => $target ) {
+			$counts[ $target ] = (int) ( $counts[ $target ] ?? 0 ) + (int) ( $counts[ $user_id ] ?? 0 );
+		}
+
+		return $counts;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_register_placeholder_sitemap' ) ) {
+
+	/**
+	 * `init`: register the sitemap provider of the placeholder archives.
+	 *
+	 * Only while `byline_placeholders` is on, the section is not paused and
+	 * `sitemap_users` is off (that switch removes the users sitemap, and the
+	 * placeholder archives with it). The provider class lives in its own file,
+	 * loaded here, because it extends a core class that must exist first.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @return void
+	 */
+	function jpkcom_harden_trim_register_placeholder_sitemap(): void {
+		if ( ! function_exists( function: 'wp_register_sitemap_provider' ) || ! class_exists( class: 'WP_Sitemaps_Provider' ) || jpkcom_harden_trim_authors_paused() ) {
+			return;
+		}
+
+		$settings = jpkcom_harden_trim_settings();
+
+		if ( true !== ( $settings['byline_placeholders'] ?? false ) || true === ( $settings['sitemap_users'] ?? false ) ) {
+			return;
+		}
+
+		require_once __DIR__ . '/authors-sitemap-provider.php';
+
+		$class = 'jpkcom_harden_trim_placeholders_sitemap_provider';
+
+		wp_register_sitemap_provider( 'jhtbylines', new $class() );
 	}
 
 }

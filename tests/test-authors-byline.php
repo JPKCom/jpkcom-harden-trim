@@ -28,7 +28,7 @@ if ( ! defined( constant_name: 'JPKCOM_HARDEN_TRIM_URL' ) ) {
 	define( constant_name: 'JPKCOM_HARDEN_TRIM_URL', value: 'https://example.test/wp-content/plugins/jpkcom-harden-trim/' );
 }
 
-foreach ( array( 'settings-schema', 'settings-store', 'features', 'authors', 'features-privacy', 'features-authors', 'features-authors-seo' ) as $jht_module ) {
+foreach ( array( 'settings-schema', 'settings-store', 'features', 'authors', 'authors-slugs', 'authors-placeholders', 'features-privacy', 'features-authors', 'features-authors-seo' ) as $jht_module ) {
 	require_once $root . '/includes/' . $jht_module . '.php';
 }
 
@@ -595,6 +595,273 @@ jpkcom_harden_trim_set_user_flag( 9, 'jpkcom_harden_trim_placeholder_page', '1' 
 jpkcom_harden_trim_author_public_for( 0, true );
 jpkcom_harden_trim_hidden_author_ids( true );
 chk( 'avatar block with the real userId, page on: link kept', $img === jpkcom_harden_trim_filter_author_block_link( $img, $avatar, $ablock ) );
+
+
+// ---------------------------------------------------------------------------
+// Task 12: placeholder archive query, wp_list_authors counts, sitemap provider.
+// ---------------------------------------------------------------------------
+
+if ( ! function_exists( function: 'get_current_user_id' ) ) {
+	function get_current_user_id(): int {
+		return (int) ( $GLOBALS['jht_user_id'] ?? 0 );
+	}
+}
+if ( ! function_exists( function: 'status_header' ) ) {
+	function status_header( int $code, string $description = '' ): void {
+		$GLOBALS['jht_status'] = $code;
+	}
+}
+if ( ! function_exists( function: 'nocache_headers' ) ) {
+	function nocache_headers(): void {
+		$GLOBALS['jht_nocache'] = true;
+	}
+}
+if ( ! function_exists( function: 'get_private_posts_cap_sql' ) ) {
+	function get_private_posts_cap_sql( $post_type ): string {
+		return "post_type = '" . $post_type . "'";
+	}
+}
+if ( ! function_exists( function: 'wp_sitemaps_get_max_urls' ) ) {
+	function wp_sitemaps_get_max_urls( $object_type = '' ): int {
+		return (int) ( $GLOBALS['jht_sitemap_max'] ?? 2000 );
+	}
+}
+if ( ! function_exists( function: 'wp_register_sitemap_provider' ) ) {
+	function wp_register_sitemap_provider( string $name, WP_Sitemaps_Provider $provider ): bool {
+		$GLOBALS['jht_sitemap_providers'][ $name ] = $provider;
+		return true;
+	}
+}
+if ( ! class_exists( class: 'WP_Sitemaps_Provider' ) ) {
+	// As core 7.2 (wp-includes/sitemaps/class-wp-sitemaps-provider.php:18, :48, :58).
+	abstract class WP_Sitemaps_Provider {
+		protected $name        = '';
+		protected $object_type = '';
+
+		abstract public function get_url_list( $page_num, $object_subtype = '' );
+
+		abstract public function get_max_num_pages( $object_subtype = '' );
+	}
+}
+
+/** A wpdb whose posts count query reads the stubbed per-author counts. */
+class JhtBlWpdb extends JhtWpdbPrefix {
+	public string $posts = 'wp_posts';
+	public int $queries  = 0;
+
+	/** @return list<object> */
+	public function get_results( string $sql ): array {
+		++$this->queries;
+		$rows = array();
+		foreach ( $GLOBALS['jht_post_counts'] as $author => $count ) {
+			$rows[] = (object) array( 'post_author' => (string) $author, 'count' => (string) $count );
+		}
+		return $rows;
+	}
+}
+$GLOBALS['wpdb'] = new JhtBlWpdb();
+
+/** A main query with the query-var accessors of core's WP_Query. */
+class JhtPhQuery extends WP_Query {
+	/** @var array<string,mixed> */
+	public array $query_vars = array();
+	public bool $main        = true;
+
+	/** @param array<string,mixed> $vars Query vars. */
+	public function __construct( array $vars = array(), bool $main = true ) {
+		$this->query_vars = $vars + array( 'author' => '', 'author_name' => '', 'author__in' => array(), 'author__not_in' => array(), 'post__in' => array() );
+		$this->main       = $main;
+	}
+
+	public function get( $key, $default_value = '' ) {
+		return $this->query_vars[ $key ] ?? $default_value;
+	}
+
+	public function set( $key, $value ): void {
+		$this->query_vars[ $key ] = $value;
+	}
+
+	public function is_main_query(): bool {
+		return $this->main;
+	}
+}
+
+/** Setup: byline on, placeholder 9 with the page flag, user 5 mapped to it. */
+function jht_ph_on( bool $flag = true, array $settings = array( 'byline_placeholders' => true, 'sitemap_users' => false ) ): void {
+	jht_bl_on( $settings );
+	jpkcom_harden_trim_set_user_flag( 9, 'jpkcom_harden_trim_placeholder_page', $flag ? '1' : '' );
+	jpkcom_harden_trim_author_public_for( 0, true );
+	jpkcom_harden_trim_hidden_author_ids( true );
+	jpkcom_harden_trim_byline_mapped_ids( true );
+}
+
+jht_ph_on();
+chk( 'archive query is registered on pre_get_posts', false !== has_action( 'pre_get_posts', 'jpkcom_harden_trim_placeholder_archive_query' ) );
+chk( 'list-authors counts and sitemap init are registered', false !== has_filter( 'pre_wp_list_authors_post_counts_query', 'jpkcom_harden_trim_placeholders_post_counts' ) && false !== has_action( 'init', 'jpkcom_harden_trim_register_placeholder_sitemap' ) );
+$s = jht_bl_setup( array() );
+jpkcom_harden_trim_register_authors_features( $s );
+chk( 'default settings: none of the three is registered', false === has_action( 'pre_get_posts' ) && false === has_filter( 'pre_wp_list_authors_post_counts_query' ) && false === has_action( 'init' ) );
+
+if ( function_exists( function: 'jpkcom_harden_trim_placeholder_archive_query' ) ) {
+	jht_ph_on();
+	$q = new JhtPhQuery( array( 'author' => '9' ) );
+	jpkcom_harden_trim_placeholder_archive_query( $q );
+	chk( 'archive: author__in is the mapped users, author_name empty, author the placeholder', array( 5 ) === $q->get( 'author__in' ) && '' === $q->get( 'author_name' ) && '9' === (string) $q->get( 'author' ) );
+	chk( 'archive: no no-results side effect while users are mapped', array() === $q->get( 'post__in' ) );
+
+	$q = new JhtPhQuery( array( 'author_name' => 'redaktion' ) );
+	jpkcom_harden_trim_placeholder_archive_query( $q );
+	chk( 'archive by slug: author_name cleared, author set to the placeholder (queried object stays it), author__in mapped', '' === $q->get( 'author_name' ) && '9' === (string) $q->get( 'author' ) && array( 5 ) === $q->get( 'author__in' ) );
+
+	$q = new JhtPhQuery( array( 'author' => '9', 's' => 'x' ) );
+	jpkcom_harden_trim_placeholder_archive_query( $q );
+	chk( 'filtered listing (?author=9&s=x) is rewritten too', array( 5 ) === $q->get( 'author__in' ) && 'x' === $q->get( 's' ) );
+
+	$q = new JhtPhQuery( array( 'author' => '9' ), false );
+	jpkcom_harden_trim_placeholder_archive_query( $q );
+	chk( 'a secondary query is untouched', array() === $q->get( 'author__in' ) );
+
+	$q = new JhtPhQuery( array( 'author' => '6' ) );
+	jpkcom_harden_trim_placeholder_archive_query( $q );
+	chk( 'a real author query is untouched', array() === $q->get( 'author__in' ) && '6' === (string) $q->get( 'author' ) );
+
+	$q = new JhtPhQuery( array() );
+	jpkcom_harden_trim_placeholder_archive_query( $q );
+	chk( 'a query without an author constraint is untouched', array() === $q->get( 'author__in' ) && array() === $q->get( 'post__in' ) );
+
+	$q = new JhtPhQuery( array( 'author' => '6,9' ) );
+	jpkcom_harden_trim_placeholder_archive_query( $q );
+	chk( 'real and placeholder in one list: the mapped users are added, no empty result', array( 5 ) === $q->get( 'author__in' ) && array() === $q->get( 'post__in' ) );
+
+	$q = new JhtPhQuery( array( 'author' => '-9' ) );
+	jpkcom_harden_trim_placeholder_archive_query( $q );
+	chk( 'excluding the placeholder excludes its mapped users', array( 5 ) === $q->get( 'author__not_in' ) );
+
+	jht_bl_ctx( 'admin' );
+	$q = new JhtPhQuery( array( 'author' => '9' ) );
+	jpkcom_harden_trim_placeholder_archive_query( $q );
+	chk( 'where the byline does not apply (admin): untouched', array() === $q->get( 'author__in' ) );
+	jht_bl_ctx( 'front' );
+
+	jht_bl_ctx( 'front_editor' );
+	$q = new JhtPhQuery( array( 'author' => '9' ) );
+	jpkcom_harden_trim_placeholder_archive_query( $q );
+	chk( 'front end for an editor: rewritten as for everyone', array( 5 ) === $q->get( 'author__in' ) );
+	jht_bl_ctx( 'front' );
+
+	jht_ph_on( false );
+	$q = new JhtPhQuery( array( 'author' => '9' ) );
+	jpkcom_harden_trim_placeholder_archive_query( $q );
+	chk( 'no page flag: query untouched', array() === $q->get( 'author__in' ) );
+	$q = new JhtPhQuery( array( 'author_name' => 'redaktion' ) );
+	jpkcom_harden_trim_placeholder_archive_query( $q );
+	chk( 'no page flag, by slug: author_name stays', 'redaktion' === $q->get( 'author_name' ) );
+
+	// Without the flag the Task 4 gate answers 404 first.
+	unset( $GLOBALS['jht_status'], $GLOBALS['jht_nocache'] );
+	$GLOBALS['wp']       = (object) array( 'query_vars' => array( 'author' => '9' ) );
+	$GLOBALS['wp_query'] = jht_query_with_posts( array( 'is_author' => true ) );
+	jpkcom_harden_trim_author_archive_gate();
+	chk( 'no page flag: the archive gate answers 404', true === $GLOBALS['wp_query']->is_404 && 404 === ( $GLOBALS['jht_status'] ?? 0 ) );
+
+	jht_ph_on();
+	unset( $GLOBALS['jht_status'] );
+	$GLOBALS['wp']       = (object) array( 'query_vars' => array( 'author' => '9' ) );
+	$GLOBALS['wp_query'] = jht_query_with_posts( array( 'is_author' => true ) );
+	jpkcom_harden_trim_author_archive_gate();
+	chk( 'page flag on: the gate lets the archive through', false === $GLOBALS['wp_query']->is_404 );
+
+	// No mapped user: no author 0 side effect.
+	jht_ph_on();
+	jpkcom_harden_trim_set_user_flag( 5, 'jpkcom_harden_trim_byline', '' );
+	jpkcom_harden_trim_byline_mapped_ids( true );
+	$q = new JhtPhQuery( array( 'author' => '9' ) );
+	jpkcom_harden_trim_placeholder_archive_query( $q );
+	chk( 'nobody mapped: no results through post__in, never author__in = 0', array( 0 ) === $q->get( 'post__in' ) && array() === $q->get( 'author__in' ) && '9' === (string) $q->get( 'author' ) );
+}
+
+// wp_list_authors counts.
+
+jht_ph_on();
+$GLOBALS['jht_post_counts'] = array( 5 => 4, 6 => 2, 9 => 0 );
+$GLOBALS['wpdb']->queries   = 0;
+if ( function_exists( function: 'jpkcom_harden_trim_placeholders_post_counts' ) ) {
+	$counts = apply_filters( 'pre_wp_list_authors_post_counts_query', false, array() );
+	chk( 'list authors: the flagged placeholder counts its mapped users\' posts', is_array( $counts ) && 4 === (int) ( $counts[9] ?? 0 ) );
+	chk( 'list authors: real authors keep their counts, one query', 4 === (int) ( $counts[5] ?? -1 ) && 2 === (int) ( $counts[6] ?? -1 ) && 1 === $GLOBALS['wpdb']->queries );
+
+	jht_ph_on( false );
+	chk( 'list authors: no page flag, core computes (false)', false === apply_filters( 'pre_wp_list_authors_post_counts_query', false, array() ) );
+
+	jht_ph_on();
+	$prior = array( 5 => 10, 9 => 1 );
+	$out   = jpkcom_harden_trim_placeholders_post_counts( $prior, array() );
+	chk( 'list authors: another plugin\'s counts are the base, not recomputed', is_array( $out ) && 11 === (int) $out[9] && 10 === (int) $out[5] );
+
+	jht_bl_ctx( 'admin' );
+	chk( 'list authors: not where the byline does not apply', false === apply_filters( 'pre_wp_list_authors_post_counts_query', false, array() ) );
+	jht_bl_ctx( 'front' );
+}
+
+// Sitemap provider.
+
+jht_ph_on();
+$GLOBALS['jht_sitemap_providers'] = array();
+do_action( 'init' );
+chk( 'sitemap: registered as jhtbylines while placeholders are on', isset( $GLOBALS['jht_sitemap_providers']['jhtbylines'] ) && $GLOBALS['jht_sitemap_providers']['jhtbylines'] instanceof WP_Sitemaps_Provider );
+$prov = $GLOBALS['jht_sitemap_providers']['jhtbylines'] ?? null;
+chk( 'sitemap: the class has the announced name', is_object( $prov ) && 'jpkcom_harden_trim_placeholders_sitemap_provider' === get_class( $prov ) );
+
+jht_ph_on( true, array( 'byline_placeholders' => true, 'sitemap_users' => true ) );
+$GLOBALS['jht_sitemap_providers'] = array();
+do_action( 'init' );
+chk( 'sitemap: not registered while sitemap_users is on', array() === $GLOBALS['jht_sitemap_providers'] );
+
+$s = jht_bl_setup( array( 'byline_placeholders' => true ) );
+add_filter( 'jpkcom_harden_trim_authors_paused', static fn() => true );
+jpkcom_harden_trim_register_authors_features( $s );
+$GLOBALS['jht_sitemap_providers'] = array();
+do_action( 'init' );
+chk( 'sitemap: not registered while paused', array() === $GLOBALS['jht_sitemap_providers'] );
+
+if ( is_object( $prov ) ) {
+	jht_ph_on();
+	$GLOBALS['jht_post_counts'] = array( 5 => 4, 6 => 2, 9 => 0 );
+	$GLOBALS['jht_sitemap_providers'] = array();
+	do_action( 'init' );
+	$prov = $GLOBALS['jht_sitemap_providers']['jhtbylines'];
+	$list = $prov->get_url_list( 1 );
+	chk( 'sitemap: lists the flagged placeholder with posts through its mapped users', array( array( 'loc' => 'https://example.test/author/redaktion/' ) ) === $list );
+	chk( 'sitemap: one page', 1 === $prov->get_max_num_pages() );
+
+	// A second placeholder with the flag but without mapped users with posts, a third without the flag.
+	jht_add_user( array( 'ID' => 10, 'user_login' => 'ph10', 'user_nicename' => 'leer', 'display_name' => 'Leer' ) );
+	update_user_meta( 10, 'jpkcom_harden_trim_placeholder', '1' );
+	jpkcom_harden_trim_set_user_flag( 10, 'jpkcom_harden_trim_placeholder_page', '1' );
+	jht_add_user( array( 'ID' => 11, 'user_login' => 'ph11', 'user_nicename' => 'ohne', 'display_name' => 'Ohne' ) );
+	update_user_meta( 11, 'jpkcom_harden_trim_placeholder', '1' );
+	jht_add_user( array( 'ID' => 7, 'user_login' => 'real7', 'user_nicename' => 'real-seven', 'display_name' => 'Real Seven' ) );
+	jpkcom_harden_trim_set_user_flag( 7, 'jpkcom_harden_trim_byline', '11' );
+	$GLOBALS['jht_post_counts'][7] = 3;
+	$GLOBALS['jht_sitemap_providers'] = array();
+	do_action( 'init' );
+	$list = $GLOBALS['jht_sitemap_providers']['jhtbylines']->get_url_list( 1 );
+	chk( 'sitemap: exactly the flagged placeholders that have posts', array( array( 'loc' => 'https://example.test/author/redaktion/' ) ) === $list );
+
+	$GLOBALS['jht_post_counts'][5] = 0;
+	$GLOBALS['jht_sitemap_providers'] = array();
+	do_action( 'init' );
+	chk( 'sitemap: a placeholder whose mapped users have no posts is not listed', array() === $GLOBALS['jht_sitemap_providers']['jhtbylines']->get_url_list( 1 ) && 0 === $GLOBALS['jht_sitemap_providers']['jhtbylines']->get_max_num_pages() );
+
+	$GLOBALS['jht_post_counts'][5] = 4;
+	$GLOBALS['jht_get_users_args'] = array();
+	$GLOBALS['jht_sitemap_providers'] = array();
+	do_action( 'init' );
+	$prov = $GLOBALS['jht_sitemap_providers']['jhtbylines'];
+	$prov->get_max_num_pages();
+	$prov->get_url_list( 1 );
+	chk( 'sitemap: the id list is built once per request (max pages and list share it)', count( $GLOBALS['jht_get_users_args'] ) <= 3 );
+}
 
 chk( 'no PHP notice, warning or deprecation', array() === $bl_php_errors );
 if ( array() !== $bl_php_errors ) {

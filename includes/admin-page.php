@@ -267,6 +267,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_notice_messages' ) ) {
 			'slugs_protected' => __( 'Author URLs protected.', 'jpkcom-harden-trim' ),
 			'authors_disabled' => __( 'Author protection is off: JPKCOM_HARDEN_TRIM_DISABLE_ALL is set.', 'jpkcom-harden-trim' ),
 			'slugs_off'       => __( 'Nothing was changed: author URL protection is not switched on.', 'jpkcom-harden-trim' ),
+			'placeholder_created' => __( 'Placeholder created.', 'jpkcom-harden-trim' ),
+			'placeholder_updated' => __( 'Placeholder saved.', 'jpkcom-harden-trim' ),
+			'placeholder_deleted' => __( 'Placeholder deleted.', 'jpkcom-harden-trim' ),
+			'placeholder_refused' => __( 'The placeholder was not saved or deleted.', 'jpkcom-harden-trim' ),
 		);
 	}
 
@@ -753,6 +757,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_notices' ) ) {
 
 		$type = match ( $code ) {
 			'import_failed'   => 'error',
+			'placeholder_refused' => 'error',
 			'nothing_changed' => 'info',
 			'authors_paused'  => 'warning',
 			'slugs_off'       => 'warning',
@@ -770,6 +775,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_notices' ) ) {
 			if ( '' !== $reason ) {
 				$lines[] = $reason;
 			}
+		}
+
+		// Why a placeholder action was refused: the message of the rule that failed (shown to administrators only).
+		if ( 'placeholder_refused' === $code && isset( $lists['reason'][0] ) && is_string( $lists['reason'][0] ) && '' !== $lists['reason'][0] ) {
+			$lines[] = $lists['reason'][0];
 		}
 
 		// Entries cut by the cap in redirect_with_notice(), per list.
@@ -1235,6 +1245,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_page' ) ) {
 		// The per-user table is a form of its own, so it cannot sit inside the main form above.
 		if ( function_exists( function: 'jpkcom_harden_trim_render_authors_users' ) ) {
 			jpkcom_harden_trim_render_authors_users( $effective );
+		}
+
+		if ( function_exists( function: 'jpkcom_harden_trim_render_placeholders' ) ) {
+			jpkcom_harden_trim_render_placeholders( $effective );
 		}
 
 		jpkcom_harden_trim_render_presets();
