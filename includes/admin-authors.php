@@ -634,8 +634,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_placeholder_save' )
 	 * (jpkcom_harden_trim_can_manage_placeholders()). The per-site page flag
 	 * alone (`jht_ph_scope` = `page`) needs only `manage_options` of this
 	 * site and changes nothing else. The capability is checked before the
-	 * nonce. Refusals redirect with `placeholder_refused` and the message of
-	 * the rule that failed (the reader is an administrator).
+	 * nonce, then the pause (`authors_paused`) and `byline_placeholders`
+	 * (`placeholders_off`, as WP-CLI refuses `placeholder create` and
+	 * `update`). Refusals redirect with `placeholder_refused` and the message
+	 * of the rule that failed (the reader is an administrator).
 	 *
 	 * @since 1.3.0
 	 *
@@ -653,6 +655,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_placeholder_save' )
 
 		if ( jpkcom_harden_trim_authors_paused() ) {
 			jpkcom_harden_trim_redirect_with_notice( 'authors_paused' );
+		}
+
+		// Like WP-CLI `placeholder create` / `update`: nothing is created or changed while the switch is off.
+		if ( true !== ( jpkcom_harden_trim_settings()['byline_placeholders'] ?? false ) ) {
+			jpkcom_harden_trim_redirect_with_notice( 'placeholders_off' );
 		}
 
 		$input = isset( $_POST['jht_ph'] ) && is_array( $_POST['jht_ph'] ) ? wp_unslash( $_POST['jht_ph'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- every value goes through the placeholder functions' sanitising.
@@ -692,7 +699,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_placeholder_delete'
 	 *
 	 * Needs jpkcom_harden_trim_can_manage_placeholders() (a super admin on
 	 * multisite); the capability is checked before the nonce. Refused while any
-	 * site still maps a user to it.
+	 * site still maps a user to it. Allowed while `byline_placeholders` is off,
+	 * as WP-CLI `placeholder delete` is: that is how leftover accounts go.
 	 *
 	 * @since 1.3.0
 	 *

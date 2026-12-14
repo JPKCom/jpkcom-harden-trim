@@ -888,6 +888,27 @@ if ( function_exists( function: 'jpkcom_harden_trim_handle_placeholder_save' ) )
 	$GLOBALS['jht_caps'] = array( 'manage_options' => true, 'manage_network_users' => true );
 	$url = ph_run( $save, array( 'jht_ph' => array( 'display_name' => 'Netz', 'slug' => 'netz-team' ) ), $act );
 	chk( 'multisite: a super admin creates', str_contains( $url, 'jht_msg=placeholder_created' ) && get_user_by( 'slug', 'netz-team' ) instanceof WP_User );
+
+	// byline_placeholders off: create, edit and the page flag are refused (like WP-CLI), nothing is written.
+	$ph_off = static function (): void {
+		ph_seed();
+		$GLOBALS['jht_options'][ jpkcom_harden_trim_option_name() ]['settings']['byline_placeholders'] = false;
+		jpkcom_harden_trim_settings_reset_cache();
+	};
+	$ph_off();
+	$n   = $before();
+	$url = ph_run( $save, array( 'jht_ph' => array( 'display_name' => 'Neu', 'slug' => 'neu-team' ) ), $act );
+	chk( 'switch off: create is refused with placeholders_off, no account', str_contains( $url, 'jht_msg=placeholders_off' ) && $n === $before() && false === get_user_by( 'slug', 'neu-team' ) );
+	$url = ph_run( $save, array( 'jht_ph' => array( 'id' => '204', 'display_name' => 'Anders' ) ), $act );
+	chk( 'switch off: edit is refused, the account unchanged', str_contains( $url, 'jht_msg=placeholders_off' ) && 'Redaktion' === $GLOBALS['jht_users'][204]['display_name'] );
+	$url = ph_run( $save, array( 'jht_ph_scope' => 'page', 'jht_ph' => array( 'id' => '204', 'author_page' => '1' ) ), $act );
+	chk( 'switch off: the page flag is refused, nothing stored', str_contains( $url, 'jht_msg=placeholders_off' ) && '' === jpkcom_harden_trim_get_user_flag( 204, 'jpkcom_harden_trim_placeholder_page' ) );
+	$GLOBALS['jht_caps'] = array( 'manage_options' => false );
+	chk( 'switch off: capability still checked first (403)', 'die:403' === ph_run( $save, array( 'jht_ph' => array( 'display_name' => 'Neu' ) ), $act ) );
+	$GLOBALS['jht_caps'] = array( 'manage_options' => true );
+	chk( 'switch off: nonce still checked before the switch (403)', 'die:403' === ph_run( $save, array( 'jht_ph' => array( 'display_name' => 'Neu' ) ), $act, false ) );
+	$msgs = jpkcom_harden_trim_notice_messages();
+	chk( 'switch off: the notice names the switch', isset( $msgs['placeholders_off'] ) && str_contains( $msgs['placeholders_off'], jpkcom_harden_trim_field_label( 'byline_placeholders' ) ) );
 }
 
 if ( function_exists( function: 'jpkcom_harden_trim_handle_placeholder_delete' ) ) {
@@ -917,6 +938,13 @@ if ( function_exists( function: 'jpkcom_harden_trim_handle_placeholder_delete' )
 	$GLOBALS['jht_caps']['manage_network_users'] = true;
 	$url = ph_run( $del, array( 'jht_ph_id' => '204' ), $act );
 	chk( 'delete multisite: a super admin deletes the network account', str_contains( $url, 'jht_msg=placeholder_deleted' ) && array( 204 ) === $GLOBALS['jht_wpmu_deleted'] );
+
+	// Delete stays allowed while the switch is off (the cleanup path; WP-CLI placeholder delete allows it too).
+	ph_seed();
+	$GLOBALS['jht_options'][ jpkcom_harden_trim_option_name() ]['settings']['byline_placeholders'] = false;
+	jpkcom_harden_trim_settings_reset_cache();
+	$url = ph_run( $del, array( 'jht_ph_id' => '204' ), $act );
+	chk( 'delete with the switch off: allowed, as in WP-CLI', str_contains( $url, 'jht_msg=placeholder_deleted' ) && ! isset( $GLOBALS['jht_users'][204] ) );
 
 	ph_seed();
 	add_filter( 'jpkcom_harden_trim_authors_paused', static fn(): bool => true );

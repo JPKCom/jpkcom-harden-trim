@@ -271,6 +271,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_notice_messages' ) ) {
 			'placeholder_updated' => __( 'Placeholder saved.', 'jpkcom-harden-trim' ),
 			'placeholder_deleted' => __( 'Placeholder deleted.', 'jpkcom-harden-trim' ),
 			'placeholder_refused' => __( 'The placeholder was not saved or deleted.', 'jpkcom-harden-trim' ),
+			'placeholders_off'    => sprintf(
+				/* translators: %s: label of the setting that turns on byline placeholders. */
+				__( 'Nothing was saved: "%s" is off. Switch it on to create or change placeholders.', 'jpkcom-harden-trim' ),
+				jpkcom_harden_trim_field_label( 'byline_placeholders' )
+			),
 		);
 	}
 
@@ -762,6 +767,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_notices' ) ) {
 			'authors_paused'  => 'warning',
 			'slugs_off'       => 'warning',
 			'authors_disabled' => 'warning',
+			'placeholders_off' => 'warning',
 			'slugs_protected' => (int) ( $lists['protected'][0] ?? 0 ) > 0 ? 'success' : 'warning',
 			default           => 'success',
 		};

@@ -1281,6 +1281,16 @@ msgstr "Platzhalter gelöscht."
 msgid "The placeholder was not saved or deleted."
 msgstr "Der Platzhalter wurde nicht gespeichert oder gelöscht."
 
+#. translators: %s: label of the setting that turns on byline placeholders.
+#: includes/admin-page.php:276
+#, php-format
+msgid ""
+"Nothing was saved: \"%s\" is off. Switch it on to create or change "
+"placeholders."
+msgstr ""
+"Es wurde nichts gespeichert: „%s“ ist aus. Schalte es ein, um Platzhalter zu "
+"erstellen oder zu ändern."
+
 #: includes/admin-page.php:492 includes/admin-page.php:493
 #: includes/admin-page.php:1210
 msgid "Harden & Trim"
