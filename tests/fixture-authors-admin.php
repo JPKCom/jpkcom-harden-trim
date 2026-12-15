@@ -33,10 +33,14 @@ $end     = (int) strpos( $html, 'id="jht-security"' );
 $section = substr( $html, $start, $end - $start );
 $warns   = jpkcom_harden_trim_authors_warnings( jpkcom_harden_trim_settings() );
 
+$GLOBALS['jht_options']['permalink_structure'] = '/%author%/%postname%/';
+$posts_404 = str_contains( implode( ' ', jpkcom_harden_trim_authors_warnings( array( 'author_archives' => 'restricted' ) + jpkcom_harden_trim_settings() ) ), 'answer 404 too' );
+
 echo json_encode(
 	array(
 		'paused_warning' => str_contains( $section, 'jht-warning' ) && str_contains( $section, 'currently paused' ),
 		'paused_first'   => array() !== $warns && str_contains( $warns[0], 'currently paused' ),
+		'posts_404'      => $posts_404,
 		'note'           => str_contains( $section, 'not its target group' ),
 	)
 );

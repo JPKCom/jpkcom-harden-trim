@@ -3,7 +3,7 @@
 **Plugin Name:** JPKCom Harden & Trim  
 **Plugin URI:** https://github.com/JPKCom/jpkcom-harden-trim  
 **Description:** Secure, private & lean WordPress: hardening, privacy and performance tweaks with safe defaults.  
-**Version:** 1.3.0  
+**Version:** 1.3.1  
 **Author:** Jean Pierre Kolb <jpk@jpkc.com>  
 **Author URI:** https://www.jpkc.com  
 **Contributors:** JPKCom  
@@ -11,7 +11,7 @@
 **Requires at least:** 7.1  
 **Tested up to:** 7.2  
 **Requires PHP:** 8.3  
-**Stable tag:** 1.3.0  
+**Stable tag:** 1.3.1  
 **License:** GPL-2.0-or-later  
 **License URI:** https://www.gnu.org/licenses/gpl-2.0.html  
 **Text Domain:** jpkcom-harden-trim  
@@ -145,6 +145,13 @@ in `core` mode while byline placeholders are on: a user who is shown as a
 placeholder has a hidden archive, and a placeholder has a public archive only
 when its author page is switched on.
 
+**`%author%` in the permalink structure.** With a structure such as
+`/%author%/%postname%/` the author is part of every post request, so the posts
+of an author with a hidden archive answer 404 as well, including the posts of
+users shown as a placeholder. Administrators and the author still see them;
+check while logged out. The settings page warns about it. Use a structure
+without `%author%` if those posts must stay reachable.
+
 #### Author URL slugs
 
 In `protected` mode every write path is checked, not only the form: the REST
@@ -272,7 +279,9 @@ the database holds, so some leaks remain:
 - Code that reads `$post->post_author` and calls `get_userdata()` itself, and
   theme templates that print `get_author_posts_url()` of the real author, are
   not reached. `%author%` in the permalink structure puts the real slug into
-  post URLs; the settings page warns about it.
+  post URLs, and those posts answer 404 (see
+  "`%author%` in the permalink structure" above); the settings page warns about
+  both.
 - **On the front end `get_the_author_meta( 'user_email' )` and `…( 'login' )`
   without an ID return the placeholder's values** (an empty string and its
   internal login) after the loop has set up a mapped post. "Contact the
@@ -285,9 +294,16 @@ the database holds, so some leaks remain:
   or the REST comments show that stored name next to the placeholder's link and
   avatar, the mapping is visible for every mapped user who comments. Accepted:
   the name is what the commenter wrote.
-- Yoast SEO caches the sitemap XML: a newly hidden author stays in it until the
-  cache expires. Its schema aggregator cache and the dynamic-permalinks option
-  are documented leaks of the same kind.
+- Rank Math caches the sitemap XML as a file without an expiry date (or for 100
+  days in the database), and hiding an author here does not clear it, so a newly
+  hidden author stays in the sitemap until something does: saving Rank Math's
+  sitemap settings, or updating the user's profile in wp-admin. Saving a post in
+  the block editor is not enough, because Rank Math listens for saves only in
+  wp-admin and cron requests, not over REST.
+- Yoast SEO caches the sitemap XML only where the filter
+  `wpseo_enable_xml_sitemap_transient_caching` switches that on, then for up to a
+  day. Its schema aggregator cache and the dynamic-permalinks option are
+  documented leaks of the same kind.
 - The Yoast "site represents a person" identity is a public identity you chose
   and is never rewritten: a mapped user who is also that person stays visible as
   publisher and keeps the real `article:author` and `twitter:creator` on their
@@ -375,7 +391,7 @@ A key locked by a constant is stored, but the constant still wins.
 ### Kill switch
 
 `define( 'JPKCOM_HARDEN_TRIM_DISABLE_ALL', true );` registers no feature hooks
-at all. The settings page stays reachable and shows a notice. The value is read
+at all; only the login lock of placeholder accounts stays active. The settings page stays reachable and shows a notice. The value is read
 like every boolean constant: `'false'`, `'off'` or `0` keep the features on, and
 a value that is no boolean is ignored and named on the settings page.
 
@@ -505,7 +521,11 @@ value the way WordPress reads it (`WP_POST_REVISIONS` `true` or `-1` as
 ### Something broke. How do I switch everything off?
 
 Add `define( 'JPKCOM_HARDEN_TRIM_DISABLE_ALL', true );` to `wp-config.php`. No
-feature runs while it is defined. Deactivating the plugin does the same.
+feature runs while it is defined; only the login lock of placeholder accounts
+stays active. Deactivating the plugin switches the features off too, but it
+also ends that login lock: a placeholder account still cannot log in by itself,
+but a super admin could then set a password for it (see "Can a placeholder
+account log in?").
 
 ### Does it work with block themes?
 
@@ -593,6 +613,11 @@ rewrite rules back to WordPress, so `/random/` works again on WordPress 7.2.
 
 
 ## Changelog
+
+### 1.3.1
+* Added: the Authors section warns when the permalink structure contains `%author%` while author archives are restricted or byline placeholders are on. The posts of an author with a hidden archive answer 404 for visitors then, which administrators do not notice because they still see them
+* Docs: deactivating the plugin is not quite the same as the kill switch, because it also ends the login lock of placeholder accounts
+* Docs: Rank Math caches its sitemap without an expiry date, so a newly hidden author stays in it until that cache is cleared; Yoast SEO caches its sitemap only where a filter switches that on
 
 ### 1.3.0
 * Added: **Authors** section (Settings → Harden & Trim), entirely opt-in: nothing changes on activation or update, no preset touches it, and it is paused while the ActivityPub plugin is active (such sites are not its target group). Five new switches, each also settable by constant: `author_archives` and `author_archive_roles`, `author_slugs`, `author_slug_self_service` and `byline_placeholders`

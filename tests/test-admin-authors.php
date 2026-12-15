@@ -80,6 +80,17 @@ chk( 'hide_rest_users warning: protected + off', 1 === preg_match( WHIDE, render
 chk( 'hide_rest_users warning absent: protected + on', 1 !== preg_match( WHIDE, render_with( array( 'author_slugs' => 'protected', 'hide_rest_users' => true ) ) ) );
 chk( 'hide_rest_users warning absent: core mode', 1 !== preg_match( WHIDE, render_with( array( 'author_slugs' => 'core', 'hide_rest_users' => false ) ) ) );
 chk( '%author% warning only with placeholders on', str_contains( render_with( array( 'byline_placeholders' => true ), '/%author%/%postname%/' ), '%author%' ) && ! str_contains( render_with( array( 'byline_placeholders' => false ), '/%author%/%postname%/' ), 'jht-warning' ) && ! str_contains( render_with( array( 'byline_placeholders' => true ) ), 'jht-warning' ) );
+// With %author% the request for a post carries author_name, so the archive gate answers it like the hidden archive.
+define( 'WPOSTS', '/<p class="jht-warning">[^<]*%author%[^<]*answer 404 too/' );
+$jht_restricted = array( 'author_archives' => 'restricted', 'author_archive_roles' => array( 'administrator' ) );
+chk( '%author% 404 warning: restricted archives', 1 === preg_match( WPOSTS, render_with( $jht_restricted, '/%author%/%postname%/' ) ) );
+chk( '%author% 404 warning: byline placeholders in core mode', 1 === preg_match( WPOSTS, render_with( array( 'byline_placeholders' => true ), '/%author%/%postname%/' ) ) );
+chk( '%author% 404 warning absent: core mode without placeholders', 1 !== preg_match( WPOSTS, render_with( array(), '/%author%/%postname%/' ) ) );
+chk( '%author% 404 warning absent: structure without %author%', 1 !== preg_match( WPOSTS, render_with( $jht_restricted ) ) );
+define( 'WSLUG', '/<p class="jht-warning">[^<]*carry the real author slug/' );
+chk( '%author% slug warning: byline placeholders', 1 === preg_match( WSLUG, render_with( array( 'byline_placeholders' => true ), '/%author%/%postname%/' ) ) );
+chk( '%author% slug warning absent: restricted archives without placeholders', 1 !== preg_match( WSLUG, render_with( $jht_restricted, '/%author%/%postname%/' ) ) );
+chk( '%author% slug warning absent: structure without %author%', 1 !== preg_match( WSLUG, render_with( array( 'byline_placeholders' => true ) ) ) );
 chk( 'no paused warning without ActivityPub', ! str_contains( $authors_part, 'currently paused' ) );
 
 $out = shell_exec( 'php ' . escapeshellarg( __DIR__ . '/fixture-authors-admin.php' ) );
@@ -87,6 +98,7 @@ $rep = json_decode( (string) $out, true );
 chk( 'fixture ran', is_array( $rep ) );
 chk( 'paused warning under ActivityPub', is_array( $rep ) && true === ( $rep['paused_warning'] ?? null ) );
 chk( 'warnings list holds the paused text first', is_array( $rep ) && true === ( $rep['paused_first'] ?? null ) );
+chk( 'no %author% 404 warning under ActivityPub (the gate is not registered)', is_array( $rep ) && false === ( $rep['posts_404'] ?? null ) );
 chk( 'note still shown under ActivityPub', is_array( $rep ) && true === ( $rep['note'] ?? null ) );
 
 // Per-site user table and its handler.

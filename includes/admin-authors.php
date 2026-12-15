@@ -70,8 +70,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_authors_warnings' ) ) {
 	 */
 	function jpkcom_harden_trim_authors_warnings( array $effective ): array {
 		$warnings = array();
+		$paused   = function_exists( function: 'jpkcom_harden_trim_authors_paused' ) && jpkcom_harden_trim_authors_paused();
 
-		if ( function_exists( function: 'jpkcom_harden_trim_authors_paused' ) && jpkcom_harden_trim_authors_paused() ) {
+		if ( $paused ) {
 			$warnings[] = __( 'ActivityPub was found on this site or network, so this section is currently paused: none of these settings has an effect. Only the login lock of placeholder accounts stays active.', 'jpkcom-harden-trim' );
 		}
 
@@ -94,9 +95,16 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_authors_warnings' ) ) {
 			);
 		}
 
-		$structure = get_option( 'permalink_structure', '' );
+		$structure   = get_option( 'permalink_structure', '' );
+		$author_tag  = is_string( $structure ) && str_contains( haystack: $structure, needle: '%author%' );
+		$gate_active = 'restricted' === ( $effective['author_archives'] ?? 'core' ) || ! empty( $effective['byline_placeholders'] );
 
-		if ( ! empty( $effective['byline_placeholders'] ) && is_string( $structure ) && str_contains( haystack: $structure, needle: '%author%' ) ) {
+		// With %author% core sets author_name on requests for single posts too, so jpkcom_harden_trim_author_archive_gate() answers them.
+		if ( $author_tag && $gate_active && ! $paused ) {
+			$warnings[] = __( 'The permalink structure contains %author%, so the posts of every author with a hidden archive answer 404 too, including the posts of users shown as a placeholder. Administrators and the author still see them; check while logged out.', 'jpkcom-harden-trim' );
+		}
+
+		if ( ! empty( $effective['byline_placeholders'] ) && $author_tag ) {
 			$warnings[] = __( 'The permalink structure contains %author%, so post URLs still carry the real author slug even where a placeholder is shown in the byline.', 'jpkcom-harden-trim' );
 		}
 

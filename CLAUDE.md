@@ -491,8 +491,14 @@ Known leaks and limits (documented, not defects):
 - Blanking the Open Graph / Twitter author for mapped posts also removes the
   site-default social author fallback (Rank Math `facebook_author_urls` /
   `twitter_author_names`, The SEO Framework `facebook_author`) for those posts.
-- Yoast caches sitemap XML: a newly hidden author stays in it until the cache
-  expires. The Yoast schema aggregator cache and `wpseo_dynamic_permalinks_enabled`
+- Rank Math caches sitemap XML as a file without expiry (or a 100-day transient;
+  `modules/sitemap/class-cache.php`, 1.0.285). It is cleared when its settings are
+  saved, and on `save_post` / `profile_update` only in wp-admin and cron requests
+  (`class-sitemap.php:47` loads `Cache_Watcher` nowhere else), so not on a block
+  editor save over REST, in WP-CLI or on the user options this plugin writes.
+- Yoast caches sitemap XML only if the filter
+  `wpseo_enable_xml_sitemap_transient_caching` (default false, 28.8) is on, for up
+  to a day. The Yoast schema aggregator cache and `wpseo_dynamic_permalinks_enabled`
   (not forced) are leaks of the same kind.
 - The stored comment author name (`comment_author`) of a mapped user, and the
   REST comment `author_name`; everything else of such a comment is rewritten.
@@ -1019,7 +1025,10 @@ Privacy, Authors, Security, Roles, then (own forms below the main one) the
 Authors user table, Placeholders, Presets, Import / Export. The Authors section
 always shows the ActivityPub note, and warns for: paused, `restricted` with an
 empty role list, `protected` without `hide_rest_users`, `%author%` in the
-permalink structure while placeholders are on, and stale byline mappings. Core `form-table` markup;
+permalink structure while `restricted` or placeholders are set and the section
+is not paused (posts of hidden authors answer 404, since 1.3.1; like its siblings
+also shown under the kill switch, as a preview of what applies without it) and while placeholders are on
+(the URL carries the real slug), and stale byline mappings. Core `form-table` markup;
 admin CSS/JS load only on this screen. Per field: label, one-sentence
 description linked with `aria-describedby`, and badges (*Changes appearance*,
 *Affects editors*, *Locked by wp-config.php*, *Not available with block

@@ -205,6 +205,18 @@ msgstr ""
 "Benutzerliste der REST-API nennt weiterhin jeden Autor. Aktiviere „%s“ "
 "auch im Abschnitt „Datenschutz“."
 
+#: includes/admin-authors.php:101
+msgid ""
+"The permalink structure contains %author%, so the posts of every author with "
+"a hidden archive answer 404 too, including the posts of users shown as a "
+"placeholder. Administrators and the author still see them; check while logged "
+"out."
+msgstr ""
+"Die Permalink-Struktur enthält %author%, daher antworten auch die Beiträge "
+"aller Autoren mit verborgener Autorenseite mit 404, ebenso die Beiträge von "
+"Benutzern, die als Platzhalter erscheinen. Administratoren und der Autor "
+"selbst sehen sie weiterhin; prüfe es abgemeldet."
+
 #: includes/admin-authors.php:93
 msgid ""
 "The permalink structure contains %author%, so post URLs still carry the real "
