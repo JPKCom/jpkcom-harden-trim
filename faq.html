@@ -24,8 +24,12 @@ marked as ignored.</p>
 <h3 id="something-broke.-how-do-i-switch-everything-off">Something
 broke. How do I switch everything off?</h3>
 <p>Add <code>define( 'JPKCOM_HARDEN_TRIM_DISABLE_ALL', true );</code> to
-<code>wp-config.php</code>. No feature runs while it is defined.
-Deactivating the plugin does the same.</p>
+<code>wp-config.php</code>. No feature runs while it is defined; only
+the login lock of placeholder accounts stays active. Deactivating the
+plugin switches the features off too, but it also ends that login lock:
+a placeholder account still cannot log in by itself, but a super admin
+could then set a password for it (see “Can a placeholder account log
+in?”).</p>
 <h3 id="does-it-work-with-block-themes">Does it work with block
 themes?</h3>
 <p>Yes. Block library CSS and global styles are unavailable with block

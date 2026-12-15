@@ -456,6 +456,13 @@ byline promise also apply in <code>core</code> mode while byline
 placeholders are on: a user who is shown as a placeholder has a hidden
 archive, and a placeholder has a public archive only when its author
 page is switched on.</p>
+<p><strong><code>%author%</code> in the permalink structure.</strong>
+With a structure such as <code>/%author%/%postname%/</code> the author
+is part of every post request, so the posts of an author with a hidden
+archive answer 404 as well, including the posts of users shown as a
+placeholder. Administrators and the author still see them; check while
+logged out. The settings page warns about it. Use a structure without
+<code>%author%</code> if those posts must stay reachable.</p>
 <h4 id="author-url-slugs">Author URL slugs</h4>
 <p>In <code>protected</code> mode every write path is checked, not only
 the form: the REST API (<code>/wp/v2/users</code>,
@@ -595,7 +602,8 @@ site prints, not what the database holds, so some leaks remain:</p>
 <code>get_userdata()</code> itself, and theme templates that print
 <code>get_author_posts_url()</code> of the real author, are not reached.
 <code>%author%</code> in the permalink structure puts the real slug into
-post URLs; the settings page warns about it.</li>
+post URLs, and those posts answer 404 (see “<code>%author%</code> in the
+permalink structure” above); the settings page warns about both.</li>
 <li><strong>On the front end
 <code>get_the_author_meta( 'user_email' )</code> and
 <code>…( 'login' )</code> without an ID return the placeholder’s
@@ -610,8 +618,16 @@ a comment list, the Latest Comments block or the REST comments show that
 stored name next to the placeholder’s link and avatar, the mapping is
 visible for every mapped user who comments. Accepted: the name is what
 the commenter wrote.</li>
-<li>Yoast SEO caches the sitemap XML: a newly hidden author stays in it
-until the cache expires. Its schema aggregator cache and the
+<li>Rank Math caches the sitemap XML as a file without an expiry date
+(or for 100 days in the database), and hiding an author here does not
+clear it, so a newly hidden author stays in the sitemap until something
+does: saving Rank Math’s sitemap settings, or updating the user’s
+profile in wp-admin. Saving a post in the block editor is not enough,
+because Rank Math listens for saves only in wp-admin and cron requests,
+not over REST.</li>
+<li>Yoast SEO caches the sitemap XML only where the filter
+<code>wpseo_enable_xml_sitemap_transient_caching</code> switches that
+on, then for up to a day. Its schema aggregator cache and the
 dynamic-permalinks option are documented leaks of the same kind.</li>
 <li>The Yoast “site represents a person” identity is a public identity
 you chose and is never rewritten: a mapped user who is also that person
@@ -892,8 +908,9 @@ rejected. A key locked by a constant is stored, but the constant still
 wins.</p>
 <h3 id="kill-switch">Kill switch</h3>
 <p><code>define( 'JPKCOM_HARDEN_TRIM_DISABLE_ALL', true );</code>
-registers no feature hooks at all. The settings page stays reachable and
-shows a notice. The value is read like every boolean constant:
+registers no feature hooks at all; only the login lock of placeholder
+accounts stays active. The settings page stays reachable and shows a
+notice. The value is read like every boolean constant:
 <code>'false'</code>, <code>'off'</code> or <code>0</code> keep the
 features on, and a value that is no boolean is ignored and named on the
 settings page.</p>
