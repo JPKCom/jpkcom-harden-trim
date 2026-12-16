@@ -3,7 +3,7 @@
 **Plugin Name:** JPKCom Harden & Trim  
 **Plugin URI:** https://github.com/JPKCom/jpkcom-harden-trim  
 **Description:** Secure, private & lean WordPress: hardening, privacy and performance tweaks with safe defaults.  
-**Version:** 1.3.1  
+**Version:** 1.4.0  
 **Author:** Jean Pierre Kolb <jpk@jpkc.com>  
 **Author URI:** https://www.jpkc.com  
 **Contributors:** JPKCom  
@@ -11,7 +11,7 @@
 **Requires at least:** 7.1  
 **Tested up to:** 7.2  
 **Requires PHP:** 8.3  
-**Stable tag:** 1.3.1  
+**Stable tag:** 1.4.0  
 **License:** GPL-2.0-or-later  
 **License URI:** https://www.gnu.org/licenses/gpl-2.0.html  
 **Text Domain:** jpkcom-harden-trim  
@@ -50,6 +50,9 @@ The five **Authors** switches (author archives, slugs, byline placeholders)
 ship off, no preset ever turns them on, and neither activation nor an update
 writes a slug, creates a user or changes any author page. They are not meant
 for sites that federate their content; see "Authors" below.
+
+The four **Crawlers and scanners** switches ship off and are in no preset
+either.
 
 Three presets on the settings page (Harmless, Recommended, Strict) apply a
 whole set of switches at once. A preset only assigns the keys it manages, never
@@ -346,6 +349,84 @@ hstspreload.org rejects such responses. A page served straight from a page
 cache may not carry PHP headers at all; the server configuration is the more
 reliable place for them.
 
+### Crawlers and scanners
+
+Off by default, in no preset, global.
+
+| Setting | Default | Constant | What it does |
+|---|---|---|---|
+| Ask AI training crawlers to stay away | off | `JPKCOM_HARDEN_TRIM_BLOCK_AI_TRAINING` | Puts a group of rules in front of the `robots.txt` WordPress generates: `Disallow: /` for crawlers that collect training data. No effect on Google, Bing or Apple search results. |
+| Ask AI search and assistants to stay away | off | `JPKCOM_HARDEN_TRIM_BLOCK_AI_SEARCH` | The same for the crawlers behind AI search and assistants. **Your site can disappear from the answers of ChatGPT, Claude, Perplexity and similar services, with the links to it.** |
+| Also refuse these AI crawlers | off | `JPKCOM_HARDEN_TRIM_REFUSE_AI_AGENTS` | Additionally answers 403 to the crawlers of the groups switched on above when they name themselves in the User-Agent. Does nothing without a group. |
+| Short 404 for scanner requests | off | `JPKCOM_HARDEN_TRIM_SCANNER_404` | Answers requests for paths such as `/.env`, `/.git/config`, `/wp-config.php.bak` or `/backup.sql` with one line of text instead of a complete 404 page. |
+
+**Who is covered.** Training: `__usage_ai-training` (a shared signal, still a
+draft), `GPTBot`, `ClaudeBot`, `Google-Extended`, `Applebot-Extended`,
+`meta-externalagent`, `Amazonbot`, `CCBot`, `Bytespider`, `MistralAI-Training`,
+`AI2Bot`, `KimiBot`. Search and assistants: `OAI-SearchBot`, `ChatGPT-User`,
+`Claude-SearchBot`, `Claude-User`, `PerplexityBot`, `Perplexity-User`,
+`meta-webindexer`, `meta-externalfetcher`, `Amzn-SearchBot`, `Amzn-User`,
+`MistralAI-Index`, `MistralAI-User`, `DuckAssistBot`, `YouBot`,
+`Kimi-SearchBot`, `Kimi-User`, `ExaSearchBot`, `ExaSearchBot-Images`, `ExaUser`,
+`ShapBot`, `Shap-User`, `Google-GeminiNotebook`. Search engines (Googlebot,
+bingbot, Applebot) and link previews (`facebookexternalhit`) are never covered,
+nor are browsers an AI operates for a visitor (ChatGPT agent, Claude-Agent,
+Google-Agent).
+
+**What robots.txt can and cannot do**
+
+- It is a request. Changes usually take about a day, with some operators several
+  days or longer. Some assistants that fetch a page because a user asked for it
+  do not follow it, and `Google-GeminiNotebook` ignores it: only the 403 acts there.
+- `Google-Extended` also takes your content out of the answers of Google's AI
+  products outside Search, such as the Gemini app. Meta and Amazon use their
+  crawlers for other product features too, so your content may appear less there.
+  AI Overviews and AI Mode in Google Search are controlled in Google Search
+  Console, not here, and the use in Microsoft Copilot only page by page (see
+  Bing): both use the crawlers of the search engines, which are never covered.
+- **Bing:** from 1 February 2027 Microsoft reads the signal
+  `__usage_ai-training`. On a site that sends it, Microsoft then ignores
+  `noarchive` and `nocache`, and after 1 March 2027 it does so on every site, with
+  or without this switch. Pages may then be used in its AI answers again unless each
+  page carries `ai-grounding:disallow` for Bingbot as a meta tag or
+  `X-Robots-Tag` header. This plugin does not set that.
+- Crawlers read only the file at the top of the host. The rules have no effect
+  when the address of the site has a path (`example.com/blog`), when a physical
+  `robots.txt` exists, or with plain permalinks. The settings page,
+  `wp harden-trim status` and the ability name the reason, and the settings page
+  shows the rules so you can copy them into a physical file. "Acts" means that
+  WordPress adds the rules, not that the server delivers them: with permalinks
+  that contain `index.php`, open `/robots.txt` and check.
+- On a network with subdirectories the main site's rules apply to every site under
+  the same host name, and the switches of such a sub-site only choose the agents for
+  its own 403. A site with its own domain or subdomain has its own `robots.txt`.
+- An `Allow: /` for the same crawler elsewhere in the file wins over the rules.
+- The SEO Framework, All in One SEO and Yoast SEO Premium have training opt-outs
+  of their own; using both is harmless.
+
+**What the 403 leaves alone.** `robots.txt` and `/.well-known/` always stay
+readable, because a crawler that gets a 403 for `robots.txt` may treat the
+site as free to read. Search and assistant agents may use the REST API, so an MCP
+connection you set up keeps working; training crawlers may not. A User-Agent can
+be faked, and a page cache or CDN can answer before WordPress, so strict blocking
+belongs on the web server or CDN. The 403 asks page caches not to store it.
+
+**What the short 404 does.** It saves server load and **protects no files**: an
+existing `/.env` is sent by the web server without asking WordPress, and many
+servers answer some of these paths themselves. Names that cannot be content
+(`.env` and its copies, `.git`, `.svn`, `.hg`, `.bzr`, `.aws`, `.ssh`,
+`.vscode`, `.idea`, `.htaccess`, `.htpasswd`, `.DS_Store`, `.npmrc`, Git's own
+files, copies of `wp-config.php`, PHPUnit's `eval-stdin.php`) are answered
+before WordPress looks for a page. `.sql` files, also compressed, are answered
+only after WordPress found nothing, so a redirect you set up for one still works.
+Addresses that can be pages (`/backup/`, `/phpmyadmin/`) and plain archives
+(`/backup.zip`) are left alone, and so are searches, REST routes and
+`/.well-known/`. The requests no longer appear in Rank Math's 404 monitor, and
+those answered early do not count for the 404 limits of Wordfence and Defender.
+With plain permalinks `.sql` files are not covered, and the other names only where
+the web server passes unknown paths to WordPress: many nginx setups do, Apache
+does not.
+
 ### Role exemption
 
 | Setting | Default | Constant | What it does |
@@ -374,7 +455,7 @@ on a site where you had turned one off (for example XML-RPC for Jetpack). A
 
 Never touched by any preset: disabling comments, block library CSS, global
 styles, HSTS, feed link removal, application password settings, the role
-lists and the five Authors switches. Every other switch gets the preset's value or its default, so a preset
+lists, the five Authors switches and the four crawler switches. Every other switch gets the preset's value or its default, so a preset
 never switches heartbeat off or removes asset versions, but it does reset a
 disabled heartbeat or removed asset versions. Applying a preset asks for
 confirmation and lists the keys that changed.
@@ -468,6 +549,15 @@ in every language, as in every JPKCom plugin's abilities.
   on whether an author archive is public.
 - `jpkcom_harden_trim_byline_applies` (bool) has the final say on whether the
   byline rewrite applies to the current request.
+- `jpkcom_harden_trim_ai_agents` (array) changes the AI agents: token =>
+  `array( 'group' => 'training' or 'search', 'ua' => bool )`; `ua` false means
+  the token exists only in `robots.txt`. Entries in another shape, or with a
+  token outside `A-Z a-z 0-9 _ -`, are dropped.
+- `jpkcom_harden_trim_refuse_ai_agent` (bool, token, group) decides whether an
+  agent gets the 403; anything but `true` lets it through.
+- `jpkcom_harden_trim_scanner_path` (bool, path, stage `early` or `late`) decides
+  whether a matched path gets the short 404; anything but `true` lets WordPress
+  answer. All three can be added in a theme's `functions.php`.
 
 ### Privacy of the plugin itself
 
@@ -613,6 +703,13 @@ rewrite rules back to WordPress, so `/random/` works again on WordPress 7.2.
 
 
 ## Changelog
+
+### 1.4.0
+* Added: **Crawlers and scanners** section with four switches, all off by default and in no preset, so nothing changes with this update
+* Added: `robots.txt` rules that ask AI crawlers to stay away, separately for crawlers that collect training data and for AI search and assistants. They survive the SEO plugins that replace or rewrite `robots.txt` (measured with Rank Math, Yoast SEO, The SEO Framework and All in One SEO). The settings page, `wp harden-trim status` and the ability say when the rules cannot act (new reasons `home_path` and `static_robots`)
+* Added: optionally a 403 for the same crawlers by User-Agent. `robots.txt` and `/.well-known/` stay readable, and assistants may still use the REST API
+* Added: short 404 for scanner requests such as `/.env`, `/wp-config.php.bak` or `/backup.sql`. On a test site it took 33 ms instead of 155 ms for names that cannot be content, and 101 ms for `.sql` files, which are answered only after redirects had their turn
+* Added: filters `jpkcom_harden_trim_ai_agents`, `jpkcom_harden_trim_refuse_ai_agent` and `jpkcom_harden_trim_scanner_path`
 
 ### 1.3.1
 * Added: the Authors section warns when the permalink structure contains `%author%` while author archives are restricted or byline placeholders are on. The posts of an author with a hidden archive answer 404 for visitors then, which administrators do not notice because they still see them

@@ -365,7 +365,7 @@ $ wp --url=https://example.org harden-trim import harden-trim.json</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">423</span>
+    <span class="phpdocumentor-element-found-in__line">430</span>
 
     </aside>
 
@@ -447,7 +447,7 @@ $ wp harden-trim export --file=harden-trim.json
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">154</span>
+    <span class="phpdocumentor-element-found-in__line">161</span>
 
     </aside>
 
@@ -539,7 +539,7 @@ optimized
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">472</span>
+    <span class="phpdocumentor-element-found-in__line">479</span>
 
     </aside>
 
@@ -625,7 +625,7 @@ $ cat harden-trim.json | wp harden-trim import -
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">379</span>
+    <span class="phpdocumentor-element-found-in__line">386</span>
 
     </aside>
 
@@ -715,7 +715,7 @@ $ wp harden-trim preset recommended
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">330</span>
+    <span class="phpdocumentor-element-found-in__line">337</span>
 
     </aside>
 
@@ -798,7 +798,7 @@ options:</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">267</span>
+    <span class="phpdocumentor-element-found-in__line">274</span>
 
     </aside>
 
@@ -886,7 +886,7 @@ $ wp harden-trim reset --all --yes
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">218</span>
+    <span class="phpdocumentor-element-found-in__line">225</span>
 
     </aside>
 
@@ -982,7 +982,7 @@ $ wp harden-trim set exempt_roles administrator,editor
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">99</span>
+    <span class="phpdocumentor-element-found-in__line">106</span>
 
     </aside>
 
@@ -999,9 +999,15 @@ $ wp harden-trim set exempt_roles administrator,editor
 constant, filter or a core constant), the constant that locks it, and
 whether the feature acts. A switch can be on and still do nothing:
 the reason column says why (kill_switch, activitypub, core_constant,
-block_theme, plain_permalinks, unsupported, unused, main_site, network,
-off). Role-scoped features additionally
+block_theme, plain_permalinks, home_path, static_robots, unsupported,
+unused, main_site, network, off). Role-scoped features additionally
 skip users holding an exempt role.</p>
+<p>block_ai_training and block_ai_search report on their robots.txt rules:
+home_path (the home address has a path, crawlers read only the file at
+the top of the host), static_robots (a physical robots.txt exists) and
+plain_permalinks stop them, while refuse_ai_agents may still act. That
+they act means WordPress adds the rules, not that the server delivers
+them.</p>
 <h2>OPTIONS</h2>
 <h2>[--fields=<fields>]
 : Limit the output to specific fields.</h2>
@@ -1083,7 +1089,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">720</span>
+    <span class="phpdocumentor-element-found-in__line">727</span>
 
     </aside>
 
@@ -1138,7 +1144,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">596</span>
+    <span class="phpdocumentor-element-found-in__line">603</span>
 
     </aside>
 
@@ -1191,7 +1197,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">584</span>
+    <span class="phpdocumentor-element-found-in__line">591</span>
 
     </aside>
 
@@ -1251,7 +1257,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">757</span>
+    <span class="phpdocumentor-element-found-in__line">764</span>
 
     </aside>
 
@@ -1306,7 +1312,7 @@ $ wp harden-trim status --fields=key,value,stored,default
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">625</span>
+    <span class="phpdocumentor-element-found-in__line">632</span>
 
     </aside>
 
@@ -1364,7 +1370,7 @@ decide for themselves.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">637</span>
+    <span class="phpdocumentor-element-found-in__line">644</span>
 
     </aside>
 
@@ -1411,7 +1417,7 @@ decide for themselves.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">690</span>
+    <span class="phpdocumentor-element-found-in__line">697</span>
 
     </aside>
 
@@ -1475,7 +1481,7 @@ decide for themselves.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">738</span>
+    <span class="phpdocumentor-element-found-in__line">745</span>
 
     </aside>
 
@@ -1530,7 +1536,7 @@ decide for themselves.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">606</span>
+    <span class="phpdocumentor-element-found-in__line">613</span>
 
     </aside>
 
@@ -1577,7 +1583,7 @@ decide for themselves.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">675</span>
+    <span class="phpdocumentor-element-found-in__line">682</span>
 
     </aside>
 
@@ -1624,7 +1630,7 @@ decide for themselves.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">649</span>
+    <span class="phpdocumentor-element-found-in__line">656</span>
 
     </aside>
 
@@ -1671,7 +1677,7 @@ decide for themselves.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">661</span>
+    <span class="phpdocumentor-element-found-in__line">668</span>
 
     </aside>
 
@@ -1726,7 +1732,7 @@ decide for themselves.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/cli.php"><a href="files/includes-cli.html"><abbr title="includes/cli.php">cli.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">521</span>
+    <span class="phpdocumentor-element-found-in__line">528</span>
 
     </aside>
 

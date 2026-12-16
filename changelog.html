@@ -1,4 +1,29 @@
-<h3 id="section">1.3.1</h3>
+<h3 id="section">1.4.0</h3>
+<ul>
+<li>Added: <strong>Crawlers and scanners</strong> section with four
+switches, all off by default and in no preset, so nothing changes with
+this update</li>
+<li>Added: <code>robots.txt</code> rules that ask AI crawlers to stay
+away, separately for crawlers that collect training data and for AI
+search and assistants. They survive the SEO plugins that replace or
+rewrite <code>robots.txt</code> (measured with Rank Math, Yoast SEO, The
+SEO Framework and All in One SEO). The settings page,
+<code>wp harden-trim status</code> and the ability say when the rules
+cannot act (new reasons <code>home_path</code> and
+<code>static_robots</code>)</li>
+<li>Added: optionally a 403 for the same crawlers by User-Agent.
+<code>robots.txt</code> and <code>/.well-known/</code> stay readable,
+and assistants may still use the REST API</li>
+<li>Added: short 404 for scanner requests such as <code>/.env</code>,
+<code>/wp-config.php.bak</code> or <code>/backup.sql</code>. On a test
+site it took 33 ms instead of 155 ms for names that cannot be content,
+and 101 ms for <code>.sql</code> files, which are answered only after
+redirects had their turn</li>
+<li>Added: filters <code>jpkcom_harden_trim_ai_agents</code>,
+<code>jpkcom_harden_trim_refuse_ai_agent</code> and
+<code>jpkcom_harden_trim_scanner_path</code></li>
+</ul>
+<h3 id="section-1">1.3.1</h3>
 <ul>
 <li>Added: the Authors section warns when the permalink structure
 contains <code>%author%</code> while author archives are restricted or
@@ -11,7 +36,7 @@ switch, because it also ends the login lock of placeholder accounts</li>
 newly hidden author stays in it until that cache is cleared; Yoast SEO
 caches its sitemap only where a filter switches that on</li>
 </ul>
-<h3 id="section-1">1.3.0</h3>
+<h3 id="section-2">1.3.0</h3>
 <ul>
 <li>Added: <strong>Authors</strong> section (Settings → Harden &amp;
 Trim), entirely opt-in: nothing changes on activation or update, no
@@ -96,7 +121,7 @@ back to WordPress. No effect before WordPress 7.2;
 <code>wp harden-trim status</code> and the ability report the reason
 <code>unsupported</code> there</li>
 </ul>
-<h3 id="section-2">1.2.1</h3>
+<h3 id="section-3">1.2.1</h3>
 <ul>
 <li>Fixed: on WordPress 7.2, with <em>Disable comments</em> on, emoji
 reactions to block editor Notes did not work. WordPress 7.2 stores a
@@ -125,7 +150,7 @@ release package, which would have replaced the working tree. WordPress
 <li>Changed: <code>Tested up to</code> raised to WordPress 7.2 (tested
 against 7.2-RC6), and tested with WP-CLI 3.0.1</li>
 </ul>
-<h3 id="section-3">1.2.0</h3>
+<h3 id="section-4">1.2.0</h3>
 <ul>
 <li>Added: WP-CLI command <code>wp harden-trim</code> with
 <code>status</code>, <code>get</code>, <code>set</code>,
@@ -145,7 +170,7 @@ page. Administrators only (<code>manage_options</code>);
 <li>Changed: nothing for existing sites. No setting, default or feature
 behaves differently</li>
 </ul>
-<h3 id="section-4">1.1.3</h3>
+<h3 id="section-5">1.1.3</h3>
 <ul>
 <li>Added: updates for inactive JPKCom plugins. WordPress never runs the
 code of a deactivated plugin, so its own updater never ran and it was
@@ -168,20 +193,20 @@ the renamed folder. Update information is fetched only for users who can
 update plugins, in WordPress’s update cron and in WP-CLI, never for
 anonymous visitors</li>
 </ul>
-<h3 id="section-5">1.1.2</h3>
+<h3 id="section-6">1.1.2</h3>
 <ul>
 <li>Added: a plugin icon. The update manifest now points WordPress to
 the JPKCom logo, so the Updates screen (Dashboard → Updates) shows it
 next to this plugin instead of the generic pattern wordpress.org
 generates from the slug</li>
 </ul>
-<h3 id="section-6">1.1.1</h3>
+<h3 id="section-7">1.1.1</h3>
 <ul>
 <li>Changed: the German translations call the defaults “Standardwerte”;
 “Voreinstellungen” now only means the presets, so the settings page no
 longer uses one word for both</li>
 </ul>
-<h3 id="section-7">1.1.0</h3>
+<h3 id="section-8">1.1.0</h3>
 <ul>
 <li>Changed: <strong>XML-RPC is blocked on every site right after this
 update</strong>, because the new “Disable XML-RPC” switch is on by
@@ -216,7 +241,7 @@ plugin is active</li>
 <li>Added: German translations of the new texts (<code>de_DE</code>,
 <code>de_DE_formal</code>)</li>
 </ul>
-<h3 id="section-8">1.0.1</h3>
+<h3 id="section-9">1.0.1</h3>
 <ul>
 <li>Changed: the updater keeps its manifest cache, its failure marker
 and its fetch lock in site transients. On multisite the network now
@@ -225,7 +250,7 @@ nothing changes</li>
 <li>Changed: uninstalling also removes the updater’s network-wide cache
 entries, and still the per-site ones 1.0.0 wrote</li>
 </ul>
-<h3 id="section-9">1.0.0</h3>
+<h3 id="section-10">1.0.0</h3>
 <ul>
 <li>Added: Initial release.</li>
 <li>Added: performance switches (emoji, self pingbacks, asset versions,

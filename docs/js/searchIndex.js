@@ -246,6 +246,16 @@ Search.appendIndex(
             "summary": "Which\u0020features\u0020honour\u0020the\u0020role\u0020exemption\u0020and\u0020which\u0020are\u0020global.",
             "url": "namespaces/default.html#function_jpkcom_harden_trim_render_role_scope"
         },                {
+            "fqsen": "\\jpkcom_harden_trim_crawlers_warning\u0028\u0029",
+            "name": "jpkcom_harden_trim_crawlers_warning",
+            "summary": "Why\u0020the\u0020robots.txt\u0020rules\u0020do\u0020not,\u0020or\u0020perhaps\u0020do\u0020not,\u0020reach\u0020crawlers.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_crawlers_warning"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_render_crawlers_extras\u0028\u0029",
+            "name": "jpkcom_harden_trim_render_crawlers_extras",
+            "summary": "Print\u0020the\u0020warning,\u0020the\u0020notes,\u0020the\u0020agents\u0020and\u0020the\u0020rules\u0020below\u0020the\u0020crawlers\u0020table.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_render_crawlers_extras"
+        },                {
             "fqsen": "\\jpkcom_harden_trim_render_presets\u0028\u0029",
             "name": "jpkcom_harden_trim_render_presets",
             "summary": "The\u0020presets\u0020section\u003A\u0020what\u0020each\u0020preset\u0020sets,\u0020and\u0020one\u0020button\u0020per\u0020preset.",
@@ -1476,6 +1486,111 @@ Search.appendIndex(
             "summary": "\u0060init\u0060\u003A\u0020register\u0020the\u0020sitemap\u0020provider\u0020of\u0020the\u0020placeholder\u0020archives.",
             "url": "namespaces/default.html#function_jpkcom_harden_trim_register_placeholder_sitemap"
         },                {
+            "fqsen": "\\DONOTCACHEPAGE",
+            "name": "DONOTCACHEPAGE",
+            "summary": "",
+            "url": "namespaces/default.html#constant_DONOTCACHEPAGE"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_register_crawlers_features\u0028\u0029",
+            "name": "jpkcom_harden_trim_register_crawlers_features",
+            "summary": "Register\u0020the\u0020hooks\u0020of\u0020the\u0020active\u0020crawler\u0020and\u0020scanner\u0020features.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_register_crawlers_features"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_ai_agents\u0028\u0029",
+            "name": "jpkcom_harden_trim_ai_agents",
+            "summary": "The\u0020AI\u0020agents\u0020both\u0020mechanisms\u0020use\u003A\u0020the\u0020one\u0020table\u0020everything\u0020reads.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_ai_agents"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_ai_groups\u0028\u0029",
+            "name": "jpkcom_harden_trim_ai_groups",
+            "summary": "The\u0020agent\u0020groups\u0020that\u0020are\u0020switched\u0020on.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_ai_groups"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_ai_tokens\u0028\u0029",
+            "name": "jpkcom_harden_trim_ai_tokens",
+            "summary": "The\u0020tokens\u0020of\u0020one\u0020agent\u0020group.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_ai_tokens"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_robots_rules\u0028\u0029",
+            "name": "jpkcom_harden_trim_robots_rules",
+            "summary": "The\u0020robots.txt\u0020rules\u0020of\u0020the\u0020active\u0020groups,\u0020each\u0020followed\u0020by\u0020a\u0020blank\u0020line.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_robots_rules"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_filter_robots_txt\u0028\u0029",
+            "name": "jpkcom_harden_trim_filter_robots_txt",
+            "summary": "\u0060robots_txt\u0060\u0020callback\u003A\u0020put\u0020the\u0020rules\u0020in\u0020front\u0020of\u0020the\u0020existing\u0020text.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_filter_robots_txt"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_robots_root\u0028\u0029",
+            "name": "jpkcom_harden_trim_robots_root",
+            "summary": "The\u0020directory\u0020the\u0020web\u0020server\u0020serves\u0020as\u0020the\u0020top\u0020of\u0020the\u0020host.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_robots_root"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_robots_state\u0028\u0029",
+            "name": "jpkcom_harden_trim_robots_state",
+            "summary": "Why\u0020the\u0020robots.txt\u0020rules\u0020cannot\u0020act\u0020on\u0020this\u0020site.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_robots_state"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_is_front_controller\u0028\u0029",
+            "name": "jpkcom_harden_trim_is_front_controller",
+            "summary": "Whether\u0020index.php\u0020serves\u0020this\u0020request.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_is_front_controller"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_normalize_path\u0028\u0029",
+            "name": "jpkcom_harden_trim_normalize_path",
+            "summary": "The\u0020path\u0020of\u0020a\u0020request\u0020below\u0020the\u0020home\u0020address,\u0020decoded\u0020once.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_normalize_path"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_request_path\u0028\u0029",
+            "name": "jpkcom_harden_trim_request_path",
+            "summary": "The\u0020normalised\u0020path\u0020of\u0020the\u0020current\u0020request.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_request_path"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_rest_prefix\u0028\u0029",
+            "name": "jpkcom_harden_trim_rest_prefix",
+            "summary": "The\u0020REST\u0020URL\u0020prefix\u0020of\u0020the\u0020site.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_rest_prefix"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_send_short_response\u0028\u0029",
+            "name": "jpkcom_harden_trim_send_short_response",
+            "summary": "Send\u0020one\u0020line\u0020of\u0020plain\u0020text\u0020with\u0020a\u0020status.\u0020The\u0020callers\u0020exit.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_send_short_response"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_match_ai_agent\u0028\u0029",
+            "name": "jpkcom_harden_trim_match_ai_agent",
+            "summary": "The\u0020token\u0020of\u0020one\u0020agent\u0020group\u0020a\u0020User\u002DAgent\u0020names.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_match_ai_agent"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_refused_ai_agent\u0028\u0029",
+            "name": "jpkcom_harden_trim_refused_ai_agent",
+            "summary": "The\u0020AI\u0020agent\u0020to\u0020refuse\u0020on\u0020this\u0020request.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_refused_ai_agent"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_refuse_ai_agents\u0028\u0029",
+            "name": "jpkcom_harden_trim_refuse_ai_agents",
+            "summary": "\u0060init\u0060\u0020priority\u00200\u0020callback\u003A\u0020answer\u0020403\u0020to\u0020the\u0020selected\u0020AI\u0020agents.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_refuse_ai_agents"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_scanner_stage\u0028\u0029",
+            "name": "jpkcom_harden_trim_scanner_stage",
+            "summary": "When\u0020a\u0020path\u0020gets\u0020the\u0020short\u0020404\u003A\u0020at\u0020once,\u0020or\u0020after\u0020WordPress\u0020found\u0020nothing.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_scanner_stage"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_scanner_match\u0028\u0029",
+            "name": "jpkcom_harden_trim_scanner_match",
+            "summary": "The\u0020scanner\u0020stage\u0020of\u0020the\u0020current\u0020request.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_scanner_match"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_scanner_early\u0028\u0029",
+            "name": "jpkcom_harden_trim_scanner_early",
+            "summary": "\u0060init\u0060\u0020priority\u00200\u0020callback\u003A\u0020short\u0020404\u0020for\u0020names\u0020that\u0020cannot\u0020be\u0020content.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_scanner_early"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_scanner_late\u0028\u0029",
+            "name": "jpkcom_harden_trim_scanner_late",
+            "summary": "\u0060template_redirect\u0060\u0020callback\u003A\u0020short\u0020404\u0020for\u0020\u0060.sql\u0060\u0020once\u0020WordPress\u0020found\u0020nothing.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_scanner_late"
+        },                {
             "fqsen": "\\jpkcom_harden_trim_register_head_features\u0028\u0029",
             "name": "jpkcom_harden_trim_register_head_features",
             "summary": "Remove\u0020the\u0020head\u0020output\u0020of\u0020the\u0020active\u0020head\u0020features.",
@@ -1998,7 +2113,7 @@ Search.appendIndex(
         },                {
             "fqsen": "\\jpkcom_harden_trim_schema\u0028\u0029",
             "name": "jpkcom_harden_trim_schema",
-            "summary": "Every\u0020setting,\u0020in\u0020settings\u002Dpage\u0020order\u0020\u0028performance,\u0020head,\u0020privacy,\u0020authors,\u0020security,\u0020roles\u0029.",
+            "summary": "Every\u0020setting,\u0020in\u0020settings\u002Dpage\u0020order\u0020\u0028performance,\u0020head,\u0020privacy,\u0020authors,\u0020security,\u0020crawlers,\u0020roles\u0029.",
             "url": "namespaces/default.html#function_jpkcom_harden_trim_schema"
         },                {
             "fqsen": "\\jpkcom_harden_trim_defaults\u0028\u0029",

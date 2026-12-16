@@ -4,7 +4,7 @@
 https://github.com/JPKCom/jpkcom-harden-trim<br />
 <strong>Description:</strong> Secure, private &amp; lean WordPress:
 hardening, privacy and performance tweaks with safe defaults.<br />
-<strong>Version:</strong> 1.3.1<br />
+<strong>Version:</strong> 1.4.0<br />
 <strong>Author:</strong> Jean Pierre Kolb <a href="mailto:jpk@jpkc.com"
 class="email">jpk@jpkc.com</a><br />
 <strong>Author URI:</strong> https://www.jpkc.com<br />
@@ -14,7 +14,7 @@ Cleanup<br />
 <strong>Requires at least:</strong> 7.1<br />
 <strong>Tested up to:</strong> 7.2<br />
 <strong>Requires PHP:</strong> 8.3<br />
-<strong>Stable tag:</strong> 1.3.1<br />
+<strong>Stable tag:</strong> 1.4.0<br />
 <strong>License:</strong> GPL-2.0-or-later<br />
 <strong>License URI:</strong>
 https://www.gnu.org/licenses/gpl-2.0.html<br />
@@ -53,6 +53,8 @@ byline placeholders) ship off, no preset ever turns them on, and neither
 activation nor an update writes a slug, creates a user or changes any
 author page. They are not meant for sites that federate their content;
 see “Authors” below.</p>
+<p>The four <strong>Crawlers and scanners</strong> switches ship off and
+are in no preset either.</p>
 <p>Three presets on the settings page (Harmless, Recommended, Strict)
 apply a whole set of switches at once. A preset only assigns the keys it
 manages, never touches a locked key, and can never switch on the risky
@@ -843,6 +845,149 @@ because browsers only use the first one and hstspreload.org rejects such
 responses. A page served straight from a page cache may not carry PHP
 headers at all; the server configuration is the more reliable place for
 them.</p>
+<h3 id="crawlers-and-scanners">Crawlers and scanners</h3>
+<p>Off by default, in no preset, global.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Constant</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ask AI training crawlers to stay away</td>
+<td>off</td>
+<td><code>JPKCOM_HARDEN_TRIM_BLOCK_AI_TRAINING</code></td>
+<td>Puts a group of rules in front of the <code>robots.txt</code>
+WordPress generates: <code>Disallow: /</code> for crawlers that collect
+training data. No effect on Google, Bing or Apple search results.</td>
+</tr>
+<tr>
+<td>Ask AI search and assistants to stay away</td>
+<td>off</td>
+<td><code>JPKCOM_HARDEN_TRIM_BLOCK_AI_SEARCH</code></td>
+<td>The same for the crawlers behind AI search and assistants.
+<strong>Your site can disappear from the answers of ChatGPT, Claude,
+Perplexity and similar services, with the links to it.</strong></td>
+</tr>
+<tr>
+<td>Also refuse these AI crawlers</td>
+<td>off</td>
+<td><code>JPKCOM_HARDEN_TRIM_REFUSE_AI_AGENTS</code></td>
+<td>Additionally answers 403 to the crawlers of the groups switched on
+above when they name themselves in the User-Agent. Does nothing without
+a group.</td>
+</tr>
+<tr>
+<td>Short 404 for scanner requests</td>
+<td>off</td>
+<td><code>JPKCOM_HARDEN_TRIM_SCANNER_404</code></td>
+<td>Answers requests for paths such as <code>/.env</code>,
+<code>/.git/config</code>, <code>/wp-config.php.bak</code> or
+<code>/backup.sql</code> with one line of text instead of a complete 404
+page.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Who is covered.</strong> Training:
+<code>__usage_ai-training</code> (a shared signal, still a draft),
+<code>GPTBot</code>, <code>ClaudeBot</code>,
+<code>Google-Extended</code>, <code>Applebot-Extended</code>,
+<code>meta-externalagent</code>, <code>Amazonbot</code>,
+<code>CCBot</code>, <code>Bytespider</code>,
+<code>MistralAI-Training</code>, <code>AI2Bot</code>,
+<code>KimiBot</code>. Search and assistants: <code>OAI-SearchBot</code>,
+<code>ChatGPT-User</code>, <code>Claude-SearchBot</code>,
+<code>Claude-User</code>, <code>PerplexityBot</code>,
+<code>Perplexity-User</code>, <code>meta-webindexer</code>,
+<code>meta-externalfetcher</code>, <code>Amzn-SearchBot</code>,
+<code>Amzn-User</code>, <code>MistralAI-Index</code>,
+<code>MistralAI-User</code>, <code>DuckAssistBot</code>,
+<code>YouBot</code>, <code>Kimi-SearchBot</code>,
+<code>Kimi-User</code>, <code>ExaSearchBot</code>,
+<code>ExaSearchBot-Images</code>, <code>ExaUser</code>,
+<code>ShapBot</code>, <code>Shap-User</code>,
+<code>Google-GeminiNotebook</code>. Search engines (Googlebot, bingbot,
+Applebot) and link previews (<code>facebookexternalhit</code>) are never
+covered, nor are browsers an AI operates for a visitor (ChatGPT agent,
+Claude-Agent, Google-Agent).</p>
+<p><strong>What robots.txt can and cannot do</strong></p>
+<ul>
+<li>It is a request. Changes usually take about a day, with some
+operators several days or longer. Some assistants that fetch a page
+because a user asked for it do not follow it, and
+<code>Google-GeminiNotebook</code> ignores it: only the 403 acts
+there.</li>
+<li><code>Google-Extended</code> also takes your content out of the
+answers of Google’s AI products outside Search, such as the Gemini app.
+Meta and Amazon use their crawlers for other product features too, so
+your content may appear less there. AI Overviews and AI Mode in Google
+Search are controlled in Google Search Console, not here, and the use in
+Microsoft Copilot only page by page (see Bing): both use the crawlers of
+the search engines, which are never covered.</li>
+<li><strong>Bing:</strong> from 1 February 2027 Microsoft reads the
+signal <code>__usage_ai-training</code>. On a site that sends it,
+Microsoft then ignores <code>noarchive</code> and <code>nocache</code>,
+and after 1 March 2027 it does so on every site, with or without this
+switch. Pages may then be used in its AI answers again unless each page
+carries <code>ai-grounding:disallow</code> for Bingbot as a meta tag or
+<code>X-Robots-Tag</code> header. This plugin does not set that.</li>
+<li>Crawlers read only the file at the top of the host. The rules have
+no effect when the address of the site has a path
+(<code>example.com/blog</code>), when a physical <code>robots.txt</code>
+exists, or with plain permalinks. The settings page,
+<code>wp harden-trim status</code> and the ability name the reason, and
+the settings page shows the rules so you can copy them into a physical
+file. “Acts” means that WordPress adds the rules, not that the server
+delivers them: with permalinks that contain <code>index.php</code>, open
+<code>/robots.txt</code> and check.</li>
+<li>On a network with subdirectories the main site’s rules apply to
+every site under the same host name, and the switches of such a sub-site
+only choose the agents for its own 403. A site with its own domain or
+subdomain has its own <code>robots.txt</code>.</li>
+<li>An <code>Allow: /</code> for the same crawler elsewhere in the file
+wins over the rules.</li>
+<li>The SEO Framework, All in One SEO and Yoast SEO Premium have
+training opt-outs of their own; using both is harmless.</li>
+</ul>
+<p><strong>What the 403 leaves alone.</strong> <code>robots.txt</code>
+and <code>/.well-known/</code> always stay readable, because a crawler
+that gets a 403 for <code>robots.txt</code> may treat the site as free
+to read. Search and assistant agents may use the REST API, so an MCP
+connection you set up keeps working; training crawlers may not. A
+User-Agent can be faked, and a page cache or CDN can answer before
+WordPress, so strict blocking belongs on the web server or CDN. The 403
+asks page caches not to store it.</p>
+<p><strong>What the short 404 does.</strong> It saves server load and
+<strong>protects no files</strong>: an existing <code>/.env</code> is
+sent by the web server without asking WordPress, and many servers answer
+some of these paths themselves. Names that cannot be content
+(<code>.env</code> and its copies, <code>.git</code>, <code>.svn</code>,
+<code>.hg</code>, <code>.bzr</code>, <code>.aws</code>,
+<code>.ssh</code>, <code>.vscode</code>, <code>.idea</code>,
+<code>.htaccess</code>, <code>.htpasswd</code>, <code>.DS_Store</code>,
+<code>.npmrc</code>, Git’s own files, copies of
+<code>wp-config.php</code>, PHPUnit’s <code>eval-stdin.php</code>) are
+answered before WordPress looks for a page. <code>.sql</code> files,
+also compressed, are answered only after WordPress found nothing, so a
+redirect you set up for one still works. Addresses that can be pages
+(<code>/backup/</code>, <code>/phpmyadmin/</code>) and plain archives
+(<code>/backup.zip</code>) are left alone, and so are searches, REST
+routes and <code>/.well-known/</code>. The requests no longer appear in
+Rank Math’s 404 monitor, and those answered early do not count for the
+404 limits of Wordfence and Defender. With plain permalinks
+<code>.sql</code> files are not covered, and the other names only where
+the web server passes unknown paths to WordPress: many nginx setups do,
+Apache does not.</p>
 <h3 id="role-exemption">Role exemption</h3>
 <table>
 <colgroup>
@@ -918,11 +1063,11 @@ turned one off (for example XML-RPC for Jetpack). A
 <code>wp-config.php</code> constant keeps a switch off regardless.</p>
 <p>Never touched by any preset: disabling comments, block library CSS,
 global styles, HSTS, feed link removal, application password settings,
-the role lists and the five Authors switches. Every other switch gets
-the preset’s value or its default, so a preset never switches heartbeat
-off or removes asset versions, but it does reset a disabled heartbeat or
-removed asset versions. Applying a preset asks for confirmation and
-lists the keys that changed.</p>
+the role lists, the five Authors switches and the four crawler switches.
+Every other switch gets the preset’s value or its default, so a preset
+never switches heartbeat off or removes asset versions, but it does
+reset a disabled heartbeat or removed asset versions. Applying a preset
+asks for confirmation and lists the keys that changed.</p>
 <h3 id="import-and-export">Import and export</h3>
 <p><strong>Export</strong> downloads the stored settings as a JSON file.
 It contains no site URL and no user data. <strong>Import</strong>
@@ -1100,6 +1245,20 @@ found”.</li>
 public.</li>
 <li><code>jpkcom_harden_trim_byline_applies</code> (bool) has the final
 say on whether the byline rewrite applies to the current request.</li>
+<li><code>jpkcom_harden_trim_ai_agents</code> (array) changes the AI
+agents: token =&gt;
+<code>array( 'group' =&gt; 'training' or 'search', 'ua' =&gt; bool )</code>;
+<code>ua</code> false means the token exists only in
+<code>robots.txt</code>. Entries in another shape, or with a token
+outside <code>A-Z a-z 0-9 _ -</code>, are dropped.</li>
+<li><code>jpkcom_harden_trim_refuse_ai_agent</code> (bool, token, group)
+decides whether an agent gets the 403; anything but <code>true</code>
+lets it through.</li>
+<li><code>jpkcom_harden_trim_scanner_path</code> (bool, path, stage
+<code>early</code> or <code>late</code>) decides whether a matched path
+gets the short 404; anything but <code>true</code> lets WordPress
+answer. All three can be added in a theme’s
+<code>functions.php</code>.</li>
 </ul>
 <h3 id="privacy-of-the-plugin-itself">Privacy of the plugin itself</h3>
 <p>No remote requests, no telemetry, no tracking. The one exception is
@@ -1243,7 +1402,32 @@ change is irreversible. Deactivating keeps the settings; it only hands
 the rewrite rules back to WordPress, so <code>/random/</code> works
 again on WordPress 7.2.</p>
 <h2 id="changelog">Changelog</h2>
-<h3 id="section">1.3.1</h3>
+<h3 id="section">1.4.0</h3>
+<ul>
+<li>Added: <strong>Crawlers and scanners</strong> section with four
+switches, all off by default and in no preset, so nothing changes with
+this update</li>
+<li>Added: <code>robots.txt</code> rules that ask AI crawlers to stay
+away, separately for crawlers that collect training data and for AI
+search and assistants. They survive the SEO plugins that replace or
+rewrite <code>robots.txt</code> (measured with Rank Math, Yoast SEO, The
+SEO Framework and All in One SEO). The settings page,
+<code>wp harden-trim status</code> and the ability say when the rules
+cannot act (new reasons <code>home_path</code> and
+<code>static_robots</code>)</li>
+<li>Added: optionally a 403 for the same crawlers by User-Agent.
+<code>robots.txt</code> and <code>/.well-known/</code> stay readable,
+and assistants may still use the REST API</li>
+<li>Added: short 404 for scanner requests such as <code>/.env</code>,
+<code>/wp-config.php.bak</code> or <code>/backup.sql</code>. On a test
+site it took 33 ms instead of 155 ms for names that cannot be content,
+and 101 ms for <code>.sql</code> files, which are answered only after
+redirects had their turn</li>
+<li>Added: filters <code>jpkcom_harden_trim_ai_agents</code>,
+<code>jpkcom_harden_trim_refuse_ai_agent</code> and
+<code>jpkcom_harden_trim_scanner_path</code></li>
+</ul>
+<h3 id="section-1">1.3.1</h3>
 <ul>
 <li>Added: the Authors section warns when the permalink structure
 contains <code>%author%</code> while author archives are restricted or
@@ -1256,7 +1440,7 @@ switch, because it also ends the login lock of placeholder accounts</li>
 newly hidden author stays in it until that cache is cleared; Yoast SEO
 caches its sitemap only where a filter switches that on</li>
 </ul>
-<h3 id="section-1">1.3.0</h3>
+<h3 id="section-2">1.3.0</h3>
 <ul>
 <li>Added: <strong>Authors</strong> section (Settings → Harden &amp;
 Trim), entirely opt-in: nothing changes on activation or update, no
@@ -1341,7 +1525,7 @@ back to WordPress. No effect before WordPress 7.2;
 <code>wp harden-trim status</code> and the ability report the reason
 <code>unsupported</code> there</li>
 </ul>
-<h3 id="section-2">1.2.1</h3>
+<h3 id="section-3">1.2.1</h3>
 <ul>
 <li>Fixed: on WordPress 7.2, with <em>Disable comments</em> on, emoji
 reactions to block editor Notes did not work. WordPress 7.2 stores a
@@ -1370,7 +1554,7 @@ release package, which would have replaced the working tree. WordPress
 <li>Changed: <code>Tested up to</code> raised to WordPress 7.2 (tested
 against 7.2-RC6), and tested with WP-CLI 3.0.1</li>
 </ul>
-<h3 id="section-3">1.2.0</h3>
+<h3 id="section-4">1.2.0</h3>
 <ul>
 <li>Added: WP-CLI command <code>wp harden-trim</code> with
 <code>status</code>, <code>get</code>, <code>set</code>,
@@ -1390,7 +1574,7 @@ page. Administrators only (<code>manage_options</code>);
 <li>Changed: nothing for existing sites. No setting, default or feature
 behaves differently</li>
 </ul>
-<h3 id="section-4">1.1.3</h3>
+<h3 id="section-5">1.1.3</h3>
 <ul>
 <li>Added: updates for inactive JPKCom plugins. WordPress never runs the
 code of a deactivated plugin, so its own updater never ran and it was
@@ -1413,20 +1597,20 @@ the renamed folder. Update information is fetched only for users who can
 update plugins, in WordPress’s update cron and in WP-CLI, never for
 anonymous visitors</li>
 </ul>
-<h3 id="section-5">1.1.2</h3>
+<h3 id="section-6">1.1.2</h3>
 <ul>
 <li>Added: a plugin icon. The update manifest now points WordPress to
 the JPKCom logo, so the Updates screen (Dashboard → Updates) shows it
 next to this plugin instead of the generic pattern wordpress.org
 generates from the slug</li>
 </ul>
-<h3 id="section-6">1.1.1</h3>
+<h3 id="section-7">1.1.1</h3>
 <ul>
 <li>Changed: the German translations call the defaults “Standardwerte”;
 “Voreinstellungen” now only means the presets, so the settings page no
 longer uses one word for both</li>
 </ul>
-<h3 id="section-7">1.1.0</h3>
+<h3 id="section-8">1.1.0</h3>
 <ul>
 <li>Changed: <strong>XML-RPC is blocked on every site right after this
 update</strong>, because the new “Disable XML-RPC” switch is on by
@@ -1461,7 +1645,7 @@ plugin is active</li>
 <li>Added: German translations of the new texts (<code>de_DE</code>,
 <code>de_DE_formal</code>)</li>
 </ul>
-<h3 id="section-8">1.0.1</h3>
+<h3 id="section-9">1.0.1</h3>
 <ul>
 <li>Changed: the updater keeps its manifest cache, its failure marker
 and its fetch lock in site transients. On multisite the network now
@@ -1470,7 +1654,7 @@ nothing changes</li>
 <li>Changed: uninstalling also removes the updater’s network-wide cache
 entries, and still the per-site ones 1.0.0 wrote</li>
 </ul>
-<h3 id="section-9">1.0.0</h3>
+<h3 id="section-10">1.0.0</h3>
 <ul>
 <li>Added: Initial release.</li>
 <li>Added: performance switches (emoji, self pingbacks, asset versions,
