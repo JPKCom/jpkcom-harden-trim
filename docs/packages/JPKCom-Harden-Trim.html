@@ -2740,7 +2740,7 @@ an active setting from acting.</dd>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">459</span>
+    <span class="phpdocumentor-element-found-in__line">469</span>
 
     </aside>
 
@@ -15577,7 +15577,7 @@ Rank Math and Defender apply the filter outside a robots.txt request.
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">293</span>
+    <span class="phpdocumentor-element-found-in__line">296</span>
 
     </aside>
 
@@ -15590,8 +15590,10 @@ Rank Math and Defender apply the filter outside a robots.txt request.
 
         <section class="phpdocumentor-description"><p>Only meaningful while the home address has no path. Not get_home_path(),
 which reads SCRIPT_FILENAME and fails over REST and WP-CLI when core sits
-in its own directory: the path of the <code class="prettyprint">siteurl</code> option is then removed
-from the end of ABSPATH.</p>
+in its own directory: what the path of the <code class="prettyprint">siteurl</code> option has beyond
+that of <code class="prettyprint">home</code> is then removed from the end of ABSPATH. On a network both
+come from the main site, because core creates the <code class="prettyprint">siteurl</code> of a sub-site
+without its own directory.</p>
 </section>
 
     
@@ -15608,6 +15610,12 @@ from the end of ABSPATH.</p>
                             <dd class="phpdocumentor-tag-list__definition">
                                             <span class="phpdocumentor-tag-link">1.4.0</span>
                                                                                                         
+                                    </dd>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.4.1</span>
+                                                                                                            <section class="phpdocumentor-description"><p>Reads the options of the main site on a network.</p>
+</section>
+
                                     </dd>
                         </dl>
 
@@ -15630,7 +15638,7 @@ from the end of ABSPATH.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">327</span>
+    <span class="phpdocumentor-element-found-in__line">337</span>
 
     </aside>
 
@@ -15691,7 +15699,7 @@ that the server delivers them.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">358</span>
+    <span class="phpdocumentor-element-found-in__line">368</span>
 
     </aside>
 
@@ -15738,7 +15746,7 @@ wp-cron.php without listing paths.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">378</span>
+    <span class="phpdocumentor-element-found-in__line">388</span>
 
     </aside>
 
@@ -15808,7 +15816,7 @@ empty or holds a NUL byte, invalid UTF-8 or a <code class="prettyprint">.</code>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">412</span>
+    <span class="phpdocumentor-element-found-in__line">422</span>
 
     </aside>
 
@@ -15859,7 +15867,7 @@ empty or holds a NUL byte, invalid UTF-8 or a <code class="prettyprint">.</code>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">436</span>
+    <span class="phpdocumentor-element-found-in__line">446</span>
 
     </aside>
 
@@ -15910,7 +15918,7 @@ from <code class="prettyprint">rest_url_prefix</code> without noticing.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">455</span>
+    <span class="phpdocumentor-element-found-in__line">465</span>
 
     </aside>
 
@@ -15971,7 +15979,7 @@ from <code class="prettyprint">rest_url_prefix</code> without noticing.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">510</span>
+    <span class="phpdocumentor-element-found-in__line">520</span>
 
     </aside>
 
@@ -16043,7 +16051,7 @@ WordPress site calling another, must not match.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">548</span>
+    <span class="phpdocumentor-element-found-in__line">558</span>
 
     </aside>
 
@@ -16096,7 +16104,7 @@ Training crawlers may not, /wp-json/wp/v2/posts carries the full content.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">602</span>
+    <span class="phpdocumentor-element-found-in__line">612</span>
 
     </aside>
 
@@ -16136,7 +16144,7 @@ Training crawlers may not, /wp-json/wp/v2/posts carries the full content.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">633</span>
+    <span class="phpdocumentor-element-found-in__line">643</span>
 
     </aside>
 
@@ -16226,7 +16234,7 @@ and plain archives (/backup.zip) are left out on purpose.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">712</span>
+    <span class="phpdocumentor-element-found-in__line">722</span>
 
     </aside>
 
@@ -16277,7 +16285,7 @@ page never pays for them.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">756</span>
+    <span class="phpdocumentor-element-found-in__line">766</span>
 
     </aside>
 
@@ -16317,7 +16325,7 @@ page never pays for them.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-crawlers.php"><a href="files/includes-features-crawlers.html"><abbr title="includes/features-crawlers.php">features-crawlers.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">776</span>
+    <span class="phpdocumentor-element-found-in__line">786</span>
 
     </aside>
 
