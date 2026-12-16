@@ -361,8 +361,9 @@ $cr_web = sys_get_temp_dir() . '/jht-robots-' . getmypid();
 mkdir( directory: $cr_web . '/wp', recursive: true );
 mkdir( directory: $cr_web . '/clean/wp', recursive: true );
 file_put_contents( filename: $cr_web . '/robots.txt', data: "User-agent: *\n" );
-$cr_state = static function ( string $abspath, array $options = array() ): string {
-	$run = jht_run_fixture( __DIR__ . '/fixture-robots-state.php', array( 'JHT_ABSPATH' => $abspath, 'JHT_OPTIONS' => (string) json_encode( $options ) ) );
+$cr_state = static function ( string $abspath, array $options = array(), array $main = array() ): string {
+	$env = array( 'JHT_ABSPATH' => $abspath, 'JHT_OPTIONS' => (string) json_encode( $options ) );
+	$run = jht_run_fixture( __DIR__ . '/fixture-robots-state.php', array() === $main ? $env : $env + array( 'JHT_MAIN_OPTIONS' => (string) json_encode( $main ) ) );
 	return trim( string: $run['out'] );
 };
 chk( 'state: nothing stands in the way', 'null' === $cr_state( "{$cr_web}/clean/" ) );
@@ -374,6 +375,16 @@ chk( 'state: home with a path comes first', 'home_path' === $cr_state( "{$cr_web
 chk( 'state: home with a trailing slash has no path', 'null' === $cr_state( "{$cr_web}/clean/", array( 'home' => 'https://example.test/' ) ) );
 chk( 'state: a physical file comes before plain permalinks', 'static_robots' === $cr_state( "{$cr_web}/", array( 'permalink_structure' => '' ) ) );
 chk( 'state: plain permalinks', 'plain_permalinks' === $cr_state( "{$cr_web}/clean/", array( 'permalink_structure' => '' ) ) );
+// Core creates the siteurl of a sub-site without its own directory, so only the main site knows it.
+$cr_sub   = array( 'home' => 'https://shop.example', 'siteurl' => 'https://shop.example' );
+$cr_main  = array( 'home' => 'https://example.test', 'siteurl' => 'https://example.test' );
+$cr_in_wp = array( 'siteurl' => 'https://example.test/wp' ) + $cr_main;
+$cr_blog  = array( 'home' => 'https://example.test/blog/', 'siteurl' => 'https://example.test/blog/' );
+chk( 'state: a sub-site with core in /wp finds the file one level up', 'static_robots' === $cr_state( "{$cr_web}/wp/", $cr_sub, $cr_in_wp ) );
+chk( 'state: a sub-site with core in /wp without a file', 'null' === $cr_state( "{$cr_web}/clean/wp/", $cr_sub, $cr_in_wp ) );
+chk( 'state: a sub-site of a network in the web root', 'static_robots' === $cr_state( "{$cr_web}/", $cr_sub, $cr_main ) && 'null' === $cr_state( "{$cr_web}/clean/", $cr_sub, $cr_main ) );
+chk( 'state: a sub-site with its own domain, in a network below a path, is served from the directory of core', 'static_robots' === $cr_state( "{$cr_web}/", $cr_sub, $cr_blog ) );
+chk( 'state: the same network with core in its own directory there', 'static_robots' === $cr_state( "{$cr_web}/wp/", $cr_sub, array( 'siteurl' => 'https://example.test/blog/wp' ) + $cr_blog ) );
 $cr_shut = jht_run_fixture( __DIR__ . '/fixture-robots-state.php', array( 'JHT_ABSPATH' => "{$cr_web}/", 'JHT_OPTIONS' => '[]', 'JHT_BASEDIR' => dirname( path: __DIR__ ) ) );
 chk( 'state: a web root open_basedir excludes gives no warning', 'null' === trim( string: $cr_shut['out'] ) );
 unlink( filename: $cr_web . '/robots.txt' );

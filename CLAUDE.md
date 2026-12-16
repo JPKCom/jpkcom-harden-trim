@@ -552,8 +552,10 @@ robots.txt and into a regular expression.
 - `jpkcom_harden_trim_robots_state()` says why the rules cannot act, first match
   wins: `home_path` (path in the `home` OPTION, not `home_url()`, which
   multilingual plugins change per request), `static_robots` (physical file;
-  looked up through ABSPATH minus the path of `siteurl`, not `get_home_path()`,
-  which fails over REST and WP-CLI), `plain_permalinks`. Only for the settings
+  looked up through ABSPATH minus what the path of `siteurl` has beyond that of
+  `home`, not `get_home_path()`, which fails over REST and WP-CLI; on a network
+  from the main site's options, because core creates the `siteurl` of a sub-site
+  without the directory of core), `plain_permalinks`. Only for the settings
   page, the status, the ability and WP-CLI. `null` means WordPress adds the
   rules, not that the server delivers them.
 
@@ -586,7 +588,8 @@ browser gets the page.
 **Multisite.** In a subdirectory network the sites under the main site's host
 share its robots.txt: such a sub-site reports `home_path`, its switches still
 choose the agents for its own 403, and the main site's settings page says that its
-rules apply to them. A sub-site mapped to its own domain has its own file.
+rules apply to them. A sub-site mapped to its own domain gets its own
+generated file; a physical robots.txt in the shared web root is sent for all of them.
 
 Measured on 7.2 (median of 40, DDEV): theme 404 155 ms, early 33 ms, late
 101 ms, 403 34 ms.

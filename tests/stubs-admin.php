@@ -281,3 +281,16 @@ function jht_selected_options( string $html, string $key ): array {
 	}
 	return $selected;
 }
+
+if ( ! function_exists( function: 'get_main_site_id' ) ) {
+	function get_main_site_id(): int {
+		return 1;
+	}
+}
+
+// Every site has the options of the main site here; fixture-robots-state.php tells them apart.
+if ( ! function_exists( function: 'get_blog_option' ) ) {
+	function get_blog_option( int $blog_id, string $option, $default = false ) {
+		return get_option( $option, $default );
+	}
+}

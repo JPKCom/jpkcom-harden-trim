@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-16T14:22:16+01:00\n"
-"Project-Id-Version: JPKCom Harden & Trim 1.4.0\n"
+"POT-Creation-Date: 2026-12-16T14:39:52+00:00\n"
+"Project-Id-Version: JPKCom Harden & Trim 1.4.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/jpkcom-harden-trim\n"
 "X-Domain: jpkcom-harden-trim\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -751,7 +751,7 @@ msgid "Adds rules to robots.txt that ask the crawlers behind AI search and assis
 msgstr ""
 
 #: includes/admin-page.php:165
-msgid "Answers 403 to the crawlers of the groups switched on above when they give their name in the user agent; without a group it does nothing. robots.txt and /.well-known/ stay readable, and assistants may still use the REST API, so MCP connections keep working. A user agent can be faked, and a page cache or CDN can answer before WordPress: strict blocking belongs on the server or CDN."
+msgid "Answers 403 to the crawlers of the groups switched on above when they give their name in the user agent; without a group it does nothing. It covers only what WordPress answers through index.php, not files such as images and PDFs, and not wp-login.php or xmlrpc.php. robots.txt and /.well-known/ stay readable, and assistants may still use the REST API, public posts included, so MCP connections that run over it keep working. A user agent can be faked, and a page cache or CDN can answer before WordPress: strict blocking belongs on the server or CDN."
 msgstr ""
 
 #: includes/admin-page.php:166
@@ -1069,7 +1069,7 @@ msgid "All sites of this network under this host name share one robots.txt: the 
 msgstr ""
 
 #: includes/admin-page.php:1201
-msgid "Bing and the training rules: from 1 February 2027 Microsoft reads the signal __usage_ai-training, which the training rules contain. On a site that sends it, Microsoft then ignores noarchive and nocache, and after 1 March 2027 it does so on every site, with or without the signal. Your pages may then be used in its AI answers again unless every page carries ai-grounding:disallow for Bingbot as a meta tag or X-Robots-Tag header. This plugin does not set that."
+msgid "Bing and the training rules: from 1 February 2027 Microsoft reads the signal __usage_ai-training, which the training rules contain. Microsoft says that it will then ignore noarchive and nocache on a site where it detects the new AI preferences; its wording suggests that this signal in robots.txt is enough. After 1 March 2027 it ignores them on every site, with or without the signal. Your pages may then be used in its AI answers again unless every page carries ai-grounding:disallow for Bingbot as a meta tag or X-Robots-Tag header. This plugin does not set that."
 msgstr ""
 
 #: includes/admin-page.php:1205

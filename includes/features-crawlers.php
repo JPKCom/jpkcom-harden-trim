@@ -283,16 +283,26 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_robots_root' ) ) {
 	 *
 	 * Only meaningful while the home address has no path. Not get_home_path(),
 	 * which reads SCRIPT_FILENAME and fails over REST and WP-CLI when core sits
-	 * in its own directory: the path of the `siteurl` option is then removed
-	 * from the end of ABSPATH.
+	 * in its own directory: what the path of the `siteurl` option has beyond
+	 * that of `home` is then removed from the end of ABSPATH. On a network both
+	 * come from the main site, because core creates the `siteurl` of a sub-site
+	 * without its own directory.
 	 *
 	 * @since 1.4.0
+	 * @since 1.4.1 Reads the options of the main site on a network.
 	 *
 	 * @return string|null Path with a trailing slash, null when it cannot be told.
 	 */
 	function jpkcom_harden_trim_robots_root(): ?string {
 		$root = rtrim( string: str_replace( search: '\\', replace: '/', subject: ABSPATH ), characters: '/' ) . '/';
-		$core = trim( string: (string) wp_parse_url( (string) get_option( 'siteurl' ), PHP_URL_PATH ), characters: '/' );
+		$main = is_multisite() ? get_main_site_id() : null;
+		$path = static fn( string $option ): string => trim( string: (string) wp_parse_url( (string) ( null === $main ? get_option( $option ) : get_blog_option( $main, $option ) ), PHP_URL_PATH ), characters: '/' );
+		$home = $path( 'home' );
+		$core = $path( 'siteurl' );
+
+		if ( '' !== $home && str_starts_with( haystack: $core . '/', needle: $home . '/' ) ) {
+			$core = ltrim( string: substr( string: $core, offset: strlen( string: $home ) ), characters: '/' );
+		}
 
 		if ( '' === $core ) {
 			return $root;

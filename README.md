@@ -3,7 +3,7 @@
 **Plugin Name:** JPKCom Harden & Trim  
 **Plugin URI:** https://github.com/JPKCom/jpkcom-harden-trim  
 **Description:** Secure, private & lean WordPress: hardening, privacy and performance tweaks with safe defaults.  
-**Version:** 1.4.0  
+**Version:** 1.4.1  
 **Author:** Jean Pierre Kolb <jpk@jpkc.com>  
 **Author URI:** https://www.jpkc.com  
 **Contributors:** JPKCom  
@@ -11,7 +11,7 @@
 **Requires at least:** 7.1  
 **Tested up to:** 7.2  
 **Requires PHP:** 8.3  
-**Stable tag:** 1.4.0  
+**Stable tag:** 1.4.1  
 **License:** GPL-2.0-or-later  
 **License URI:** https://www.gnu.org/licenses/gpl-2.0.html  
 **Text Domain:** jpkcom-harden-trim  
@@ -378,38 +378,55 @@ Google-Agent).
 - It is a request. Changes usually take about a day, with some operators several
   days or longer. Some assistants that fetch a page because a user asked for it
   do not follow it, and `Google-GeminiNotebook` ignores it: only the 403 acts there.
+  For `AI2Bot` and `Shap-User` the operators do not document that they follow it, so
+  rely on the 403 there too.
 - `Google-Extended` also takes your content out of the answers of Google's AI
   products outside Search, such as the Gemini app. Meta and Amazon use their
   crawlers for other product features too, so your content may appear less there.
   AI Overviews and AI Mode in Google Search are controlled in Google Search
   Console, not here, and the use in Microsoft Copilot only page by page (see
   Bing): both use the crawlers of the search engines, which are never covered.
-- **Bing:** from 1 February 2027 Microsoft reads the signal
-  `__usage_ai-training`. On a site that sends it, Microsoft then ignores
-  `noarchive` and `nocache`, and after 1 March 2027 it does so on every site, with
-  or without this switch. Pages may then be used in its AI answers again unless each
-  page carries `ai-grounding:disallow` for Bingbot as a meta tag or
-  `X-Robots-Tag` header. This plugin does not set that.
+- **Bing:** from 1 February 2027 Microsoft reads the signal `__usage_ai-training`.
+  It says that it will then ignore `noarchive` and `nocache` on a site where it
+  detects the new AI preferences; its wording suggests that this signal in
+  `robots.txt` is enough, but does not say so outright. After 1 March 2027 it
+  ignores them on every site, with or without this switch. Pages may then be used in
+  its AI answers again unless each page carries `ai-grounding:disallow` for Bingbot
+  as a meta tag or `X-Robots-Tag` header. This plugin does not set that.
 - Crawlers read only the file at the top of the host. The rules have no effect
   when the address of the site has a path (`example.com/blog`), when a physical
   `robots.txt` exists, or with plain permalinks. The settings page,
   `wp harden-trim status` and the ability name the reason, and the settings page
-  shows the rules so you can copy them into a physical file. "Acts" means that
-  WordPress adds the rules, not that the server delivers them: with permalinks
-  that contain `index.php`, open `/robots.txt` and check.
+  shows the rules so you can copy them into a physical file. Yoast SEO can create
+  such a file (Tools → File editor). It then contains the rules active at that
+  moment, and the switches change nothing any more, neither on nor off, until you
+  edit or delete the file.
+- "Acts" means that WordPress adds the rules, not that the server delivers them.
+  Open `/robots.txt` once and check that they are there: some nginx configurations
+  answer this address themselves with a 404, with permalinks that contain
+  `index.php` the request may not reach WordPress, and in rare setups the plugin
+  cannot see a physical file.
 - On a network with subdirectories the main site's rules apply to every site under
   the same host name, and the switches of such a sub-site only choose the agents for
-  its own 403. A site with its own domain or subdomain has its own `robots.txt`.
-- An `Allow: /` for the same crawler elsewhere in the file wins over the rules.
+  its own 403. A site with its own domain or subdomain gets its own generated
+  `robots.txt`. A physical `robots.txt` in the shared web root is sent for all of
+  them, and the rules then act on none.
+- An `Allow:` for the same crawler elsewhere in the file wins over the rules:
+  `Allow: /` reopens the whole site, `Allow: /blog/` that part of it.
 - The SEO Framework, All in One SEO and Yoast SEO Premium have training opt-outs
   of their own; using both is harmless.
 
-**What the 403 leaves alone.** `robots.txt` and `/.well-known/` always stay
-readable, because a crawler that gets a 403 for `robots.txt` may treat the
-site as free to read. Search and assistant agents may use the REST API, so an MCP
-connection you set up keeps working; training crawlers may not. A User-Agent can
-be faked, and a page cache or CDN can answer before WordPress, so strict blocking
-belongs on the web server or CDN. The 403 asks page caches not to store it.
+**What the 403 covers and what it leaves alone.** It covers only what WordPress
+answers through `index.php`: pages, feeds, sitemaps and the REST API. It does
+not cover `wp-login.php`, `wp-admin`, `admin-ajax.php`, `xmlrpc.php` or files
+the web server sends itself, such as images and PDFs. `robots.txt` and
+`/.well-known/` always stay readable, because a crawler that gets a 403 for
+`robots.txt` may treat the site as free to read. Search and assistant agents may
+use the REST API, so an MCP connection that runs over it keeps working; they can
+therefore still read your public posts there. Training crawlers may not use it.
+A User-Agent can be faked, and a page cache or CDN can answer before WordPress,
+so strict blocking belongs on the web server or CDN. The 403 asks page caches
+not to store it.
 
 **What the short 404 does.** It saves server load and **protects no files**: an
 existing `/.env` is sent by the web server without asking WordPress, and many
@@ -703,6 +720,12 @@ rewrite rules back to WordPress, so `/random/` works again on WordPress 7.2.
 
 
 ## Changelog
+
+### 1.4.1
+* Fixed: on a network with WordPress in its own directory (such as `/wp`), sub-sites with their own domain or subdomain did not notice a physical `robots.txt` in the web root and reported that the crawler rules act. They now report the file, as the main site does
+* Changed: the note on Bing no longer states as a fact that the signal `__usage_ai-training` alone makes Microsoft ignore `noarchive` and `nocache` before March 2027. Microsoft's wording suggests it, but does not say so outright
+* Changed: the description of "Also refuse these AI crawlers" now says that the 403 covers only what WordPress answers through `index.php`, not files such as images and PDFs, and that assistants can still read public posts over the REST API
+* Docs: what the 403 covers, physical `robots.txt` files on networks and from Yoast SEO, servers that answer `/robots.txt` themselves, and crawlers whose operators do not document that they follow `robots.txt`
 
 ### 1.4.0
 * Added: **Crawlers and scanners** section with four switches, all off by default and in no preset, so nothing changes with this update
