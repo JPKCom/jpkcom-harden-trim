@@ -267,17 +267,18 @@ try {
 chk( 'crawlers: a physical robots.txt stops the rules, the 403 still acts', array( 'static_robots', 'static_robots', null, null ) === $st_static );
 chk( 'crawlers: a switched-off group stays off next to a physical file', array( 'off', 'static_robots', 'off', 'off' ) === $st_static_off );
 // The agents filter can leave a switch with nothing to do.
-$st_table = static function ( mixed $agents ) use ( $st_crawl, $st_on ): array {
+$st_table = static function ( mixed $agents, string $home = 'https://example.test' ) use ( $st_crawl, $st_on ): array {
 	$GLOBALS['st_agents'] = $agents;
 	try {
-		return $st_crawl( $st_on );
+		return $st_crawl( $st_on, $home );
 	} finally {
 		unset( $GLOBALS['st_agents'] );
 	}
 };
 chk( 'crawlers: no agent left → rules and refusal unused', array( 'unused', 'unused', 'unused', null ) === $st_table( array() ) );
 chk( 'crawlers: only a robots.txt token left → its rule acts, the refusal does not', array( null, 'unused', 'unused', null ) === $st_table( array( 'Google-Extended' => array( 'group' => 'training', 'ua' => false ) ) ) );
-chk( 'crawlers: one agent of one group is enough for the refusal', array( 'unused', null, null, null ) === $st_table( array( 'Claude-User' => array( 'group' => 'search', 'ua' => true ) ) ) );
+chk( 'crawlers: one agent of one group is enough for the refusal', array( 'unused', null, null, null ) === $st_table( array( 'Claude-User' => array( 'group' => 'search', 'ua' => true ) ) ) && array( null, 'unused', null, null ) === $st_table( array( 'GPTBot' => array( 'group' => 'training', 'ua' => true ) ) ) );
+chk( 'crawlers: no agent left is told before a robots.txt reason', array( 'unused', 'unused', 'unused', null ) === $st_table( array(), 'https://example.test/blog' ) );
 st_store( $st_on );
 
 summary();

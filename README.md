@@ -374,6 +374,7 @@ nor are browsers an AI operates for a visitor (ChatGPT agent, Claude-Agent,
 Google-Agent).
 
 **What robots.txt can and cannot do**
+
 - It is a request. Changes usually take about a day, with some operators several
   days or longer. Some assistants that fetch a page because a user asked for it
   do not follow it, and `Google-GeminiNotebook` ignores it: only the 403 acts there.

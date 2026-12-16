@@ -559,7 +559,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_refused_ai_agent' ) ) {
 			return null;
 		}
 
-		$prefix  = strtolower( string: jpkcom_harden_trim_rest_prefix() );
+		$prefix  = strtolower( string: rawurldecode( string: jpkcom_harden_trim_rest_prefix() ) );
 		$route   = $_GET['rest_route'] ?? '';
 		$is_rest = ( is_string( $route ) && '' !== $route ) || ( '' !== $prefix && str_contains( haystack: $path . '/', needle: '/' . $prefix . '/' ) );
 		// phpcs:enable
@@ -671,14 +671,19 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_scanner_stage' ) ) {
 				continue;
 			}
 
-			$rest = ltrim( string: $path, characters: '/' );
+			// Core tries the path as sent and decoded (class-wp.php). Only the decoded one is at
+			// hand, so what a pattern holds percent-encoded is decoded instead, as literal text.
+			$decoded = (string) preg_replace_callback(
+				pattern: '~(?:%[0-9a-f]{2})+~i',
+				callback: static fn( array $m ): string => preg_quote( str: rawurldecode( string: $m[0] ), delimiter: '#' ),
+				subject: (string) $pattern
+			);
+			$rest    = ltrim( string: $path, characters: '/' );
 
 			while ( '' !== $rest ) {
-				// Core tries the path as sent and decoded (class-wp.php). Only the decoded one is
-				// at hand, so a pattern stored percent-encoded is decoded instead.
-				foreach ( array_unique( array: array( (string) $pattern, rawurldecode( string: (string) $pattern ) ) ) as $regex ) {
+				foreach ( array_unique( array: array( (string) $pattern, $decoded ) ) as $regex ) {
 					// Silenced: a stored pattern may be broken.
-					if ( 1 === @preg_match( pattern: '#^' . $regex . '#', subject: $rest ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+					if ( 1 === @preg_match( pattern: '#^' . $regex . '#s', subject: $rest ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 						return null;
 					}
 				}

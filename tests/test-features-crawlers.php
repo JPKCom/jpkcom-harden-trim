@@ -297,6 +297,8 @@ foreach ( $cr_scan as $cr_want => $cr_list ) {
 $cr_rule = array( 'suche/(.+)/?$' => 'index.php?s=$matches[1]' );
 chk( 'scanner: a stored rule of a renamed search base exempts, with a language prefix too', null === $cr_stage( '/suche/.env', $cr_rule ) && null === $cr_stage( '/de/suche/.env', $cr_rule ) && null === $cr_stage( '/suche/x.sql', array( 'suche/(.+)/page/?([0-9]{1,})/?$' => 'index.php?s=$matches[1]&paged=$matches[2]', 'suche/(.+)/?$' => 'index.php?lang=de&s=$matches[1]' ) ) );
 chk( 'scanner: a rule or a search base stored percent-encoded exempts, as core matches it', null === $cr_stage( '/b%C3%BAsqueda/.env', array( 'b%C3%BAsqueda/(.+)/?$' => 'index.php?s=$matches[1]' ) ) && null === $cr_stage( '/b%C3%BAsqueda/.env', array(), '', 'b%C3%BAsqueda' ) && null === $cr_stage( '/b%C3%BAsqueda/.env', array( 'búsqueda/(.+)/?$' => 'index.php?s=$matches[1]' ) ) );
+chk( 'scanner: a search term with a line break is still a search', null === $cr_stage( '/suche/.git/a%0Ab', $cr_rule ) && null === $cr_stage( '/suche/phpunit/x%0Ay/eval-stdin.php', $cr_rule ) && 'early' === $cr_stage( '/x%0Asuche/.env', $cr_rule ) );
+chk( 'scanner: what a stored rule holds percent-encoded is text, not pattern', null === $cr_stage( '/c%2B%2B/.env', array( 'c%2B%2B/(.+)/?$' => 'index.php?s=$matches[1]' ) ) && null === $cr_stage( '/suche%28x%29/.env', array( 'suche%28x%29/(.+)/?$' => 'index.php?s=$matches[1]' ) ) && 'early' === $cr_stage( '/app/.env', array( 'a%7Cb/(.+)/?$' => 'index.php?s=$matches[1]' ) ) );
 chk( 'scanner: without a stored rule the renamed base is unknown', 'early' === $cr_stage( '/suche/.env' ) );
 chk( 'scanner: the rule must start at a segment', 'early' === $cr_stage( '/besuche/.env', $cr_rule ) );
 chk( 'scanner: a rule for another argument does not exempt', 'early' === $cr_stage( '/docs/.env', array( 'docs/(.+)/?$' => 'index.php?docs=$matches[1]', '(.+)' => 'index.php?pagename=$matches[1]' ) ) );
@@ -344,6 +346,7 @@ $cr_prefixed = static function ( mixed $prefix, callable $run ): mixed {
 foreach ( array( 'false' => false, 'null' => null, 'an int' => 0, 'an array' => array( 'wp-json' ), 'an empty string' => '' ) as $cr_name => $cr_prefix ) {
 	chk( "REST prefix filtered to {$cr_name}: exempts nothing and breaks nothing", true === $cr_prefixed( $cr_prefix, static fn(): bool => null === cr_refused( $cr_chrome ) && 'Claude-User' === cr_refused( 'Claude-User/1.0', '/wp-json/x' ) && null === cr_match( '/hello/' ) && 'early' === cr_match( '/wp-json/.env' ) ) );
 }
+chk( 'REST prefix: slashes around it and percent-encoding do not matter', true === $cr_prefixed( '/api/', static fn(): bool => null === cr_refused( 'Claude-User/1.0', '/api/x' ) && null === cr_match( '/api/x.sql' ) ) && true === $cr_prefixed( 'b%C3%BA', static fn(): bool => null === cr_refused( 'Claude-User/1.0', '/b%C3%BA/mcp' ) && null === cr_match( '/b%C3%BA/.env' ) ) );
 chk( 'REST prefix: a renamed one counts for the refusal and the scanner', true === $cr_prefixed( 'api', static fn(): bool => null === cr_refused( 'Claude-User/1.0', '/api/wp/v2/posts' ) && 'Claude-User' === cr_refused( 'Claude-User/1.0', '/wp-json/wp/v2/posts' ) && null === cr_match( '/api/x.sql' ) && 'early' === cr_match( '/wp-json/.env' ) ) );
 cr_store();
 $GLOBALS['jht_options']['home'] = 'https://example.test/search';
