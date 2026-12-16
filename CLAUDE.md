@@ -20,7 +20,8 @@ behind one settings page. Every switch can also be set by a PHP constant in
   7.2's random content redirects are off right after activation and right after
   an update from 1.2.x. The five Authors keys (1.3.0) ship OFF and are never in a
   preset; activation and updates write no slug, create no user and flush nothing
-  (see "Authors").
+  (see "Authors"). The four Crawlers keys (1.4.0) ship OFF and are never in a
+  preset either.
 - **No remote requests, no telemetry.** The only outbound call is the bundled
   updater's manifest fetch.
 
@@ -120,9 +121,10 @@ role scoping, core constants and badge flags. Presets live there too.
 `harmless` = the defaults. `recommended` and `strict` list overrides only. The
 **preset-managed** keys are every schema key except `block_library_css`,
 `global_styles`, `header_hsts`, `head_feed_links`, `app_passwords`,
-`app_password_roles`, `exempt_roles`, `comments` and the five Authors keys
+`app_password_roles`, `exempt_roles`, `comments`, the five Authors keys
 (`author_archives`, `author_archive_roles`, `author_slugs`,
-`author_slug_self_service`, `byline_placeholders`). Applying a preset assigns
+`author_slug_self_service`, `byline_placeholders`) and the four Crawlers keys
+(`block_ai_training`, `block_ai_search`, `refuse_ai_agents`, `scanner_404`). Applying a preset assigns
 every unlocked managed key (the preset value, or the default when unlisted); the
 excluded keys are never touched.
 
@@ -515,6 +517,75 @@ Known leaks and limits (documented, not defects):
 
 ---
 
+### Crawlers and scanners (`features-crawlers.php`, since 1.4.0, all global)
+
+Four bools, group `crawlers`, off, never in a preset. With all four off the
+registrar adds no hook and no request pays anything. The callbacks read the
+current site's settings lazily.
+
+| Feature | Hooks |
+|---|---|
+| `block_ai_training`, `block_ai_search` | `robots_txt` @PHP_INT_MAX (2 args) `jpkcom_harden_trim_filter_robots_txt()` puts one `User-agent` group with `Disallow: /` per active switch IN FRONT of the text |
+| `refuse_ai_agents` | `init` @0 `jpkcom_harden_trim_refuse_ai_agents()`, registered only while a group is on: 403 for a User-Agent token of an active group |
+| `scanner_404` | `init` @0 `jpkcom_harden_trim_scanner_early()` (names that cannot be content), `template_redirect` @PHP_INT_MAX `jpkcom_harden_trim_scanner_late()` (`.sql`, only when `is_404()` and the status is still 404) |
+
+**Agent table.** `jpkcom_harden_trim_ai_agents()` is the only list: group, `ua`
+(false = the token exists only in robots.txt: `__usage_ai-training`,
+`Google-Extended`, `Applebot-Extended`), the operator's page, date of the last
+check. Never add a search engine, a link preview (`facebookexternalhit`) or a
+browser an AI operates for a visitor. The README names the tokens; keep both in
+step. The filter result is validated entry by entry, because the tokens go into
+robots.txt and into a regular expression.
+
+**robots.txt**
+- The rules go in front, so that a bare `Disallow:` line another callback
+  appends still belongs to the `*` group. They carry no comment and no plugin
+  name. A crawler obeys the group that names it, wherever it stands.
+- @PHP_INT_MAX, because SEO plugins replace the text or rewrite it as a whole.
+  Measured on 7.2 (2026-12-16) with Rank Math 1.0.285, Yoast SEO 29.1, The SEO
+  Framework 5.2.3 and All in One SEO 5.0.6.2: each time both groups arrive
+  complete and first, and the other plugin's lines stay.
+- The callback is pure (no header, no exit, no `is_robots()`): Rank Math and
+  Defender apply the filter outside a robots.txt request. A value that is no
+  string passes through.
+- `jpkcom_harden_trim_robots_state()` says why the rules cannot act, first match
+  wins: `home_path` (path in the `home` OPTION, not `home_url()`, which
+  multilingual plugins change per request), `static_robots` (physical file;
+  looked up through ABSPATH minus the path of `siteurl`, not `get_home_path()`,
+  which fails over REST and WP-CLI), `plain_permalinks`. Only for the settings
+  page, the status, the ability and WP-CLI. `null` means WordPress adds the
+  rules, not that the server delivers them.
+
+**403.** Only for requests index.php serves (`WP_USE_THEMES`), so wp-admin,
+wp-login.php, xmlrpc.php, cron and WP-CLI are never touched. Never for
+robots.txt in any spelling (RFC 9309 reads a 4xx there as "no rules") nor for
+`/.well-known/`. The search group may use REST, because an MCP connection the
+owner set up arrives as `Claude-User`; the training group may not, REST carries
+the full content. Whole tokens only: `WordPress/7.2; https://claudebot.example.com`
+is a WordPress site calling another and passes.
+
+**Short 404.** Early are only names no WordPress URL can have (a dot in a slug
+becomes a hyphen). `.sql` is late, so redirect plugins and downloads get their
+turn and a configured 410 or 451 stays. REST routes, searches and
+`/.well-known/` are exempt; a search rule is recognised by its query
+(`s=$matches[`), because sites rename the search base in their own `init`
+callback, after the early stage. The stored rules are read only after a first
+match.
+
+**The response** (`jpkcom_harden_trim_send_short_response()`): one English line,
+`text/plain`, `nocache_headers()`, `X-Robots-Tag`, the active security headers,
+no body on HEAD. The 403 also defines `DONOTCACHEPAGE` and sends
+`X-Accel-Expires: 0`, because a stored 403 would reach visitors; the 404 does
+not need it. Measured with WP Super Cache: the 403 is not stored, the next
+browser gets the page.
+
+**Multisite.** In a subdirectory network only the main site's robots.txt exists:
+a sub-site reports `home_path`, its switches still choose the agents for its own
+403, and the main site's settings page says that its rules apply to every site.
+
+Measured on 7.2 (median of 40, DDEV): theme 404 155 ms, early 33 ms, late
+101 ms, 403 34 ms.
+
 ## Parity with the standalone plugins
 
 `xmlrpc` and `comments` mirror **JPKCom Disable XML-RPC 1.0.10** and **JPKCom
@@ -838,6 +909,7 @@ jpkcom-harden-trim/
 │   ├── features-authors.php         ← Authors: archive gate, slug enforcement, byline rewrite
 │   ├── features-authors-seo.php     ← Authors: Rank Math, Yoast SEO, The SEO Framework
 │   ├── features-security.php
+│   ├── features-crawlers.php        ← AI crawlers (robots.txt rules, 403) and short 404 for scanner paths
 │   ├── features-sitewide.php        ← xmlrpc and comments switches (parity with the standalone plugins)
 │   ├── admin-page.php               ← Settings screen, save and preset handlers
 │   ├── admin-authors.php            ← Authors section: note, warnings, user table, bulk, placeholders (wp-admin)
@@ -968,6 +1040,11 @@ pinned by `tests/test-status.php`:
 - `unused` for `app_password_roles` outside `roles` mode, and for `exempt_roles` while no
   role-scoped feature acts. In `roles` mode an **empty** list acts: nobody may use application
   passwords, administrators included (the settings page warns about exactly that);
+- Crawlers (1.4.0), all after `off`: `home_path`, `static_robots` and
+  `plain_permalinks` (`jpkcom_harden_trim_robots_state()`) for `block_ai_training`
+  and `block_ai_search`; `unused` for `refuse_ai_agents` while neither group is on
+  (the registrar adds no hook then). The robots state is evaluated once per
+  status call and only while a group is on. The 403 acts whatever the robots state;
 - Authors (1.3.0), in `match` order after `kill_switch`: `activitypub` for every
   key of group `authors` while `jpkcom_harden_trim_authors_paused()` (the registrar
   returns before any hook); `unused` for `author_archive_roles` outside
@@ -1021,7 +1098,7 @@ not folded into `acts`; `role_scoped` and `exempt_roles` say where it applies.
 
 **Settings → Harden & Trim** (`add_options_page`, `manage_options`) plus a
 "Settings" link in the plugin row. Sections: Performance, Clean up `<head>`,
-Privacy, Authors, Security, Roles, then (own forms below the main one) the
+Privacy, Authors, Security, Crawlers and scanners, Roles, then (own forms below the main one) the
 Authors user table, Placeholders, Presets, Import / Export. The Authors section
 always shows the ActivityPub note, and warns for: paused, `restricted` with an
 empty role list, `protected` without `hide_rest_users`, `%author%` in the
@@ -1035,6 +1112,13 @@ description linked with `aria-describedby`, and badges (*Changes appearance*,
 themes*, *Global, role exemption does not apply*). Locked fields are disabled
 and show the constant and its value; locked keys keep their stored value on
 save.
+
+Below the Crawlers table `jpkcom_harden_trim_render_crawlers_extras()` prints at
+most one warning while a group is on (`home_path`, `static_robots`,
+`plain_permalinks`, or permalinks containing `index.php`, where the plugin cannot
+see whether the server passes /robots.txt on), the note on a subdirectory
+network's main site, the Bing note, the agents of both groups and, while a group
+is on, a readonly field without a `name` holding the rules for copying.
 
 Unlocked fields render the **stored** value, not the effective one, so a value
 changed by the `jpkcom_harden_trim_settings` filter is never written into the
@@ -1213,6 +1297,7 @@ the module and asserts; a failure exits 1.
 - `test-presets.php` — preset-managed keys, locked keys untouched, never-in-preset keys
 - `test-features-performance.php`, `test-features-head-security.php`, `test-features-privacy.php` — hook registration per setting, including "default settings register exactly the harmless set"; `test-features-head-security.php` also covers `random_content` in the 7.1 and the 7.2 shape (core's function is declared conditionally mid-file, so PHP does not hoist it), the rewrite sync (one soft flush per change, recorded per site, another plugin's filter ignored) and deactivation (single site, one site of a network, network-wide)
 - `test-features-sitewide.php` — the `xmlrpc` and `comments` switches: registration only when on, every ported parity case of the standalone suites (including the Notes gate: note and non-note requests, an `id` parameter in the query string, JSON body or form body that overrides the route ID (the stubbed `get_param()` follows core's precedence), the 404's exact shape, case, trailing-slash and trailing-newline spellings; the note-only query pass-through; the comment count), the 404 message staying core's string under a translating gettext stub, the `init` @0 guard as a subprocess (`fixture-xmlrpc-refuse.php`)
+- `test-features-crawlers.php` — hooks per switch, the agent table and its filter, the robots.txt rules and callback, every robots state (`fixture-robots-state.php`, one process per installation layout), User-Agent matching, every exemption of the 403, scanner stages and exemptions, and the real headers of both responses (`fixture-short-response.php`, a `php -S` router); stubs in `stubs-crawlers.php`
 - `test-admin-page.php`, `test-import-export.php` — form application, import validation and rejection codes
 - `test-bootstrap-main.php` — main file, `Update URI`, module load order, kill switch values, activation callback; the authors files are required at file load, before `plugins_loaded` (`fixture-load-order.php`), the guards are hooked exactly once at file load, and under the kill switch exactly the guards stay (`fixture-kill-switch.php` excludes them from its "no feature hooks" count and reports them as `guards`)
 - `test-uninstall.php` (with `fixture-uninstall.php`), `test-i18n.php` — uninstall cleanup (also the authors user options, marker, placeholders without posts on any site, the ActivityPub transient, slugs untouched), catalogue guard (`.pot` coverage, `.po` = `.mo` = `.l10n.php` per entry, one form of address per locale)
@@ -1313,5 +1398,7 @@ Not covered: the `admin_post_*` handlers end to end (real nonces, `$_FILES`,
 2. Add a `### x.y.z` block to `## Changelog` in `README.md`
 3. If any user-facing string changed, regenerate the `.pot` and update both
    `.po` files (see Localisation, including the `.l10n.php` trap) before tagging
-4. Run the full test suite and `php -l` over every PHP file
-5. Commit, tag `vx.y.z`, push the tag → the workflow builds and publishes everything
+4. If `jpkcom_harden_trim_ai_agents()` is touched, check the operators' pages it
+   links, set `$checked`, and update the README's list of agents
+5. Run the full test suite and `php -l` over every PHP file
+6. Commit, tag `vx.y.z`, push the tag → the workflow builds and publishes everything
