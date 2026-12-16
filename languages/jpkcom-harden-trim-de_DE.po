@@ -7,8 +7,8 @@ msgstr ""
 "Project-Id-Version: JPKCom Harden & Trim 1.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/jpkcom-harden-"
 "trim\n"
-"POT-Creation-Date: 2026-12-14T18:33:12+01:00\n"
-"PO-Revision-Date: 2026-12-14 19:00+0000\n"
+"POT-Creation-Date: 2026-12-16T14:09:16+01:00\n"
+"PO-Revision-Date: 2026-12-16 14:30+0000\n"
 "Last-Translator: Jean Pierre Kolb <jpk@jpkc.com>\n"
 "Language-Team: German\n"
 "Language: de_DE\n"
@@ -143,12 +143,19 @@ msgid ""
 "Why the feature does not act: kill_switch, activitypub (the authors feature "
 "is paused because the ActivityPub plugin was found), core_constant (a "
 "WordPress core constant decides; see core_value), block_theme, "
-"plain_permalinks (the author-enumeration block needs pretty permalinks), "
+"plain_permalinks (the author-enumeration block and the robots.txt rules for "
+"AI crawlers need pretty permalinks), home_path (the home address has a path, "
+"and crawlers read only the robots.txt at the top of the host), static_robots "
+"(a physical robots.txt exists, so WordPress never adds the rules), "
 "unsupported (this WordPress version has no such feature, for example random "
 "content redirects before 7.2), unused (a role list or switch nothing reads "
-"right now), main_site (on a sub-site the slug policy comes from the main "
-"site), network (slug protection needs the plugin to be network-active), off. "
-"Null when it acts."
+"right now, for example refuse_ai_agents without an agent group), main_site "
+"(on a sub-site the slug policy comes from the main site), network (slug "
+"protection needs the plugin to be network-active), off. For "
+"block_ai_training and block_ai_search the answer is about the robots.txt "
+"rules only: refuse_ai_agents may still act on the same agents, and acts "
+"means that WordPress adds the rules, not that the server delivers them. Null "
+"when it acts."
 msgstr ""
 
 #: includes/abilities.php:354
@@ -163,18 +170,17 @@ msgstr ""
 msgid "Read-only access to how the JPKCom plugins configure this site."
 msgstr ""
 
-#: includes/admin-authors.php:75
+#: includes/admin-authors.php:76
 msgid ""
 "ActivityPub was found on this site or network, so this section is currently "
 "paused: none of these settings has an effect. Only the login lock of "
 "placeholder accounts stays active."
 msgstr ""
-"ActivityPub wurde auf dieser Website oder in diesem Netzwerk gefunden, "
-"daher ist dieser Abschnitt derzeit pausiert: Keine dieser Einstellungen "
-"hat eine Wirkung. Nur die Anmeldesperre der Platzhalter-Konten bleibt "
-"aktiv."
+"ActivityPub wurde auf dieser Website oder in diesem Netzwerk gefunden, daher "
+"ist dieser Abschnitt derzeit pausiert: Keine dieser Einstellungen hat eine "
+"Wirkung. Nur die Anmeldesperre der Platzhalter-Konten bleibt aktiv."
 
-#: includes/admin-authors.php:79
+#: includes/admin-authors.php:80
 msgid ""
 "No role is selected, so every author archive without a \"public\" override "
 "answers 404."
@@ -182,19 +188,19 @@ msgstr ""
 "Es ist keine Rolle ausgewählt, daher antwortet jede Autorenseite ohne "
 "Überschreibung „Öffentlich“ mit 404."
 
-#: includes/admin-authors.php:86
+#: includes/admin-authors.php:87
 msgid ""
 "Users and their author URLs are shared by every site of the network, so the "
-"author URL settings only take effect while this plugin is "
-"network-activated. Until then WordPress decides the author URLs."
+"author URL settings only take effect while this plugin is network-activated. "
+"Until then WordPress decides the author URLs."
 msgstr ""
-"Benutzer und ihre Autoren-URLs gelten für alle Websites des Netzwerks, "
-"daher wirken die Einstellungen für Autoren-URLs nur, solange dieses Plugin "
-"im Netzwerk aktiviert ist. Bis dahin entscheidet WordPress über die "
-"Autoren-URLs."
+"Benutzer und ihre Autoren-URLs gelten für alle Websites des Netzwerks, daher "
+"wirken die Einstellungen für Autoren-URLs nur, solange dieses Plugin im "
+"Netzwerk aktiviert ist. Bis dahin entscheidet WordPress über die Autoren-"
+"URLs."
 
 #. translators: %s: label of the Privacy setting.
-#: includes/admin-authors.php:85
+#: includes/admin-authors.php:93
 #, php-format
 msgid ""
 "Protected slugs keep the login name out of author URLs, but the REST API "
@@ -202,22 +208,22 @@ msgid ""
 "as well."
 msgstr ""
 "Geschützte Autoren-URLs enthalten den Benutzernamen nicht mehr, aber die "
-"Benutzerliste der REST-API nennt weiterhin jeden Autor. Aktiviere „%s“ "
-"auch im Abschnitt „Datenschutz“."
+"Benutzerliste der REST-API nennt weiterhin jeden Autor. Aktiviere „%s“ auch "
+"im Abschnitt „Datenschutz“."
 
-#: includes/admin-authors.php:101
+#: includes/admin-authors.php:104
 msgid ""
 "The permalink structure contains %author%, so the posts of every author with "
 "a hidden archive answer 404 too, including the posts of users shown as a "
-"placeholder. Administrators and the author still see them; check while logged "
-"out."
+"placeholder. Administrators and the author still see them; check while "
+"logged out."
 msgstr ""
 "Die Permalink-Struktur enthält %author%, daher antworten auch die Beiträge "
 "aller Autoren mit verborgener Autorenseite mit 404, ebenso die Beiträge von "
 "Benutzern, die als Platzhalter erscheinen. Administratoren und der Autor "
 "selbst sehen sie weiterhin; prüfe es abgemeldet."
 
-#: includes/admin-authors.php:93
+#: includes/admin-authors.php:108
 msgid ""
 "The permalink structure contains %author%, so post URLs still carry the real "
 "author slug even where a placeholder is shown in the byline."
@@ -227,19 +233,19 @@ msgstr ""
 "Platzhalter angezeigt wird."
 
 #. translators: %s: comma-separated display names.
-#: includes/admin-authors.php:107
+#: includes/admin-authors.php:122
 #, php-format
 msgid ""
 "These users are mapped to a placeholder that no longer exists or is no "
 "longer a placeholder, so their posts still show their own name: %s. Choose a "
 "new placeholder or \"Themself\" in the table below."
 msgstr ""
-"Diese Benutzer sind einem Platzhalter zugeordnet, der nicht mehr "
-"existiert oder kein Platzhalter mehr ist, daher zeigen ihre Beiträge "
-"weiterhin ihren eigenen Namen: %s. Wähle in der Tabelle unten einen neuen "
-"Platzhalter oder „Die Person selbst“."
+"Diese Benutzer sind einem Platzhalter zugeordnet, der nicht mehr existiert "
+"oder kein Platzhalter mehr ist, daher zeigen ihre Beiträge weiterhin ihren "
+"eigenen Namen: %s. Wähle in der Tabelle unten einen neuen Platzhalter oder "
+"„Die Person selbst“."
 
-#: includes/admin-authors.php:131
+#: includes/admin-authors.php:146
 msgid ""
 "Not for sites that federate their content, for example with the ActivityPub "
 "plugin. If you run such a site, do without this feature: such sites are not "
@@ -256,220 +262,218 @@ msgstr ""
 "diesem Netzwerk aktiv ist, ist der gesamte Abschnitt pausiert; nur die "
 "Anmeldesperre der Platzhalter-Konten bleibt aktiv."
 
-#: includes/admin-authors.php:214
+#: includes/admin-authors.php:229
 msgid "Authors: settings per user"
 msgstr "Autoren: Einstellungen pro Benutzer"
 
-#: includes/admin-authors.php:215
+#: includes/admin-authors.php:230
 msgid ""
 "These values belong to this site only. \"By role\" follows the roles chosen "
 "above; \"public\" and \"hidden\" override them for one user."
 msgstr ""
 "Diese Werte gelten nur für diese Website. „Nach Rolle“ folgt den oben "
-"gewählten Rollen; „Öffentlich“ und „Verborgen“ überschreiben sie für "
-"einen einzelnen Benutzer."
+"gewählten Rollen; „Öffentlich“ und „Verborgen“ überschreiben sie für einen "
+"einzelnen Benutzer."
 
-#: includes/admin-authors.php:227
+#: includes/admin-authors.php:242
 msgid "Users with a public author archive:"
 msgstr "Benutzer mit öffentlicher Autorenseite:"
 
-#: includes/admin-authors.php:234 includes/admin-authors.php:236
+#: includes/admin-authors.php:249 includes/admin-authors.php:251
 msgid "Search users"
 msgstr "Benutzer suchen"
 
-#: includes/admin-authors.php:243
+#: includes/admin-authors.php:258
 msgid "User"
 msgstr "Benutzer"
 
-#: includes/admin-authors.php:244 includes/admin-authors.php:275
+#: includes/admin-authors.php:259 includes/admin-authors.php:290
 msgid "Author archive"
 msgstr "Autorenseite"
 
-#: includes/admin-authors.php:247 includes/admin-authors.php:285
+#: includes/admin-authors.php:262 includes/admin-authors.php:300
 msgid "Appears as"
 msgstr "Erscheint als"
 
-#: includes/admin-authors.php:253
+#: includes/admin-authors.php:268
 msgid "No users found."
 msgstr "Keine Benutzer gefunden."
 
-#: includes/admin-authors.php:257
+#: includes/admin-authors.php:272
 msgid "By role"
 msgstr "Nach Rolle"
 
-#: includes/admin-authors.php:258
+#: includes/admin-authors.php:273
 msgid "Public"
 msgstr "Öffentlich"
 
-#: includes/admin-authors.php:259
+#: includes/admin-authors.php:274
 msgid "Hidden"
 msgstr "Verborgen"
 
-#: includes/admin-authors.php:287
+#: includes/admin-authors.php:302
 msgid "Themself"
 msgstr "Die Person selbst"
 
 #. translators: %d: ID of the user the mapping points to.
-#: includes/admin-authors.php:299
+#: includes/admin-authors.php:314
 #, php-format
 msgid "Missing placeholder (#%d)"
 msgstr "Fehlender Platzhalter (#%d)"
 
-#: includes/admin-authors.php:309
+#: includes/admin-authors.php:324
 msgid "Save user settings"
 msgstr "Benutzereinstellungen speichern"
 
-#: includes/admin-authors.php:318
+#: includes/admin-authors.php:333
 msgid "Previous"
 msgstr "Zurück"
 
 #. translators: 1: current page, 2: number of pages.
-#: includes/admin-authors.php:322
+#: includes/admin-authors.php:337
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr "Seite %1$d von %2$d"
 
-#: includes/admin-authors.php:325
+#: includes/admin-authors.php:340
 msgid "Next"
 msgstr "Weiter"
 
-#: includes/admin-authors.php:350 includes/admin-authors.php:472
-#: includes/admin-page.php:407 includes/admin-page.php:451
-#: includes/admin-page.php:1170 includes/import-export.php:308
+#: includes/admin-authors.php:366 includes/admin-authors.php:493
+#: includes/admin-page.php:420 includes/admin-page.php:471
+#: includes/admin-page.php:1308 includes/import-export.php:308
 msgid "Sorry, you are not allowed to change these settings."
 msgstr "Du darfst diese Einstellungen leider nicht ändern."
 
-#: includes/admin-authors.php:437
+#: includes/admin-authors.php:458
 msgid "Author URLs that reveal the login"
 msgstr "Autoren-URLs, die den Benutzernamen verraten"
 
-#: includes/admin-authors.php:438
+#: includes/admin-authors.php:459
 msgid "Users whose author URL is, or contains, their login name:"
-msgstr ""
-"Benutzer, deren Autoren-URL ihr Benutzername ist oder ihn enthält:"
+msgstr "Benutzer, deren Autoren-URL ihr Benutzername ist oder ihn enthält:"
 
 #. translators: %d: number of users.
-#: includes/admin-authors.php:445
+#: includes/admin-authors.php:466
 #, php-format
 msgid "Give %d user a random author URL? The old author URL stops working."
 msgid_plural ""
 "Give %d users a random author URL? Their old author URLs stop working."
 msgstr[0] ""
-"Soll %d Benutzer eine zufällige Autoren-URL erhalten? Die alte "
-"Autoren-URL funktioniert dann nicht mehr."
+"Soll %d Benutzer eine zufällige Autoren-URL erhalten? Die alte Autoren-URL "
+"funktioniert dann nicht mehr."
 msgstr[1] ""
-"Sollen %d Benutzer eine zufällige Autoren-URL erhalten? Deren alte "
-"Autoren-URLs funktionieren dann nicht mehr."
+"Sollen %d Benutzer eine zufällige Autoren-URL erhalten? Deren alte Autoren-"
+"URLs funktionieren dann nicht mehr."
 
-#: includes/admin-authors.php:446
+#: includes/admin-authors.php:467
 msgid "Give every user whose author URL reveals the login a random one"
 msgstr ""
-"Jedem Benutzer, dessen Autoren-URL den Benutzernamen verrät, eine "
-"zufällige Autoren-URL geben"
+"Jedem Benutzer, dessen Autoren-URL den Benutzernamen verrät, eine zufällige "
+"Autoren-URL geben"
 
-#: includes/admin-authors.php:537
+#: includes/admin-authors.php:558
 msgid "Placeholders"
 msgstr "Platzhalter"
 
-#: includes/admin-authors.php:538
+#: includes/admin-authors.php:559
 msgid ""
 "Placeholder accounts stand in for real authors in the byline. They cannot "
 "log in. Whoever is mapped to a placeholder (see the user table above) "
 "appears under its name; its author page, if switched on, lists the posts of "
 "everyone mapped to it."
 msgstr ""
-"Platzhalter-Konten vertreten echte Autoren in der Autorenzeile. Mit "
-"diesen Konten ist keine Anmeldung möglich. Wer einem Platzhalter "
-"zugeordnet ist (siehe Benutzertabelle oben), erscheint unter dessen "
-"Namen; die Autorenseite des Platzhalters listet, falls aktiviert, die "
-"Beiträge aller ihm zugeordneten Benutzer auf."
+"Platzhalter-Konten vertreten echte Autoren in der Autorenzeile. Mit diesen "
+"Konten ist keine Anmeldung möglich. Wer einem Platzhalter zugeordnet ist "
+"(siehe Benutzertabelle oben), erscheint unter dessen Namen; die Autorenseite "
+"des Platzhalters listet, falls aktiviert, die Beiträge aller ihm "
+"zugeordneten Benutzer auf."
 
-#: includes/admin-authors.php:541
+#: includes/admin-authors.php:562
 msgid "Name"
 msgstr "Name"
 
-#: includes/admin-authors.php:542 includes/admin-authors.php:614
+#: includes/admin-authors.php:563 includes/admin-authors.php:635
 msgid "URL slug"
 msgstr "Autoren-URL"
 
-#: includes/admin-authors.php:543
+#: includes/admin-authors.php:564
 msgid "Author page on this site"
 msgstr "Autorenseite auf dieser Website"
 
-#: includes/admin-authors.php:544
+#: includes/admin-authors.php:565
 msgid "Mapped users on this site"
 msgstr "Zugeordnete Benutzer auf dieser Website"
 
-#: includes/admin-authors.php:545
+#: includes/admin-authors.php:566
 msgid "Actions"
 msgstr "Aktionen"
 
-#: includes/admin-authors.php:549
+#: includes/admin-authors.php:570
 msgid "No placeholders yet."
 msgstr "Noch keine Platzhalter."
 
-#: includes/admin-authors.php:559
+#: includes/admin-authors.php:580
 msgid "Yes"
 msgstr "Ja"
 
-#: includes/admin-authors.php:559
+#: includes/admin-authors.php:580
 msgid "No"
 msgstr "Nein"
 
-#: includes/admin-authors.php:568 includes/admin-authors.php:619
+#: includes/admin-authors.php:589 includes/admin-authors.php:640
 msgid "Author page"
 msgstr "Autorenseite"
 
-#: includes/admin-authors.php:569
+#: includes/admin-authors.php:590
 msgid "Save"
 msgstr "Speichern"
 
-#: includes/admin-authors.php:580
+#: includes/admin-authors.php:601
 msgid "Edit"
 msgstr "Bearbeiten"
 
-#: includes/admin-authors.php:585
+#: includes/admin-authors.php:606
 msgid "Delete"
 msgstr "Löschen"
 
-#: includes/admin-authors.php:600
+#: includes/admin-authors.php:621
 msgid "Edit placeholder"
 msgstr "Platzhalter bearbeiten"
 
-#: includes/admin-authors.php:600 includes/admin-authors.php:622
+#: includes/admin-authors.php:621 includes/admin-authors.php:643
 msgid "Create placeholder"
 msgstr "Platzhalter erstellen"
 
-#: includes/admin-authors.php:612
+#: includes/admin-authors.php:633
 msgid "Display name"
 msgstr "Anzeigename"
 
-#: includes/admin-authors.php:616
+#: includes/admin-authors.php:637
 msgid ""
 "Optional when creating: left empty, a random slug is drawn. 3 to 50 "
 "lowercase letters, digits and single hyphens."
 msgstr ""
-"Beim Erstellen optional: Bleibt das Feld leer, wird eine zufällige "
-"Autoren-URL vergeben. 3 bis 50 Kleinbuchstaben, Ziffern und einzelne "
-"Bindestriche."
+"Beim Erstellen optional: Bleibt das Feld leer, wird eine zufällige Autoren-"
+"URL vergeben. 3 bis 50 Kleinbuchstaben, Ziffern und einzelne Bindestriche."
 
-#: includes/admin-authors.php:617
+#: includes/admin-authors.php:638
 msgid "Biography"
 msgstr "Biografie"
 
-#: includes/admin-authors.php:620
+#: includes/admin-authors.php:641
 msgid "Give this placeholder an author page on this site"
 msgstr "Diesem Platzhalter eine Autorenseite auf dieser Website geben"
 
-#: includes/admin-authors.php:622
+#: includes/admin-authors.php:643
 msgid "Save placeholder"
 msgstr "Platzhalter speichern"
 
-#: includes/admin-authors.php:649
+#: includes/admin-authors.php:673
 msgid "Sorry, you are not allowed to change placeholders."
 msgstr "Du darfst Platzhalter leider nicht ändern."
 
-#: includes/admin-authors.php:703
+#: includes/admin-authors.php:739
 msgid "Sorry, you are not allowed to delete placeholders."
 msgstr "Du darfst Platzhalter leider nicht löschen."
 
@@ -658,10 +662,26 @@ msgid "Disable comments"
 msgstr "Kommentare deaktivieren"
 
 #: includes/admin-page.php:94
+msgid "Ask AI training crawlers to stay away"
+msgstr "KI-Trainings-Crawler bitten, fernzubleiben"
+
+#: includes/admin-page.php:95
+msgid "Ask AI search and assistants to stay away"
+msgstr "KI-Suche und Assistenten bitten, fernzubleiben"
+
+#: includes/admin-page.php:96
+msgid "Also refuse these AI crawlers"
+msgstr "Diese KI-Crawler zusätzlich abweisen"
+
+#: includes/admin-page.php:97
+msgid "Short 404 for scanner requests"
+msgstr "Kurze 404-Antwort für Scanner-Anfragen"
+
+#: includes/admin-page.php:98
 msgid "Roles exempt from the role-scoped features"
 msgstr "Von den rollenbezogenen Funktionen ausgenommene Rollen"
 
-#: includes/admin-page.php:113
+#: includes/admin-page.php:117
 msgid ""
 "Removes the emoji detection script and styles from the front end, embeds and "
 "admin, and stops emoji from being turned into images in feeds and e-mails. "
@@ -672,7 +692,7 @@ msgstr ""
 "Emojis in Feeds und E-Mails in Bilder umgewandelt werden. Emojis werden "
 "weiterhin als Zeichen des Geräts der Besucher angezeigt."
 
-#: includes/admin-page.php:114
+#: includes/admin-page.php:118
 msgid ""
 "Links from one of your posts to another no longer send a pingback to your "
 "own site."
@@ -680,7 +700,7 @@ msgstr ""
 "Links von einem deiner Beiträge zu einem anderen senden keinen Pingback mehr "
 "an deine eigene Website."
 
-#: includes/admin-page.php:115
+#: includes/admin-page.php:119
 msgid ""
 "Front end only: the ver= value on script and style URLs reveals plugin and "
 "WordPress versions. A hash hides them and keeps cache busting after updates. "
@@ -693,7 +713,7 @@ msgstr ""
 "behalten Besucher nach Updates möglicherweise veraltetes CSS und JavaScript "
 "aus dem Browser-Cache."
 
-#: includes/admin-page.php:116
+#: includes/admin-page.php:120
 msgid ""
 "Your posts can no longer be embedded on other sites, and links to other "
 "WordPress sites are no longer turned into embedded frames; providers such as "
@@ -706,7 +726,7 @@ msgstr ""
 "Bestehende Einbettungen anderer WordPress-Websites erscheinen als einfaches "
 "Zitat mit Link."
 
-#: includes/admin-page.php:117
+#: includes/admin-page.php:121
 msgid ""
 "Removes the comment reply script from the front end. Warning: the reply link "
 "then reloads the page instead of moving the comment form below the comment."
@@ -715,7 +735,7 @@ msgstr ""
 "Antworten-Link lädt dann die Seite neu, statt das Kommentarformular unter "
 "den Kommentar zu verschieben."
 
-#: includes/admin-page.php:118
+#: includes/admin-page.php:122
 msgid ""
 "Removes the Dashicons icon font for logged-out visitors; logged-in users "
 "keep it for the toolbar. Warning: themes or plugins that use Dashicons on "
@@ -725,7 +745,7 @@ msgstr ""
 "angemeldete Benutzer behalten sie für die Werkzeugleiste. Warnung: Themes "
 "oder Plugins, die Dashicons im Frontend verwenden, verlieren ihre Icons."
 
-#: includes/admin-page.php:119
+#: includes/admin-page.php:123
 msgid ""
 "Removes the core block styles on classic themes. Warning: blocks in posts "
 "and pages lose their styling unless the theme styles them itself."
@@ -734,7 +754,7 @@ msgstr ""
 "in Beiträgen und Seiten verlieren ihre Gestaltung, sofern das Theme sie "
 "nicht selbst gestaltet."
 
-#: includes/admin-page.php:120
+#: includes/admin-page.php:124
 msgid ""
 "Removes the global styles CSS (colour, font size and spacing presets) and "
 "the block supports CSS on classic themes. Warning: colours, font sizes and "
@@ -747,7 +767,7 @@ msgstr ""
 "und Abstände werden nicht mehr angezeigt, und Block-Layouts wie Spalten, "
 "Zeilen und Gruppen verlieren ihre Anordnung."
 
-#: includes/admin-page.php:121
+#: includes/admin-page.php:125
 msgid ""
 "Heartbeat is the regular check-in of an open admin screen with the server. "
 "Optimized keeps every Heartbeat feature at the longest safe interval. "
@@ -762,7 +782,7 @@ msgstr ""
 "klassischen Editor und die Erneuerung von Nonces auf lange geöffneten "
 "Bildschirmen."
 
-#: includes/admin-page.php:122
+#: includes/admin-page.php:126
 msgid ""
 "How many revisions WordPress keeps per post; Site Editor templates, template "
 "parts, global styles and navigation keep their full history. Warning: with a "
@@ -775,7 +795,7 @@ msgstr ""
 "Revisionen beim nächsten Speichern eines geänderten Beitrags gelöscht; 0 "
 "verhindert neue Revisionen, behält aber vorhandene."
 
-#: includes/admin-page.php:123
+#: includes/admin-page.php:127
 msgid ""
 "How often the editor autosaves a post; WordPress autosaves every 60 seconds. "
 "A longer interval means more unsaved work can be lost if the browser crashes."
@@ -784,27 +804,27 @@ msgstr ""
 "alle 60 Sekunden. Ein längeres Intervall bedeutet, dass bei einem "
 "Browserabsturz mehr nicht gespeicherte Arbeit verloren gehen kann."
 
-#: includes/admin-page.php:124
+#: includes/admin-page.php:128
 msgid ""
 "Removes the ?p=123 shortlink from the page head and the Link HTTP header."
 msgstr ""
 "Entfernt den ?p=123-Shortlink aus dem Seitenkopf und aus dem HTTP-Header "
 "„Link“."
 
-#: includes/admin-page.php:125
+#: includes/admin-page.php:129
 msgid ""
 "Core leaves author archives as WordPress has them. Restricted makes an "
 "author archive public only for users whose role is selected below or whose "
 "profile says public; every other author archive answers 404. Users without "
 "posts, and the placeholder accounts, are handled by their own rules."
 msgstr ""
-"„WordPress entscheidet“ belässt die Autorenseiten so, wie WordPress sie "
-"hat. „Beschränkt“ macht eine Autorenseite nur für Benutzer öffentlich, "
-"deren Rolle unten ausgewählt ist oder deren Profil „Öffentlich“ sagt; "
-"jede andere Autorenseite antwortet mit 404. Benutzer ohne Beiträge und "
-"die Platzhalter-Konten folgen eigenen Regeln."
+"„WordPress entscheidet“ belässt die Autorenseiten so, wie WordPress sie hat. "
+"„Beschränkt“ macht eine Autorenseite nur für Benutzer öffentlich, deren "
+"Rolle unten ausgewählt ist oder deren Profil „Öffentlich“ sagt; jede andere "
+"Autorenseite antwortet mit 404. Benutzer ohne Beiträge und die Platzhalter-"
+"Konten folgen eigenen Regeln."
 
-#: includes/admin-page.php:126
+#: includes/admin-page.php:130
 msgid ""
 "Only used when author archives are restricted: users with one of these roles "
 "keep a public archive. With no role selected, every author archive without a "
@@ -812,10 +832,10 @@ msgid ""
 msgstr ""
 "Nur relevant, wenn die Autorenseiten beschränkt sind: Benutzer mit einer "
 "dieser Rollen behalten eine öffentliche Autorenseite. Ist keine Rolle "
-"ausgewählt, antwortet jede Autorenseite ohne Überschreibung „Öffentlich“ "
-"mit 404."
+"ausgewählt, antwortet jede Autorenseite ohne Überschreibung „Öffentlich“ mit "
+"404."
 
-#: includes/admin-page.php:127
+#: includes/admin-page.php:131
 msgid ""
 "Protected gives every author a URL slug that is not the login name, and "
 "keeps it that way when users are created, edited or imported. Warning: this "
@@ -823,22 +843,21 @@ msgid ""
 "by switching it off again; old author URLs then stop working."
 msgstr ""
 "„Geschützt“ gibt jedem Autor eine Autoren-URL, die nicht der Benutzername "
-"ist, und behält das bei, wenn Benutzer angelegt, bearbeitet oder "
-"importiert werden. Warnung: Das schreibt gespeicherte Daten um (die "
-"Autoren-URL jedes vorhandenen Benutzers) und lässt sich durch Ausschalten "
-"nicht rückgängig machen; alte Autoren-URLs funktionieren danach nicht "
-"mehr."
+"ist, und behält das bei, wenn Benutzer angelegt, bearbeitet oder importiert "
+"werden. Warnung: Das schreibt gespeicherte Daten um (die Autoren-URL jedes "
+"vorhandenen Benutzers) und lässt sich durch Ausschalten nicht rückgängig "
+"machen; alte Autoren-URLs funktionieren danach nicht mehr."
 
-#: includes/admin-page.php:128
+#: includes/admin-page.php:132
 msgid ""
 "Only used with protected slugs: users may change their own slug on their "
 "profile, within the same rules (not the login name, not another user's slug)."
 msgstr ""
-"Nur bei geschützten Autoren-URLs relevant: Benutzer dürfen in ihrem "
-"Profil ihre eigene Autoren-URL ändern, nach denselben Regeln (nicht der "
+"Nur bei geschützten Autoren-URLs relevant: Benutzer dürfen in ihrem Profil "
+"ihre eigene Autoren-URL ändern, nach denselben Regeln (nicht der "
 "Benutzername, nicht die Autoren-URL eines anderen Benutzers)."
 
-#: includes/admin-page.php:129
+#: includes/admin-page.php:133
 msgid ""
 "Lets you show a placeholder account instead of the real author in the "
 "byline, so the real person's name is not published. Placeholder accounts "
@@ -847,11 +866,11 @@ msgid ""
 msgstr ""
 "Ermöglicht es, in der Autorenzeile ein Platzhalter-Konto statt des echten "
 "Autors anzuzeigen, damit der Name der echten Person nicht veröffentlicht "
-"wird. Platzhalter-Konten können sich nicht anmelden. Warnung: "
-"Autoren-URLs, die den echten Namen in der Permalink-Struktur enthalten, "
-"werden dadurch nicht verborgen."
+"wird. Platzhalter-Konten können sich nicht anmelden. Warnung: Autoren-URLs, "
+"die den echten Namen in der Permalink-Struktur enthalten, werden dadurch "
+"nicht verborgen."
 
-#: includes/admin-page.php:130
+#: includes/admin-page.php:134
 msgid ""
 "Removes the Really Simple Discovery link to xmlrpc.php, which only old "
 "blogging clients use."
@@ -859,7 +878,7 @@ msgstr ""
 "Entfernt den Really-Simple-Discovery-Link zu xmlrpc.php, den nur alte "
 "Blogging-Clients verwenden."
 
-#: includes/admin-page.php:131
+#: includes/admin-page.php:135
 msgid ""
 "Removes the REST API discovery links from the page head and the Link HTTP "
 "header; the REST API itself keeps working."
@@ -867,7 +886,7 @@ msgstr ""
 "Entfernt die REST-API-Discovery-Links aus dem Seitenkopf und aus dem HTTP-"
 "Header „Link“; die REST-API selbst funktioniert weiterhin."
 
-#: includes/admin-page.php:132
+#: includes/admin-page.php:136
 msgid ""
 "Removes the feed links from the page head; the feeds themselves stay "
 "available. Warning: feed readers can no longer find your feeds from the site "
@@ -877,7 +896,7 @@ msgstr ""
 "verfügbar. Warnung: Feed-Reader können deine Feeds nicht mehr allein anhand "
 "der Website-Adresse finden."
 
-#: includes/admin-page.php:133
+#: includes/admin-page.php:137
 msgid ""
 "Removes the WordPress version from the generator tag in the page head, feeds "
 "and exports."
@@ -885,7 +904,7 @@ msgstr ""
 "Entfernt die WordPress-Version aus dem Generator-Tag im Seitenkopf, in Feeds "
 "und in Exporten."
 
-#: includes/admin-page.php:134
+#: includes/admin-page.php:138
 msgid ""
 "Logged-out visitors requesting ?author=N get a 404 instead of a redirect "
 "that reveals the author's user name. Only with pretty permalinks."
@@ -894,7 +913,7 @@ msgstr ""
 "Fehler statt einer Weiterleitung, die den Benutzernamen des Autors verrät. "
 "Nur mit schönen Permalinks."
 
-#: includes/admin-page.php:135
+#: includes/admin-page.php:139
 msgid ""
 "The REST API user list answers unauthenticated requests with 401, so user "
 "names cannot be listed anonymously."
@@ -902,7 +921,7 @@ msgstr ""
 "Die REST-API-Benutzerliste beantwortet nicht authentifizierte Anfragen mit "
 "401, sodass Benutzernamen nicht anonym aufgelistet werden können."
 
-#: includes/admin-page.php:136
+#: includes/admin-page.php:140
 msgid ""
 "Embeds of your posts show the site name and address instead of the author's "
 "name and profile address."
@@ -910,11 +929,11 @@ msgstr ""
 "Einbettungen deiner Beiträge zeigen den Namen und die Adresse der Website "
 "statt des Namens und der Profiladresse des Autors."
 
-#: includes/admin-page.php:137
+#: includes/admin-page.php:141
 msgid "Removes the user sitemap from the WordPress sitemaps."
 msgstr "Entfernt die Benutzer-Sitemap aus den WordPress-Sitemaps."
 
-#: includes/admin-page.php:138
+#: includes/admin-page.php:142
 msgid ""
 "Stops the dashboard from sending your browser's user agent and the site "
 "address to WordPress.org to check whether the browser is outdated. The PHP "
@@ -924,7 +943,7 @@ msgstr ""
 "Website-Adresse an WordPress.org sendet, um zu prüfen, ob der Browser "
 "veraltet ist. Die PHP-Versionsprüfung bleibt bestehen."
 
-#: includes/admin-page.php:139
+#: includes/admin-page.php:143
 msgid ""
 "Removes the WordPress Events and News dashboard widget, which sends an "
 "anonymised IP address, locale and timezone to WordPress.org."
@@ -933,7 +952,7 @@ msgstr ""
 "das eine anonymisierte IP-Adresse, die Sprache und die Zeitzone an WordPress."
 "org sendet."
 
-#: includes/admin-page.php:140
+#: includes/admin-page.php:144
 msgid ""
 "Shows a neutral avatar from this plugin instead of loading Gravatar, so no e-"
 "mail hash goes to a third party. Warning: pictures your users and commenters "
@@ -944,7 +963,7 @@ msgstr ""
 "und Kommentierenden bei Gravatar eingerichtet haben, werden nicht mehr "
 "angezeigt."
 
-#: includes/admin-page.php:141
+#: includes/admin-page.php:145
 msgid ""
 "Stores new comments with a shortened IP address (IPv4 /24, IPv6 /48) and "
 "without the browser user agent; spam plugins still see the full address. "
@@ -959,7 +978,7 @@ msgstr ""
 "Prüfung auf Kommentarflut arbeitet dann pro Netz, sodass Gäste aus demselben "
 "Netz gemeinsam gebremst werden können."
 
-#: includes/admin-page.php:142
+#: includes/admin-page.php:146
 msgid ""
 "YouTube embeds use youtube-nocookie.com and Vimeo embeds get dnt=1. This is "
 "not a consent solution."
@@ -967,7 +986,7 @@ msgstr ""
 "YouTube-Einbettungen verwenden youtube-nocookie.com, und Vimeo-Einbettungen "
 "erhalten dnt=1. Das ist keine Einwilligungslösung."
 
-#: includes/admin-page.php:143
+#: includes/admin-page.php:147
 msgid ""
 "The block editor no longer loads the block directory, remote core patterns, "
 "the Openverse media category or the Google Fonts collection. Warning: "
@@ -978,7 +997,7 @@ msgstr ""
 "Muster, die dein Theme aus dem WordPress.org-Musterverzeichnis bezieht, "
 "verschwinden."
 
-#: includes/admin-page.php:144
+#: includes/admin-page.php:148
 msgid ""
 "Turns off the AI client built into WordPress, and with it every feature that "
 "relies on it."
@@ -986,7 +1005,7 @@ msgstr ""
 "Schaltet den in WordPress integrierten KI-Client ab und damit jede Funktion, "
 "die darauf beruht."
 
-#: includes/admin-page.php:145
+#: includes/admin-page.php:149
 msgid ""
 "Unknown user name, unknown e-mail address and wrong password all show the "
 "same message, so the login form does not reveal which accounts exist. "
@@ -996,7 +1015,7 @@ msgstr ""
 "zeigen dieselbe Meldung, sodass das Anmeldeformular nicht verrät, welche "
 "Konten existieren. Meldungen anderer Plugins bleiben erhalten."
 
-#: includes/admin-page.php:146
+#: includes/admin-page.php:150
 msgid ""
 "Removes the X-Powered-By header (PHP version) on the front end and the X-"
 "Redirect-By header from redirects."
@@ -1004,7 +1023,7 @@ msgstr ""
 "Entfernt den Header X-Powered-By (PHP-Version) im Frontend und den Header X-"
 "Redirect-By bei Weiterleitungen."
 
-#: includes/admin-page.php:147
+#: includes/admin-page.php:151
 msgid ""
 "Stops browsers from treating a file as a different type than the server "
 "declares."
@@ -1012,7 +1031,7 @@ msgstr ""
 "Verhindert, dass Browser eine Datei als anderen Typ behandeln, als der "
 "Server angibt."
 
-#: includes/admin-page.php:148
+#: includes/admin-page.php:152
 msgid ""
 "Other sites only see your domain, not the full page address, when visitors "
 "follow a link. This is what current browsers do anyway."
@@ -1021,7 +1040,7 @@ msgstr ""
 "Seitenadresse, wenn Besucher einem Link folgen. Das tun aktuelle Browser "
 "ohnehin."
 
-#: includes/admin-page.php:149
+#: includes/admin-page.php:153
 msgid ""
 "Other sites can no longer show your pages in a frame, which protects against "
 "clickjacking; WordPress embeds keep working. Warning: tools on other domains "
@@ -1032,7 +1051,7 @@ msgstr ""
 "Warnung: Werkzeuge auf anderen Domains, die deine Website in einem Frame "
 "anzeigen, funktionieren nicht mehr."
 
-#: includes/admin-page.php:150
+#: includes/admin-page.php:154
 msgid ""
 "Your pages and the frames in them can no longer ask for camera, microphone "
 "or location access. Warning: embedded maps, video calls or forms that need "
@@ -1043,7 +1062,7 @@ msgstr ""
 "Videoanrufe oder Formulare, die eines davon benötigen, funktionieren nicht "
 "mehr."
 
-#: includes/admin-page.php:151
+#: includes/admin-page.php:155
 msgid ""
 "Tells browsers to reach this domain only over HTTPS for one year; sent only "
 "on HTTPS requests. Warning: a browser that has seen it refuses plain HTTP "
@@ -1055,7 +1074,7 @@ msgstr ""
 "verweigert ein Jahr lang reines HTTP, auch nachdem du ihn ausgeschaltet hast "
 "— nutze ihn nur, wenn HTTPS auf dieser Domain dauerhaft funktioniert."
 
-#: includes/admin-page.php:152
+#: includes/admin-page.php:156
 msgid ""
 "Turns off the _jsonp parameter of the REST API, an old cross-domain "
 "technique."
@@ -1063,7 +1082,7 @@ msgstr ""
 "Schaltet den Parameter _jsonp der REST-API ab, eine alte domainübergreifende "
 "Technik."
 
-#: includes/admin-page.php:153
+#: includes/admin-page.php:157
 msgid ""
 "Turns off the redirect to a random post that WordPress 7.2 added: /random/ "
 "(in the site language, /zufall/ in German), the same path in front of "
@@ -1087,7 +1106,7 @@ msgstr ""
 "JPKCOM_HARDEN_TRIM_RANDOM_CONTENT in der wp-config.php auf false. Ohne "
 "Wirkung vor WordPress 7.2."
 
-#: includes/admin-page.php:154
+#: includes/admin-page.php:158
 msgid ""
 "Removes the theme and plugin file editors, so a taken-over admin account "
 "cannot change PHP code there. Warning: theme and plugin files then have to "
@@ -1098,7 +1117,7 @@ msgstr ""
 "Plugin-Dateien müssen dann auf anderem Weg bearbeitet werden, zum Beispiel "
 "über SFTP."
 
-#: includes/admin-page.php:155
+#: includes/admin-page.php:159
 msgid ""
 "Application passwords let external tools sign in through the REST API. "
 "Warning: MCP and Abilities API clients, the WordPress mobile app and "
@@ -1109,7 +1128,7 @@ msgstr ""
 "Mobilgeräte und Integrationen, die sie nutzen, funktionieren für Benutzer, "
 "die den Zugriff verlieren, nicht mehr."
 
-#: includes/admin-page.php:156
+#: includes/admin-page.php:160
 msgid ""
 "Only used when application passwords are limited to selected roles. With no "
 "role selected, nobody can use them, administrators included."
@@ -1118,7 +1137,7 @@ msgstr ""
 "beschränkt sind. Ist keine Rolle ausgewählt, kann sie niemand verwenden, "
 "auch keine Administratoren."
 
-#: includes/admin-page.php:157
+#: includes/admin-page.php:161
 msgid ""
 "Answers requests to xmlrpc.php with a 403 error and stops advertising the "
 "endpoint; trackbacks are refused too. On by default and in every preset, so "
@@ -1134,7 +1153,7 @@ msgstr ""
 "Jetpack, die WordPress-Apps für Mobilgeräte und eingehende Pingbacks "
 "funktionieren dann nicht mehr."
 
-#: includes/admin-page.php:158
+#: includes/admin-page.php:162
 msgid ""
 "Closes comments, pings and trackbacks on every post type and hides existing "
 "comments (they are not deleted). The Comments screen, menu, comment counts "
@@ -1147,7 +1166,76 @@ msgstr ""
 "verschwinden, und die REST-Kommentarrouten antworten mit 404. Die "
 "Anmerkungen im Block-Editor funktionieren weiterhin."
 
-#: includes/admin-page.php:159
+#: includes/admin-page.php:163
+msgid ""
+"Adds rules to robots.txt that ask crawlers collecting training data not to "
+"read this site. This does not affect Google, Bing or Apple search results. "
+"It also takes your content out of the answers of Google's AI products "
+"outside Search, such as the Gemini app, and Meta and Amazon use their "
+"crawlers for other product features too. robots.txt is a request: changes "
+"usually take about a day, with some operators several days or longer."
+msgstr ""
+"Ergänzt die robots.txt um Regeln, die Crawler für Trainingsdaten bitten, "
+"diese Website nicht zu lesen. Auf die Suchergebnisse von Google, Bing und "
+"Apple hat das keinen Einfluss. Deine Inhalte verschwinden damit aber auch "
+"aus den Antworten von Googles KI-Produkten außerhalb der Suche, zum Beispiel "
+"der Gemini-App, und Meta und Amazon nutzen ihre Crawler auch für andere "
+"Produktfunktionen. Die robots.txt ist eine Bitte: Änderungen wirken meist "
+"nach etwa einem Tag, bei manchen Betreibern erst nach mehreren Tagen oder "
+"später."
+
+#: includes/admin-page.php:164
+msgid ""
+"Adds rules to robots.txt that ask the crawlers behind AI search and "
+"assistants not to read this site. Warning: your site can disappear from the "
+"answers of ChatGPT, Claude, Perplexity and similar services, together with "
+"the links to it. Some assistants that fetch a page because a user asked for "
+"it do not follow robots.txt, and browsers that an AI operates for a visitor "
+"are not covered."
+msgstr ""
+"Ergänzt die robots.txt um Regeln, die die Crawler hinter KI-Suche und "
+"Assistenten bitten, diese Website nicht zu lesen. Achtung: Deine Website "
+"kann samt den Links zu ihr aus den Antworten von ChatGPT, Claude, Perplexity "
+"und ähnlichen Diensten verschwinden. Manche Assistenten, die eine Seite im "
+"Auftrag eines Nutzers abrufen, halten sich nicht an die robots.txt, und "
+"Browser, die eine KI für einen Besucher bedient, sind nicht erfasst."
+
+#: includes/admin-page.php:165
+msgid ""
+"Answers 403 to the crawlers of the groups switched on above when they give "
+"their name in the user agent; without a group it does nothing. robots.txt "
+"and /.well-known/ stay readable, and assistants may still use the REST API, "
+"so MCP connections keep working. A user agent can be faked, and a page cache "
+"or CDN can answer before WordPress: strict blocking belongs on the server or "
+"CDN."
+msgstr ""
+"Antwortet den Crawlern der oben eingeschalteten Gruppen mit 403, wenn sie im "
+"User-Agent ihren Namen nennen; ohne eingeschaltete Gruppe passiert nichts. "
+"robots.txt und /.well-known/ bleiben lesbar, und Assistenten dürfen weiter "
+"die REST-API nutzen, MCP-Verbindungen funktionieren also weiterhin. Ein User-"
+"Agent lässt sich fälschen, und ein Seiten-Cache oder CDN kann vor WordPress "
+"antworten: Strenges Sperren gehört auf den Server oder ins CDN."
+
+#: includes/admin-page.php:166
+msgid ""
+"Requests for paths such as /.env, /.git/config, /wp-config.php.bak or /"
+"backup.sql get one line of text instead of a complete 404 page. This saves "
+"server load and protects no files: an existing file is sent by the web "
+"server without asking WordPress, and many servers answer some of these paths "
+"themselves. The requests no longer appear in the 404 monitor of Rank Math, "
+"and most of them do not count for the 404 limits of Wordfence and Defender. "
+"With plain permalinks it has little or no effect."
+msgstr ""
+"Anfragen nach Pfaden wie /.env, /.git/config, /wp-config.php.bak oder /"
+"backup.sql bekommen eine Zeile Text statt einer vollständigen 404-Seite. Das "
+"spart Serverlast und schützt keine Dateien: Eine vorhandene Datei liefert "
+"der Webserver aus, ohne WordPress zu fragen, und viele Server beantworten "
+"einige dieser Pfade selbst. Die Anfragen erscheinen nicht mehr im 404-"
+"Monitor von Rank Math, und die meisten zählen nicht für die 404-Limits von "
+"Wordfence und Defender. Mit einfachen Permalinks wirkt die Funktion kaum "
+"oder gar nicht."
+
+#: includes/admin-page.php:167
 msgid ""
 "Logged-in users with one of these roles get the unchanged site for the "
 "features listed below. By default no role is exempt."
@@ -1156,7 +1244,7 @@ msgstr ""
 "aufgeführten Funktionen die unveränderte Website. Standardmäßig ist keine "
 "Rolle ausgenommen."
 
-#: includes/admin-page.php:183
+#: includes/admin-page.php:191
 msgid ""
 "XML-RPC is already disabled by the JPKCom Disable XML-RPC plugin, so this "
 "switch is not needed while that plugin is active."
@@ -1164,7 +1252,7 @@ msgstr ""
 "XML-RPC ist bereits durch das Plugin JPKCom Disable XML-RPC deaktiviert, "
 "daher wird dieser Schalter nicht benötigt, solange dieses Plugin aktiv ist."
 
-#: includes/admin-page.php:187
+#: includes/admin-page.php:195
 msgid ""
 "Comments are already disabled by the JPKCom Disable Comments plugin, so this "
 "switch is not needed while that plugin is active."
@@ -1173,99 +1261,99 @@ msgstr ""
 "deaktiviert, daher wird dieser Schalter nicht benötigt, solange dieses "
 "Plugin aktiv ist."
 
-#: includes/admin-page.php:208
+#: includes/admin-page.php:216
 msgid "WordPress default"
 msgstr "WordPress-Standard"
 
-#: includes/admin-page.php:212
+#: includes/admin-page.php:220
 msgid "On"
 msgstr "Ein"
 
-#: includes/admin-page.php:212
+#: includes/admin-page.php:220
 msgid "Off"
 msgstr "Aus"
 
 #. translators: %d: number of minutes.
-#: includes/admin-page.php:219
+#: includes/admin-page.php:227
 #, php-format
 msgid "%d minute"
 msgid_plural "%d minutes"
 msgstr[0] "%d Minute"
 msgstr[1] "%d Minuten"
 
-#: includes/admin-page.php:223
+#: includes/admin-page.php:231
 msgid "0 (no new revisions)"
 msgstr "0 (keine neuen Revisionen)"
 
-#: includes/admin-page.php:227
+#: includes/admin-page.php:235
 msgid "Keep"
 msgstr "Beibehalten"
 
-#: includes/admin-page.php:228
+#: includes/admin-page.php:236
 msgid "Replace with a hash"
 msgstr "Durch einen Hash ersetzen"
 
-#: includes/admin-page.php:229
+#: includes/admin-page.php:237
 msgid "Remove"
 msgstr "Entfernen"
 
-#: includes/admin-page.php:230 includes/admin-page.php:237
+#: includes/admin-page.php:238 includes/admin-page.php:245
 msgid "Unchanged"
 msgstr "Unverändert"
 
-#: includes/admin-page.php:231
+#: includes/admin-page.php:239
 msgid "Optimized (every 120 seconds)"
 msgstr "Optimiert (alle 120 Sekunden)"
 
-#: includes/admin-page.php:232
+#: includes/admin-page.php:240
 msgid "Disabled"
 msgstr "Deaktiviert"
 
-#: includes/admin-page.php:233 includes/admin-page.php:235
+#: includes/admin-page.php:241 includes/admin-page.php:243
 msgid "WordPress decides"
 msgstr "WordPress entscheidet"
 
-#: includes/admin-page.php:234
+#: includes/admin-page.php:242
 msgid "Restricted to the roles below"
 msgstr "Auf die Rollen unten beschränkt"
 
-#: includes/admin-page.php:236
+#: includes/admin-page.php:244
 msgid "Protected (not the login name)"
 msgstr "Geschützt (nicht der Benutzername)"
 
-#: includes/admin-page.php:238
+#: includes/admin-page.php:246
 msgid "Disabled for everyone"
 msgstr "Für alle deaktiviert"
 
-#: includes/admin-page.php:239
+#: includes/admin-page.php:247
 msgid "Only for the roles selected below"
 msgstr "Nur für die unten ausgewählten Rollen"
 
-#: includes/admin-page.php:260
+#: includes/admin-page.php:268
 msgid "Settings saved."
 msgstr "Einstellungen gespeichert."
 
-#: includes/admin-page.php:261
+#: includes/admin-page.php:269
 msgid "Preset applied."
 msgstr "Voreinstellung angewendet."
 
-#: includes/admin-page.php:262
+#: includes/admin-page.php:270
 msgid "Settings imported."
 msgstr "Einstellungen importiert."
 
-#: includes/admin-page.php:263
+#: includes/admin-page.php:271
 msgid "The import failed. No settings were changed."
 msgstr "Der Import ist fehlgeschlagen. Es wurden keine Einstellungen geändert."
 
-#: includes/admin-page.php:264
+#: includes/admin-page.php:272
 msgid "Nothing changed."
 msgstr "Nichts geändert."
 
-#: includes/admin-page.php:265
+#: includes/admin-page.php:273
 msgid "Author settings saved."
 msgstr "Autoreneinstellungen gespeichert."
 
-#: includes/admin-page.php:266
+#: includes/admin-page.php:274
 msgid ""
 "Nothing was saved: the Authors section is paused because ActivityPub was "
 "found."
@@ -1273,39 +1361,38 @@ msgstr ""
 "Es wurde nichts gespeichert: Der Abschnitt „Autoren“ ist pausiert, weil "
 "ActivityPub gefunden wurde."
 
-#: includes/admin-page.php:267
+#: includes/admin-page.php:275
 msgid "Author URLs protected."
 msgstr "Autoren-URLs geschützt."
 
-#: includes/admin-page.php:268
+#: includes/admin-page.php:276
 msgid "Author protection is off: JPKCOM_HARDEN_TRIM_DISABLE_ALL is set."
-msgstr ""
-"Der Autorenschutz ist aus: JPKCOM_HARDEN_TRIM_DISABLE_ALL ist gesetzt."
+msgstr "Der Autorenschutz ist aus: JPKCOM_HARDEN_TRIM_DISABLE_ALL ist gesetzt."
 
-#: includes/admin-page.php:269
+#: includes/admin-page.php:277
 msgid "Nothing was changed: author URL protection is not switched on."
 msgstr ""
 "Es wurde nichts geändert: Der Schutz der Autoren-URLs ist nicht "
 "eingeschaltet."
 
-#: includes/admin-page.php:270
+#: includes/admin-page.php:278
 msgid "Placeholder created."
 msgstr "Platzhalter erstellt."
 
-#: includes/admin-page.php:271
+#: includes/admin-page.php:279
 msgid "Placeholder saved."
 msgstr "Platzhalter gespeichert."
 
-#: includes/admin-page.php:272
+#: includes/admin-page.php:280
 msgid "Placeholder deleted."
 msgstr "Platzhalter gelöscht."
 
-#: includes/admin-page.php:273
+#: includes/admin-page.php:281
 msgid "The placeholder was not saved or deleted."
 msgstr "Der Platzhalter wurde nicht gespeichert oder gelöscht."
 
 #. translators: %s: label of the setting that turns on byline placeholders.
-#: includes/admin-page.php:276
+#: includes/admin-page.php:284
 #, php-format
 msgid ""
 "Nothing was saved: \"%s\" is off. Switch it on to create or change "
@@ -1314,28 +1401,28 @@ msgstr ""
 "Es wurde nichts gespeichert: „%s“ ist aus. Schalte es ein, um Platzhalter zu "
 "erstellen oder zu ändern."
 
-#: includes/admin-page.php:492 includes/admin-page.php:493
-#: includes/admin-page.php:1210
+#: includes/admin-page.php:512 includes/admin-page.php:513
+#: includes/admin-page.php:1352
 msgid "Harden & Trim"
 msgstr "Harden & Trim"
 
-#: includes/admin-page.php:553
+#: includes/admin-page.php:573
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: includes/admin-page.php:599
+#: includes/admin-page.php:619
 msgid "none"
 msgstr "keine"
 
 #. translators: %d: number of seconds.
-#: includes/admin-page.php:681
+#: includes/admin-page.php:701
 #, php-format
 msgid "%d second"
 msgid_plural "%d seconds"
 msgstr[0] "%d Sekunde"
 msgstr[1] "%d Sekunden"
 
-#: includes/admin-page.php:728
+#: includes/admin-page.php:748
 msgid ""
 "JPKCOM_HARDEN_TRIM_DISABLE_ALL is set in wp-config.php: no feature is "
 "active. Settings can still be changed and take effect once the constant is "
@@ -1346,7 +1433,7 @@ msgstr ""
 "sobald die Konstante entfernt wird."
 
 #. translators: %s: comma-separated constant names.
-#: includes/admin-page.php:735
+#: includes/admin-page.php:755
 #, php-format
 msgid ""
 "These constants in wp-config.php have an invalid value and are ignored: %s"
@@ -1354,7 +1441,7 @@ msgstr ""
 "Diese Konstanten in der wp-config.php haben einen ungültigen Wert und werden "
 "ignoriert: %s"
 
-#: includes/admin-page.php:741
+#: includes/admin-page.php:761
 msgid ""
 "Application passwords are limited to selected roles, but no role is "
 "selected: nobody can use them, administrators included."
@@ -1364,40 +1451,40 @@ msgstr ""
 "Administratoren."
 
 #. translators: 1: number of imported values that were applied, 2: number of rejected entries.
-#: includes/admin-page.php:796
+#: includes/admin-page.php:817
 #, php-format
 msgid "%1$d applied, %2$d rejected."
 msgstr "%1$d angewendet, %2$d abgelehnt."
 
 #. translators: %d: number of users who got a random author URL.
-#: includes/admin-page.php:801
+#: includes/admin-page.php:822
 #, php-format
 msgid "%d user now has a random author URL."
 msgid_plural "%d users now have a random author URL."
 msgstr[0] "%d Benutzer hat jetzt eine zufällige Autoren-URL."
 msgstr[1] "%d Benutzer haben jetzt eine zufällige Autoren-URL."
 
-#: includes/admin-page.php:805
+#: includes/admin-page.php:826
 msgid "Changed:"
 msgstr "Geändert:"
 
-#: includes/admin-page.php:806
+#: includes/admin-page.php:827
 msgid "Rejected:"
 msgstr "Abgelehnt:"
 
-#: includes/admin-page.php:807
+#: includes/admin-page.php:828
 msgid "Stored, but a wp-config.php constant still wins:"
 msgstr ""
 "Gespeichert, aber eine Konstante in der wp-config.php hat weiterhin Vorrang:"
 
 #. translators: 1: setting label, 2: rejected value such as a role slug.
-#: includes/admin-page.php:826
+#: includes/admin-page.php:847
 #, php-format
 msgid "%1$s (%2$s)"
 msgstr "%1$s (%2$s)"
 
 #. translators: %d: number of further entries not listed.
-#: includes/admin-page.php:836
+#: includes/admin-page.php:857
 #, php-format
 msgid "and %d more"
 msgid_plural "and %d more"
@@ -1405,43 +1492,43 @@ msgstr[0] "und %d weiterer"
 msgstr[1] "und %d weitere"
 
 #. translators: %d: number of settings that changed.
-#: includes/admin-page.php:847
+#: includes/admin-page.php:868
 #, php-format
 msgid "%d setting changed."
 msgid_plural "%d settings changed."
 msgstr[0] "%d Einstellung geändert."
 msgstr[1] "%d Einstellungen geändert."
 
-#: includes/admin-page.php:964
+#: includes/admin-page.php:1021
 msgid "Changes appearance"
 msgstr "Verändert das Erscheinungsbild"
 
-#: includes/admin-page.php:968
+#: includes/admin-page.php:1025
 msgid "Affects editors"
 msgstr "Betrifft Redakteure"
 
-#: includes/admin-page.php:972
+#: includes/admin-page.php:1029
 msgid "Not available with block themes"
 msgstr "Mit Block-Themes nicht verfügbar"
 
-#: includes/admin-page.php:976
+#: includes/admin-page.php:1033
 msgid "Locked by wp-config.php"
 msgstr "Durch wp-config.php gesperrt"
 
-#: includes/admin-page.php:980
+#: includes/admin-page.php:1037
 msgid "Changed by a filter"
 msgstr "Durch einen Filter geändert"
 
-#: includes/admin-page.php:1033
+#: includes/admin-page.php:1041
 msgid "Set by the main site"
 msgstr "Von der Hauptwebsite festgelegt"
 
-#: includes/admin-page.php:1008
+#: includes/admin-page.php:1069
 msgid "Set in wp-config.php:"
 msgstr "In der wp-config.php gesetzt:"
 
 #. translators: 1: this plugin's constant, such as JPKCOM_HARDEN_TRIM_FILE_EDIT, 2: core constant, such as DISALLOW_FILE_EDIT.
-#: includes/admin-page.php:1013
+#: includes/admin-page.php:1074
 #, php-format
 msgid "%1$s is ignored: %2$s is set as well, and WordPress follows it."
 msgstr ""
@@ -1449,7 +1536,7 @@ msgstr ""
 "Konstante."
 
 #. translators: %s: the value in effect, such as On, Off or a list of roles.
-#: includes/admin-page.php:1023
+#: includes/admin-page.php:1084
 #, php-format
 msgid ""
 "The jpkcom_harden_trim_settings filter changes this setting; in effect: %s. "
@@ -1458,19 +1545,7 @@ msgstr ""
 "Der Filter jpkcom_harden_trim_settings ändert diese Einstellung; wirksam "
 "ist: %s. Das Formular zeigt und speichert den gespeicherten Wert."
 
-#. translators: %s: the value in effect, such as On, Off or the name of a choice.
-#: includes/admin-page.php:1088
-#, php-format
-msgid ""
-"Users and their author URLs are shared by every site of the network, so the "
-"main site decides this setting; in effect: %s. Change it in the main site's "
-"settings."
-msgstr ""
-"Benutzer und ihre Autoren-URLs gelten für alle Websites des Netzwerks, "
-"daher entscheidet die Hauptwebsite über diese Einstellung; wirksam ist: %s. "
-"Ändere sie in den Einstellungen der Hauptwebsite."
-
-#: includes/admin-page.php:1029
+#: includes/admin-page.php:1090
 msgid ""
 "The active theme is a block theme, so this setting has no effect and cannot "
 "be changed."
@@ -1478,15 +1553,27 @@ msgstr ""
 "Das aktive Theme ist ein Block-Theme, daher hat diese Einstellung keine "
 "Wirkung und lässt sich nicht ändern."
 
-#: includes/admin-page.php:1063
+#. translators: %s: the value in effect, such as On, Off or the name of a choice.
+#: includes/admin-page.php:1096
+#, php-format
+msgid ""
+"Users and their author URLs are shared by every site of the network, so the "
+"main site decides this setting; in effect: %s. Change it in the main site's "
+"settings."
+msgstr ""
+"Benutzer und ihre Autoren-URLs gelten für alle Websites des Netzwerks, daher "
+"entscheidet die Hauptwebsite über diese Einstellung; wirksam ist: %s. Ändere "
+"sie in den Einstellungen der Hauptwebsite."
+
+#: includes/admin-page.php:1132
 msgid "The role exemption applies to"
 msgstr "Die Rollenausnahme gilt für"
 
-#: includes/admin-page.php:1069
+#: includes/admin-page.php:1138
 msgid "Global — role exemption does not apply"
 msgstr "Global — Rollenausnahme gilt nicht"
 
-#: includes/admin-page.php:1070
+#: includes/admin-page.php:1139
 msgid ""
 "These features act on cron jobs, anonymous visitors, HTTP headers or "
 "constants, where a role cannot be taken into account."
@@ -1494,19 +1581,99 @@ msgstr ""
 "Diese Funktionen wirken auf Cron-Jobs, anonyme Besucher, HTTP-Header oder "
 "Konstanten, wo eine Rolle nicht berücksichtigt werden kann."
 
-#: includes/admin-page.php:1093
+#: includes/admin-page.php:1166
+msgid ""
+"The address of this site has a path, and crawlers read only the robots.txt "
+"at the top of the host. The rules have no effect here; the site at the top "
+"of the host decides."
+msgstr ""
+"Die Adresse dieser Website enthält einen Pfad, und Crawler lesen nur die "
+"robots.txt auf der obersten Ebene des Hosts. Die Regeln wirken hier nicht; "
+"es entscheidet die Website auf der obersten Ebene."
+
+#: includes/admin-page.php:1167
+msgid ""
+"There is a physical robots.txt, and the web server sends it without asking "
+"WordPress, so the rules have no effect. Copy the rules below to the top of "
+"that file, or delete the file."
+msgstr ""
+"Es gibt eine echte Datei robots.txt, und der Webserver liefert sie aus, ohne "
+"WordPress zu fragen; die Regeln wirken deshalb nicht. Kopiere die Regeln "
+"unten an den Anfang dieser Datei oder lösche die Datei."
+
+#: includes/admin-page.php:1168
+msgid ""
+"With plain permalinks WordPress does not answer requests for robots.txt, so "
+"the rules have no effect. Choose another structure under Settings → "
+"Permalinks."
+msgstr ""
+"Mit einfachen Permalinks beantwortet WordPress keine Anfragen nach der "
+"robots.txt, die Regeln wirken deshalb nicht. Wähle unter Einstellungen → "
+"Permalinks eine andere Struktur."
+
+#: includes/admin-page.php:1171
+msgid ""
+"The permalinks of this site contain index.php. The plugin cannot see whether "
+"the server passes requests for robots.txt to WordPress: open /robots.txt and "
+"check that the rules are there."
+msgstr ""
+"Die Permalinks dieser Website enthalten index.php. Das Plugin kann nicht "
+"erkennen, ob der Server Anfragen nach der robots.txt an WordPress "
+"weitergibt: Öffne /robots.txt und prüfe, ob die Regeln dort stehen."
+
+#: includes/admin-page.php:1197
+msgid ""
+"All sites of this network share one robots.txt: the rules of this site apply "
+"to every site of the network, whatever the other sites have set."
+msgstr ""
+"Alle Websites dieses Netzwerks teilen sich eine robots.txt: Die Regeln "
+"dieser Website gelten für jede Website des Netzwerks, unabhängig von deren "
+"Einstellungen."
+
+#: includes/admin-page.php:1200
+msgid ""
+"Bing and the training rules: from 1 February 2027 Microsoft reads the signal "
+"__usage_ai-training, which the training rules contain. On a site that sends "
+"it, Microsoft then ignores noarchive and nocache, so your pages may be used "
+"in its AI answers again unless every page carries ai-grounding:disallow for "
+"Bingbot as a meta tag or X-Robots-Tag header. This plugin does not set that."
+msgstr ""
+"Bing und die Trainingsregeln: Ab dem 1. Februar 2027 wertet Microsoft das "
+"Signal __usage_ai-training aus, das die Trainingsregeln enthalten. Auf einer "
+"Website, die es sendet, ignoriert Microsoft dann noarchive und nocache; "
+"deine Seiten können also wieder in Microsofts KI-Antworten verwendet werden, "
+"wenn nicht jede Seite ai-grounding:disallow für Bingbot als Meta-Tag oder X-"
+"Robots-Tag-Header trägt. Dieses Plugin setzt das nicht."
+
+#: includes/admin-page.php:1203
+msgid "Training crawlers covered:"
+msgstr "Erfasste Trainings-Crawler:"
+
+#: includes/admin-page.php:1204
+msgid "AI search and assistants covered:"
+msgstr "Erfasste KI-Suche und Assistenten:"
+
+#: includes/admin-page.php:1212
+msgid ""
+"Rules this plugin adds to robots.txt. Other plugins, the server or a CDN may "
+"add their own lines."
+msgstr ""
+"Regeln, die dieses Plugin der robots.txt hinzufügt. Andere Plugins, der "
+"Server oder ein CDN können eigene Zeilen ergänzen."
+
+#: includes/admin-page.php:1231
 msgid "Harmless"
 msgstr "Unbedenklich"
 
-#: includes/admin-page.php:1094
+#: includes/admin-page.php:1232
 msgid "Recommended"
 msgstr "Empfohlen"
 
-#: includes/admin-page.php:1095
+#: includes/admin-page.php:1233
 msgid "Strict"
 msgstr "Streng"
 
-#: includes/admin-page.php:1123
+#: includes/admin-page.php:1261
 msgid ""
 "The defaults: nothing that changes how the site looks or how editors work. "
 "XML-RPC and random content redirects are disabled, as in every preset."
@@ -1516,22 +1683,22 @@ msgstr ""
 "wie in jeder Voreinstellung."
 
 #. translators: %s: comma-separated settings.
-#: includes/admin-page.php:1125
+#: includes/admin-page.php:1263
 #, php-format
 msgid "Harmless, plus: %s."
 msgstr "Unbedenklich, zusätzlich: %s."
 
 #. translators: %s: comma-separated settings.
-#: includes/admin-page.php:1127
+#: includes/admin-page.php:1265
 #, php-format
 msgid "Recommended, plus: %s."
 msgstr "Empfohlen, zusätzlich: %s."
 
-#: includes/admin-page.php:1130
+#: includes/admin-page.php:1268
 msgid "Presets"
 msgstr "Voreinstellungen"
 
-#: includes/admin-page.php:1131
+#: includes/admin-page.php:1269
 msgid ""
 "A preset sets every setting it manages at once and is saved immediately. "
 "Settings locked by wp-config.php stay as they are."
@@ -1541,13 +1708,13 @@ msgstr ""
 "bleiben unverändert."
 
 #. translators: %s: comma-separated settings.
-#: includes/admin-page.php:1133
+#: includes/admin-page.php:1271
 #, php-format
 msgid "No preset ever touches: %s."
 msgstr "Keine Voreinstellung ändert jemals: %s."
 
 #. translators: 1: preset name, 2: comma-separated settings.
-#: includes/admin-page.php:1147
+#: includes/admin-page.php:1285
 #, php-format
 msgid ""
 "Apply the preset \"%1$s\"? Every setting the presets manage is overwritten, "
@@ -1563,24 +1730,24 @@ msgstr ""
 "%2$s."
 
 #. translators: %s: preset name.
-#: includes/admin-page.php:1150
+#: includes/admin-page.php:1288
 #, php-format
 msgid "Apply %s"
 msgstr "%s anwenden"
 
-#: includes/admin-page.php:1184
+#: includes/admin-page.php:1322
 msgid "Performance"
 msgstr "Performance"
 
-#: includes/admin-page.php:1185
+#: includes/admin-page.php:1323
 msgid "Load less on every page."
 msgstr "Auf jeder Seite weniger laden."
 
-#: includes/admin-page.php:1188
+#: includes/admin-page.php:1326
 msgid "Clean up <head>"
 msgstr "<head> aufräumen"
 
-#: includes/admin-page.php:1189
+#: includes/admin-page.php:1327
 msgid ""
 "Remove links and tags from the page head that mainly reveal information. "
 "These apply to everyone."
@@ -1588,37 +1755,36 @@ msgstr ""
 "Entfernt Links und Tags aus dem Seitenkopf, die vor allem Informationen "
 "preisgeben. Diese gelten für alle."
 
-#: includes/admin-page.php:1192
+#: includes/admin-page.php:1330
 msgid "Privacy"
 msgstr "Datenschutz"
 
-#: includes/admin-page.php:1193
+#: includes/admin-page.php:1331
 msgid ""
 "Send less data to third parties and reveal less about the site and its users."
 msgstr ""
 "Weniger Daten an Dritte senden und weniger über die Website und ihre "
 "Benutzer preisgeben."
 
-#: includes/admin-page.php:1196
+#: includes/admin-page.php:1334
 msgid "Authors"
 msgstr "Autoren"
 
-#: includes/admin-page.php:1197
+#: includes/admin-page.php:1335
 msgid ""
 "Show less about who writes on this site: restrict author archives, replace "
 "login-based author URLs and use placeholder bylines. Everything here is off "
 "by default and applies to everyone."
 msgstr ""
 "Weniger darüber zeigen, wer auf dieser Website schreibt: Autorenseiten "
-"beschränken, Autoren-URLs mit Benutzernamen ersetzen und Platzhalter in "
-"der Autorenzeile verwenden. Alles hier ist standardmäßig aus und gilt für "
-"alle."
+"beschränken, Autoren-URLs mit Benutzernamen ersetzen und Platzhalter in der "
+"Autorenzeile verwenden. Alles hier ist standardmäßig aus und gilt für alle."
 
-#: includes/admin-page.php:1200
+#: includes/admin-page.php:1338
 msgid "Security"
 msgstr "Sicherheit"
 
-#: includes/admin-page.php:1201
+#: includes/admin-page.php:1339
 msgid ""
 "Security headers are sent by PHP on front-end pages. A header that WordPress "
 "or another plugin already set in PHP is left alone, but headers added by the "
@@ -1633,11 +1799,23 @@ msgstr ""
 "der Server einen dieser Header, schalte ihn hier aus. Aus einem Seiten-Cache "
 "ausgelieferte Seiten tragen die Header aus PHP möglicherweise gar nicht."
 
-#: includes/admin-page.php:1204
+#: includes/admin-page.php:1342
+msgid "Crawlers and scanners"
+msgstr "Crawler und Scanner"
+
+#: includes/admin-page.php:1343
+msgid ""
+"Keep AI crawlers away and answer scanner requests briefly. Everything here "
+"is off by default, in no preset and applies to everyone."
+msgstr ""
+"KI-Crawler fernhalten und Scanner-Anfragen kurz beantworten. Alles hier ist "
+"standardmäßig aus, in keiner Voreinstellung enthalten und gilt für alle."
+
+#: includes/admin-page.php:1346
 msgid "Roles"
 msgstr "Rollen"
 
-#: includes/admin-page.php:1205
+#: includes/admin-page.php:1347
 msgid ""
 "Exempt roles see the site without the role-scoped features, for example to "
 "compare or to debug."
@@ -1645,7 +1823,7 @@ msgstr ""
 "Ausgenommene Rollen sehen die Website ohne die rollenbezogenen Funktionen, "
 "zum Beispiel zum Vergleichen oder zur Fehlersuche."
 
-#: includes/admin-page.php:1214
+#: includes/admin-page.php:1356
 msgid ""
 "Hardening, privacy and performance switches. The defaults change nothing "
 "visible; everything with a known side effect is off and says so, except XML-"
@@ -1660,7 +1838,7 @@ msgstr ""
 "gefolgt vom Einstellungsschlüssel in Großbuchstaben) überschreibt eine "
 "Einstellung und sperrt sie hier."
 
-#: includes/admin-page.php:1242
+#: includes/admin-page.php:1388
 msgid "Save Changes"
 msgstr "Änderungen speichern"
 
@@ -1730,14 +1908,12 @@ msgstr "Ein Platzhalter braucht einen Anzeigenamen."
 #: includes/authors-placeholders.php:191
 msgid "No free author URL could be drawn. Please try again."
 msgstr ""
-"Es konnte keine freie Autoren-URL gezogen werden. Bitte versuche es "
-"erneut."
+"Es konnte keine freie Autoren-URL gezogen werden. Bitte versuche es erneut."
 
 #: includes/authors-placeholders.php:198
 msgid "No free login name could be drawn. Please try again."
 msgstr ""
-"Es konnte kein freier Benutzername gezogen werden. Bitte versuche es "
-"erneut."
+"Es konnte kein freier Benutzername gezogen werden. Bitte versuche es erneut."
 
 #: includes/authors-placeholders.php:232
 msgid "The placeholder could not be stored safely and was not created."
@@ -1755,28 +1931,28 @@ msgid ""
 "This placeholder is still in use: users are mapped to it. Map them to "
 "\"Themself\" or another placeholder first."
 msgstr ""
-"Dieser Platzhalter wird noch verwendet: Benutzer sind ihm zugeordnet. "
-"Ordne sie zuerst „Die Person selbst“ oder einem anderen Platzhalter zu."
+"Dieser Platzhalter wird noch verwendet: Benutzer sind ihm zugeordnet. Ordne "
+"sie zuerst „Die Person selbst“ oder einem anderen Platzhalter zu."
 
 #: includes/authors-placeholders.php:378
 msgid "The placeholder could not be deleted."
 msgstr "Der Platzhalter konnte nicht gelöscht werden."
 
-#: includes/authors-placeholders.php:792
+#: includes/authors-placeholders.php:896
 msgid ""
 "Posts cannot be reassigned to a placeholder account: it is display only and "
 "never an author."
 msgstr ""
-"Beiträge können keinem Platzhalter-Konto zugewiesen werden: Es dient nur "
-"der Anzeige und ist nie ein Autor."
+"Beiträge können keinem Platzhalter-Konto zugewiesen werden: Es dient nur der "
+"Anzeige und ist nie ein Autor."
 
 #: includes/authors-slugs.php:153
 msgid ""
 "The author URL may only contain lower-case letters, digits and single "
 "hyphens between them."
 msgstr ""
-"Die Autoren-URL darf nur Kleinbuchstaben, Ziffern und einzelne "
-"Bindestriche dazwischen enthalten."
+"Die Autoren-URL darf nur Kleinbuchstaben, Ziffern und einzelne Bindestriche "
+"dazwischen enthalten."
 
 #: includes/authors-slugs.php:154
 msgid "The author URL must be 3 to 50 characters long."
@@ -1792,8 +1968,7 @@ msgstr "Ein anderer Benutzer hat diese Autoren-URL bereits."
 
 #: includes/authors-slugs.php:157
 msgid "The author URL must not be the login name of any user."
-msgstr ""
-"Die Autoren-URL darf nicht der Benutzername eines Benutzers sein."
+msgstr "Die Autoren-URL darf nicht der Benutzername eines Benutzers sein."
 
 #: includes/authors-slugs.php:158
 msgid "The author URL must not contain the user's own login name."
@@ -1844,11 +2019,11 @@ msgstr ""
 "Sicherheitsprüfung fehlgeschlagen: Die Prüfsumme des Plugins stimmt nicht "
 "überein. Erwartet: %1$s, erhalten: %2$s"
 
-#: includes/features-authors.php:800
+#: includes/features-authors.php:863
 msgid "You are not allowed to change this author URL."
 msgstr "Du darfst diese Autoren-URL nicht ändern."
 
-#: includes/features-privacy.php:479
+#: includes/features-privacy.php:528
 msgid "Sorry, you are not allowed to view users."
 msgstr "Du darfst Benutzer leider nicht anzeigen."
 
