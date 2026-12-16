@@ -739,8 +739,9 @@ try {
 chk( 'crawlers: one warning for a physical robots.txt', 1 === count( $cw_got ) && str_contains( haystack: $cw_got[0], needle: 'physical robots.txt' ) );
 
 $cw_note = 'the rules of this site apply to every site of the network';
-$cw_net  = static fn( array $settings, bool $main, bool $subdomains ): bool => str_contains( haystack: cw_section( $settings, array(), array( 'multisite' => true, 'main_site' => $main, 'subdomains' => $subdomains ) ), needle: $cw_note );
+$cw_net  = static fn( array $settings, bool $main, bool $subdomains, array $options = array() ): bool => str_contains( haystack: cw_section( $settings, $options, array( 'multisite' => true, 'main_site' => $main, 'subdomains' => $subdomains ) ), needle: $cw_note );
 chk( 'crawlers: the main site of a subdirectory network is told that its rules count for all', true === $cw_net( $cw_on, true, false ) );
 chk( 'crawlers: no such note on a sub-site, with subdomains, while off or on a single site', false === $cw_net( $cw_on, false, false ) && false === $cw_net( $cw_on, true, true ) && false === $cw_net( array(), true, false ) && ! str_contains( haystack: cw_section( $cw_on ), needle: $cw_note ) );
+chk( 'crawlers: no such note where the rules do not act', false === $cw_net( $cw_on, true, false, array( 'home' => 'https://example.test/blog' ) ) && false === $cw_net( $cw_on, true, false, array( 'permalink_structure' => '' ) ) );
 
 summary();

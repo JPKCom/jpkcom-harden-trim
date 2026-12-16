@@ -421,6 +421,26 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_request_path' ) ) {
 
 }
 
+if ( ! function_exists( function: 'jpkcom_harden_trim_rest_prefix' ) ) {
+
+	/**
+	 * The REST URL prefix of the site.
+	 *
+	 * Core only joins the filtered value to a string, so a site may return false
+	 * from `rest_url_prefix` without noticing.
+	 *
+	 * @since 1.4.0
+	 *
+	 * @return string Without slashes around it, '' when the filter returns no string.
+	 */
+	function jpkcom_harden_trim_rest_prefix(): string {
+		$prefix = rest_get_url_prefix();
+
+		return is_string( $prefix ) ? trim( string: $prefix, characters: '/' ) : '';
+	}
+
+}
+
 if ( ! function_exists( function: 'jpkcom_harden_trim_send_short_response' ) ) {
 
 	/**
@@ -539,7 +559,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_refused_ai_agent' ) ) {
 			return null;
 		}
 
-		$prefix  = strtolower( string: trim( string: rest_get_url_prefix(), characters: '/' ) );
+		$prefix  = strtolower( string: jpkcom_harden_trim_rest_prefix() );
 		$route   = $_GET['rest_route'] ?? '';
 		$is_rest = ( is_string( $route ) && '' !== $route ) || ( '' !== $prefix && str_contains( haystack: $path . '/', needle: '/' . $prefix . '/' ) );
 		// phpcs:enable
@@ -618,7 +638,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_scanner_stage' ) ) {
 		}
 
 		foreach ( array( $rest_prefix, $search_base ) as $base ) {
-			$base = strtolower( string: trim( string: $base, characters: '/' ) );
+			$base = strtolower( string: trim( string: rawurldecode( string: $base ), characters: '/' ) );
 
 			if ( '' !== $base && str_contains( haystack: $lower, needle: '/' . $base . '/' ) ) {
 				return null;
@@ -636,7 +656,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_scanner_stage' ) ) {
 
 		$stage = null;
 
-		if ( 1 === preg_match( pattern: '~/(?:' . implode( separator: '|', array: $early ) . ')$~D', subject: $lower ) ) {
+		if ( 1 === preg_match( pattern: '~/(?:' . implode( separator: '|', array: $early ) . ')$~Ds', subject: $lower ) ) {
 			$stage = 'early';
 		} elseif ( 1 === preg_match( pattern: '~\.sql(?:\.(?:gz|bz2|xz|zip|7z|rar|tar|tgz|tar\.gz|tar\.bz2|tar\.xz))?$~D', subject: $lower ) ) {
 			$stage = 'late';
@@ -654,9 +674,13 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_scanner_stage' ) ) {
 			$rest = ltrim( string: $path, characters: '/' );
 
 			while ( '' !== $rest ) {
-				// Matched as core does (class-wp.php). Silenced: a stored pattern may be broken.
-				if ( 1 === @preg_match( pattern: '#^' . $pattern . '#', subject: $rest ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-					return null;
+				// Core tries the path as sent and decoded (class-wp.php). Only the decoded one is
+				// at hand, so a pattern stored percent-encoded is decoded instead.
+				foreach ( array_unique( array: array( (string) $pattern, rawurldecode( string: (string) $pattern ) ) ) as $regex ) {
+					// Silenced: a stored pattern may be broken.
+					if ( 1 === @preg_match( pattern: '#^' . $regex . '#', subject: $rest ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+						return null;
+					}
 				}
 
 				$rest = explode( separator: '/', string: $rest, limit: 2 )[1] ?? '';
@@ -687,7 +711,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_scanner_match' ) ) {
 			return null;
 		}
 
-		$rest   = rest_get_url_prefix();
+		$rest   = jpkcom_harden_trim_rest_prefix();
 		$search = (string) ( $GLOBALS['wp_rewrite']->search_base ?? 'search' );
 
 		if ( null === jpkcom_harden_trim_scanner_stage( $path, $rest, $search, array() ) ) {

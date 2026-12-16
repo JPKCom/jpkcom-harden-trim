@@ -1158,7 +1158,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_crawlers_warning' ) ) {
 	 * @return string Translated warning, '' while no agent group is on or nothing is in the way.
 	 */
 	function jpkcom_harden_trim_crawlers_warning( array $effective ): string {
-		if ( array() === jpkcom_harden_trim_ai_groups( $effective ) ) {
+		if ( '' === jpkcom_harden_trim_robots_rules( $effective ) ) {
 			return '';
 		}
 
@@ -1193,7 +1193,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_crawlers_extras' ) 
 			echo '<p class="jht-warning">' . esc_html( $warning ) . '</p>';
 		}
 
-		if ( '' !== $rules && is_multisite() && is_main_site() && ! is_subdomain_install() ) {
+		if ( '' !== $rules && is_multisite() && is_main_site() && ! is_subdomain_install() && null === jpkcom_harden_trim_robots_state() ) {
 			echo '<p class="jht-note">' . esc_html__( 'All sites of this network share one robots.txt: the rules of this site apply to every site of the network, whatever the other sites have set.', 'jpkcom-harden-trim' ) . '</p>';
 		}
 
@@ -1204,6 +1204,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_crawlers_extras' ) 
 			'search'   => __( 'AI search and assistants covered:', 'jpkcom-harden-trim' ),
 		) as $group => $title ) {
 			$tokens = array_map( static fn( string $token ): string => '<code>' . esc_html( $token ) . '</code>', jpkcom_harden_trim_ai_tokens( $group ) );
+
+			if ( array() === $tokens ) {
+				continue;
+			}
 
 			echo '<p class="jht-agents jht-agents-' . esc_attr( $group ) . '"><strong>' . esc_html( $title ) . '</strong> ' . implode( ', ', $tokens ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
 		}

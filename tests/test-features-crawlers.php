@@ -21,6 +21,15 @@ foreach ( array( 'settings-schema', 'settings-store', 'features', 'features-secu
 	require_once dirname( path: __DIR__ ) . '/includes/' . $cr_module . '.php';
 }
 
+// A PHP warning or notice in the plugin's code must not go unnoticed; `@` masks the level.
+$GLOBALS['cr_php_errors'] = array();
+set_error_handler( callback: static function ( int $level, string $message, string $file, int $line ): bool {
+	if ( 0 !== ( error_reporting() & $level ) ) {
+		$GLOBALS['cr_php_errors'][] = basename( path: $file ) . ":{$line} {$message}";
+	}
+	return true;
+} );
+
 /**
  * Reset the stubs and store settings.
  *
@@ -31,6 +40,10 @@ function cr_store( array $settings = array() ): void {
 	jht_reset_wp();
 	$_GET    = array();
 	$_SERVER = array_diff_key( $_SERVER, array( 'REQUEST_URI' => 1, 'HTTP_USER_AGENT' => 1 ) );
+
+	if ( isset( $GLOBALS['cr_prefix'] ) ) {
+		add_filter( 'rest_url_prefix', static fn(): mixed => $GLOBALS['cr_prefix'][0] );
+	}
 
 	$GLOBALS['jht_options']['home']                = 'https://example.test';
 	$GLOBALS['jht_options']['siteurl']             = 'https://example.test';
@@ -153,10 +166,12 @@ foreach ( $cr_paths as list( $cr_uri, $cr_home, $cr_want ) ) {
 // The gate: only requests that index.php serves.
 cr_store();
 chk( 'gate: closed without WP_USE_THEMES', false === jpkcom_harden_trim_is_front_controller() );
+chk( 'gate: where index.php does not serve, nobody is refused and no path gets the short 404', null === cr_refused( 'GPTBot/1.4' ) && null === cr_match( '/.env' ) );
 define( 'WP_USE_THEMES', true );
 chk( 'gate: open for index.php', true === jpkcom_harden_trim_is_front_controller() );
 $GLOBALS['jht_cron'] = true;
 chk( 'gate: closed for cron', false === jpkcom_harden_trim_is_front_controller() );
+unset( $GLOBALS['jht_cron'] );
 
 // User-Agents.
 $cr_uas = array(
@@ -270,7 +285,7 @@ $cr_stage = static function ( string $uri, array $rules = array(), string $home 
 	return null === $path ? null : jpkcom_harden_trim_scanner_stage( $path, $rest, $base, $rules );
 };
 $cr_scan = array(
-	'early' => array( '/.env', '/.env/', '//.env', '/%2eenv', '/.ENV?x=1', '/.env.production', '/.env-bak', '/.env_old', '/app/.env', '/index.php/.env', '/.git/config', '/.git', '/.git/', '/old/.svn/entries', '/.hg/store', '/.bzr/README', '/.aws/credentials', '/.ssh/id_rsa', '/.vscode/sftp.json', '/.idea/workspace.xml', '/.DS_Store', '/.htaccess', '/.htpasswd', '/.npmrc', '/.git-credentials', '/.gitconfig', '/.gitignore', '/.gitmodules', '/wp-config.php.bak', '/wp-config.php.bak/', '/wp-config.php~', '/wp-config.php.swp', '/.wp-config.php.swp', '/.wp-config.php.swo', '/wp-config.bak', '/wp-config.old', '/wp-config.txt', '/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php', '/phpunit/eval-stdin.php' ),
+	'early' => array( '/.env', '/.env/', '//.env', '/%2eenv', '/.ENV?x=1', '/.env.production', '/.env-bak', '/.env_old', '/app/.env', '/index.php/.env', '/.git/config', '/.git', '/.git/', '/old/.svn/entries', '/.hg/store', '/.git/a%0Ab', '/research/.env', '/xwp-json/.env', '/.bzr/README', '/.aws/credentials', '/.ssh/id_rsa', '/.vscode/sftp.json', '/.idea/workspace.xml', '/.DS_Store', '/.htaccess', '/.htpasswd', '/.npmrc', '/.git-credentials', '/.gitconfig', '/.gitignore', '/.gitmodules', '/wp-config.php.bak', '/wp-config.php.bak/', '/wp-config.php~', '/wp-config.php.swp', '/.wp-config.php.swp', '/.wp-config.php.swo', '/wp-config.bak', '/wp-config.old', '/wp-config.txt', '/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php', '/phpunit/eval-stdin.php' ),
 	'late'  => array( '/backup.sql', '/backup.sql/', '/dump.SQL.gz', '/dump.sql.tar.gz', '/a/b/db.sql.zip', '/b%61ckup.sql', '/wp-content/uploads/dump.sql.7z', '/intro.sql' ),
 	''      => array( '/', '/?f=.env', '/?s=.git/config', '/search/.env', '/search/.env/', '/index.php/search/.env', '/de/search/wp-config.php.bak', '/search/.git/config', '/wp-json/x/.git/y', '/wp-json/x.sql', '/.well-known/security.txt', '/.well-known/acme-challenge/.env', '/.WELL-KNOWN/x.sql', '/.well-known', '/environment/', '/env/', '/.environment', '/git/', '/gitignore/', '/.net/', '/asp.net/', '/.github/x', '/wp-config-bak', '/wp-config-php-bak/', '/wp-config.php', '/wp-config-sample.php', '/wp-config.html', '/wp-config', '/backup/', '/backup-sql/', '/mysql/', '/sql', '/backup.sql.html', '/backup.sql/feed/', '/backup.zip', '/phpmyadmin/', '/administrator/', '/vendor/', '/phpunit/', '/eval-stdin.php', '/.env/x', '/wp-sitemap.xml', '/robots.txt', '/feed/', '/..%2f.env', '/%2e%2e/.git/config', '/.env%00', '/%ff/.env', '/hallo.sql-kurs/' ),
 );
@@ -281,6 +296,7 @@ foreach ( $cr_scan as $cr_want => $cr_list ) {
 }
 $cr_rule = array( 'suche/(.+)/?$' => 'index.php?s=$matches[1]' );
 chk( 'scanner: a stored rule of a renamed search base exempts, with a language prefix too', null === $cr_stage( '/suche/.env', $cr_rule ) && null === $cr_stage( '/de/suche/.env', $cr_rule ) && null === $cr_stage( '/suche/x.sql', array( 'suche/(.+)/page/?([0-9]{1,})/?$' => 'index.php?s=$matches[1]&paged=$matches[2]', 'suche/(.+)/?$' => 'index.php?lang=de&s=$matches[1]' ) ) );
+chk( 'scanner: a rule or a search base stored percent-encoded exempts, as core matches it', null === $cr_stage( '/b%C3%BAsqueda/.env', array( 'b%C3%BAsqueda/(.+)/?$' => 'index.php?s=$matches[1]' ) ) && null === $cr_stage( '/b%C3%BAsqueda/.env', array(), '', 'b%C3%BAsqueda' ) && null === $cr_stage( '/b%C3%BAsqueda/.env', array( 'búsqueda/(.+)/?$' => 'index.php?s=$matches[1]' ) ) );
 chk( 'scanner: without a stored rule the renamed base is unknown', 'early' === $cr_stage( '/suche/.env' ) );
 chk( 'scanner: the rule must start at a segment', 'early' === $cr_stage( '/besuche/.env', $cr_rule ) );
 chk( 'scanner: a rule for another argument does not exempt', 'early' === $cr_stage( '/docs/.env', array( 'docs/(.+)/?$' => 'index.php?docs=$matches[1]', '(.+)' => 'index.php?pagename=$matches[1]' ) ) );
@@ -312,6 +328,27 @@ chk( 'scanner match: reads the request, filter gets true, path and stage', 'earl
 chk( 'scanner match: the filter is not asked for a normal page', null === cr_match( '/hello/' ) && array() === $GLOBALS['cr_filter'] );
 chk( 'scanner match: only true answers', null === cr_match( '/.env', '', false ) && null === cr_match( '/.env', '', 1 ) );
 chk( 'scanner match: uses the stored rules', null === cr_match( '/suche/.env', $cr_rule ) && 'late' === cr_match( '/x.sql', $cr_rule ) );
+$GLOBALS['wp_rewrite']->search_base = 'buscar';
+chk( 'scanner match: the search base of the site', null === cr_match( '/buscar/.env' ) && 'early' === cr_match( '/search/.env' ) );
+$GLOBALS['wp_rewrite']->search_base = 'search';
+
+// The site's own values: REST prefix and home path.
+$cr_prefixed = static function ( mixed $prefix, callable $run ): mixed {
+	$GLOBALS['cr_prefix'] = array( $prefix );
+	try {
+		return $run();
+	} finally {
+		unset( $GLOBALS['cr_prefix'] );
+	}
+};
+foreach ( array( 'false' => false, 'null' => null, 'an int' => 0, 'an array' => array( 'wp-json' ), 'an empty string' => '' ) as $cr_name => $cr_prefix ) {
+	chk( "REST prefix filtered to {$cr_name}: exempts nothing and breaks nothing", true === $cr_prefixed( $cr_prefix, static fn(): bool => null === cr_refused( $cr_chrome ) && 'Claude-User' === cr_refused( 'Claude-User/1.0', '/wp-json/x' ) && null === cr_match( '/hello/' ) && 'early' === cr_match( '/wp-json/.env' ) ) );
+}
+chk( 'REST prefix: a renamed one counts for the refusal and the scanner', true === $cr_prefixed( 'api', static fn(): bool => null === cr_refused( 'Claude-User/1.0', '/api/wp/v2/posts' ) && 'Claude-User' === cr_refused( 'Claude-User/1.0', '/wp-json/wp/v2/posts' ) && null === cr_match( '/api/x.sql' ) && 'early' === cr_match( '/wp-json/.env' ) ) );
+cr_store();
+$GLOBALS['jht_options']['home'] = 'https://example.test/search';
+$_SERVER['REQUEST_URI']         = '/search/.env';
+chk( 'scanner match: the path of the home address is not part of the request', '/.env' === jpkcom_harden_trim_request_path() && 'early' === jpkcom_harden_trim_scanner_match() );
 cr_store();
 $_SERVER['REQUEST_URI'] = array( '/.env' );
 chk( 'scanner match: a missing or odd REQUEST_URI is no match', null === jpkcom_harden_trim_scanner_match() );
@@ -334,6 +371,8 @@ chk( 'state: home with a path comes first', 'home_path' === $cr_state( "{$cr_web
 chk( 'state: home with a trailing slash has no path', 'null' === $cr_state( "{$cr_web}/clean/", array( 'home' => 'https://example.test/' ) ) );
 chk( 'state: a physical file comes before plain permalinks', 'static_robots' === $cr_state( "{$cr_web}/", array( 'permalink_structure' => '' ) ) );
 chk( 'state: plain permalinks', 'plain_permalinks' === $cr_state( "{$cr_web}/clean/", array( 'permalink_structure' => '' ) ) );
+$cr_shut = jht_run_fixture( __DIR__ . '/fixture-robots-state.php', array( 'JHT_ABSPATH' => "{$cr_web}/", 'JHT_OPTIONS' => '[]', 'JHT_BASEDIR' => dirname( path: __DIR__ ) ) );
+chk( 'state: a web root open_basedir excludes gives no warning', 'null' === trim( string: $cr_shut['out'] ) );
 unlink( filename: $cr_web . '/robots.txt' );
 foreach ( array( '/clean/wp', '/clean', '/wp', '' ) as $cr_dir ) {
 	rmdir( directory: $cr_web . $cr_dir );
@@ -407,6 +446,7 @@ $cr_got    = cr_serve( array(
 	'404 early'  => array( '/.env', $cr_on ),
 	'404 late'   => array( '/backup.sql', $cr_on + array( 'X-Jht-Code' => '404' ) ),
 	'late 200'   => array( '/backup.sql', $cr_on + array( 'X-Jht-Code' => '200' ) ),
+	'late found' => array( '/backup.sql', $cr_on + array( 'X-Jht-Code' => '404', 'X-Jht-Found' => '1' ) ),
 	'late 410'   => array( '/backup.sql', $cr_on + array( 'X-Jht-Code' => '410' ) ),
 	'late early' => array( '/nope/', $cr_on + array( 'X-Jht-Code' => '404' ) ),
 	'off'        => array( '/.env', array( 'X-Jht-Code' => '404', 'User-Agent' => 'GPTBot/1.4' ) ),
@@ -414,7 +454,7 @@ $cr_got    = cr_serve( array(
 	'printed'    => array( '/.env', $cr_on + array( 'X-Jht-Printed' => '1' ) ),
 	'no finger'  => array( '/.env', array( 'X-Jht-On' => 'scanner_404', 'X-Jht-Off' => 'fingerprint_headers,header_nosniff' ) ),
 ) );
-chk( 'server: answered every request', 14 === count( $cr_got ) && array() === array_filter( $cr_got, static fn( array $r ): bool => 0 === $r['status'] ) );
+chk( 'server: answered every request', 15 === count( $cr_got ) && array() === array_filter( $cr_got, static fn( array $r ): bool => 0 === $r['status'] ) );
 $cr_is = static function ( string $name, int $status, string $body ) use ( $cr_got ): bool {
 	$r = $cr_got[ $name ] ?? null;
 	return null !== $r && $status === $r['status'] && $body === $r['body'];
@@ -428,6 +468,7 @@ chk( 'response: the refusal goes before the scanner answer', $cr_is( '403 early'
 chk( 'response: early 404', $cr_is( '404 early', 404, "Not found.\n" ) );
 chk( 'response: late 404 after WordPress decided on 404', $cr_is( '404 late', 404, "Not found.\n" ) );
 chk( 'response: late leaves a page that exists alone', $cr_is( 'late 200', 200, 'THEME' ) );
+chk( 'response: late leaves a page alone that another plugin sends with a 404 status', $cr_is( 'late found', 404, 'THEME' ) );
 chk( 'response: late leaves a configured 410 alone', $cr_is( 'late 410', 410, 'THEME' ) );
 chk( 'response: any other 404 keeps the theme page', $cr_is( 'late early', 404, 'THEME' ) );
 chk( 'response: nothing happens while the switches are off', $cr_is( 'off', 404, 'THEME' ) );
@@ -440,5 +481,9 @@ chk( 'headers 404: no such request to page caches', array() === $cr_head( '404 e
 chk( 'headers: nosniff another plugin already sent is not doubled', array( 'nosniff' ) === $cr_head( 'nosniff', 'x-content-type-options' ) );
 chk( 'headers: both switches off leave X-Powered-By and send no nosniff', 1 === count( $cr_head( 'no finger', 'x-powered-by' ) ) && array() === $cr_head( 'no finger', 'x-content-type-options' ) );
 chk( 'headers already sent: body follows, no warning', "printed\nNot found.\n" === ( $cr_got['printed']['body'] ?? '' ) );
+
+define( 'WP_CLI', true );
+chk( 'gate: closed under WP-CLI', false === jpkcom_harden_trim_is_front_controller() );
+chk( 'no PHP warning or notice in the whole run' . ( array() === $GLOBALS['cr_php_errors'] ? '' : ': ' . $GLOBALS['cr_php_errors'][0] ), array() === $GLOBALS['cr_php_errors'] );
 
 summary();

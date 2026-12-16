@@ -7,7 +7,8 @@
  * and `template_redirect`, then prints THEME where the theme would render.
  * Request headers steer it: X-Jht-On and X-Jht-Off (setting keys),
  * X-Jht-Code (the status WordPress decided on), X-Jht-Nosniff (another plugin
- * already sent that header), X-Jht-Printed (output before `init`).
+ * already sent that header), X-Jht-Found (WordPress found something, whatever
+ * the status says), X-Jht-Printed (output before `init`).
  * X-Jht-Donotcachepage in the answer tells whether DONOTCACHEPAGE is defined.
  * Not a suite, hence not named test-*.php.
  *
@@ -40,7 +41,7 @@ function nocache_headers(): void {
 }
 
 function is_404(): bool {
-	return 404 === $GLOBALS['fx_code'] || 410 === $GLOBALS['fx_code'];
+	return ! isset( $_SERVER['HTTP_X_JHT_FOUND'] ) && ( 404 === $GLOBALS['fx_code'] || 410 === $GLOBALS['fx_code'] );
 }
 
 $fx_code     = (int) ( $_SERVER['HTTP_X_JHT_CODE'] ?? 200 );

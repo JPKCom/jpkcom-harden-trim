@@ -132,6 +132,16 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 
 		// Told once, and only for a site that asks for rules: it checks the disk.
 		$ai_rules     = true === $effective['block_ai_training'] || true === $effective['block_ai_search'];
+		$ai_idle      = array( 'refuse_ai_agents' => true );
+
+		// The agents filter can leave a group without tokens: no rule, and nobody to refuse.
+		if ( $ai_rules && function_exists( function: 'jpkcom_harden_trim_ai_tokens' ) ) {
+			foreach ( jpkcom_harden_trim_ai_groups( $effective ) as $group ) {
+				$ai_idle[ 'block_ai_' . $group ] = array() === jpkcom_harden_trim_ai_tokens( $group );
+				$ai_idle['refuse_ai_agents']     = $ai_idle['refuse_ai_agents'] && array() === jpkcom_harden_trim_ai_tokens( $group, true );
+			}
+		}
+
 		$robots_state = $ai_rules && function_exists( function: 'jpkcom_harden_trim_robots_state' ) ? jpkcom_harden_trim_robots_state() : null;
 
 		foreach ( $schema as $key => $entry ) {
@@ -185,10 +195,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 				$entry['block_theme_unavailable'] && $block_theme                        => 'block_theme',
 				// features-privacy.php: the author-enumeration block needs pretty permalinks.
 				'block_author_enum' === $key && $plain                                   => 'plain_permalinks',
+				// features-crawlers.php: no agent to ask away or to refuse.
+				$ai_idle[ $key ] ?? false                                                => 'unused',
 				// features-crawlers.php: why the robots.txt rules do not reach crawlers.
 				in_array( needle: $key, haystack: array( 'block_ai_training', 'block_ai_search' ), strict: true ) && null !== $robots_state => $robots_state,
-				// features-crawlers.php: the 403 is registered only for a selected group.
-				'refuse_ai_agents' === $key && ! $ai_rules                               => 'unused',
 				// features-security.php: core has random content redirects only from 7.2 on.
 				'random_content' === $key && ! function_exists( function: 'wp_is_random_content_redirect_enabled' ) => 'unsupported',
 				default                                                                  => null,

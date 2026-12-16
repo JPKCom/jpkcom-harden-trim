@@ -9,8 +9,9 @@
 declare(strict_types=1);
 
 if ( ! function_exists( function: 'rest_get_url_prefix' ) ) {
-	function rest_get_url_prefix(): string {
-		return 'wp-json';
+	// No return type, as in core: the filter may return anything.
+	function rest_get_url_prefix() {
+		return apply_filters( 'rest_url_prefix', 'wp-json' );
 	}
 }
 

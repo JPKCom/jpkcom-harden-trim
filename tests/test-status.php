@@ -238,6 +238,9 @@ chk( 'authors: unpaused again → no activitypub reason', 'activitypub' !== st_r
 // Crawlers: the robots.txt state is told only for a switch that is on; the 403 and the scanner answer act regardless.
 $st_crawl = static function ( array $settings, string $home = 'https://example.test', string $structure = '/%postname%/' ): array {
 	st_store( $settings );
+	if ( isset( $GLOBALS['st_agents'] ) ) {
+		add_filter( 'jpkcom_harden_trim_ai_agents', static fn(): mixed => $GLOBALS['st_agents'] );
+	}
 	$GLOBALS['jht_options'] = array_merge( $GLOBALS['jht_options'], array( 'home' => $home, 'siteurl' => $home, 'permalink_structure' => $structure ) );
 	$status = jpkcom_harden_trim_status();
 	$out    = array();
@@ -263,6 +266,18 @@ try {
 }
 chk( 'crawlers: a physical robots.txt stops the rules, the 403 still acts', array( 'static_robots', 'static_robots', null, null ) === $st_static );
 chk( 'crawlers: a switched-off group stays off next to a physical file', array( 'off', 'static_robots', 'off', 'off' ) === $st_static_off );
+// The agents filter can leave a switch with nothing to do.
+$st_table = static function ( mixed $agents ) use ( $st_crawl, $st_on ): array {
+	$GLOBALS['st_agents'] = $agents;
+	try {
+		return $st_crawl( $st_on );
+	} finally {
+		unset( $GLOBALS['st_agents'] );
+	}
+};
+chk( 'crawlers: no agent left → rules and refusal unused', array( 'unused', 'unused', 'unused', null ) === $st_table( array() ) );
+chk( 'crawlers: only a robots.txt token left → its rule acts, the refusal does not', array( null, 'unused', 'unused', null ) === $st_table( array( 'Google-Extended' => array( 'group' => 'training', 'ua' => false ) ) ) );
+chk( 'crawlers: one agent of one group is enough for the refusal', array( 'unused', null, null, null ) === $st_table( array( 'Claude-User' => array( 'group' => 'search', 'ua' => true ) ) ) );
 st_store( $st_on );
 
 summary();

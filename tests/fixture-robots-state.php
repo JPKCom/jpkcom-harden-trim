@@ -31,4 +31,8 @@ $GLOBALS['jht_options'] = array_merge(
 	(array) json_decode( json: (string) getenv( 'JHT_OPTIONS' ), associative: true )
 );
 
+if ( false !== getenv( 'JHT_BASEDIR' ) ) {
+	ini_set( option: 'open_basedir', value: (string) getenv( 'JHT_BASEDIR' ) );
+}
+
 echo json_encode( jpkcom_harden_trim_robots_state() ) === 'null' ? 'null' : jpkcom_harden_trim_robots_state();
