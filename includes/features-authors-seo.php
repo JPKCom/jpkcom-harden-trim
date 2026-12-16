@@ -428,7 +428,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_seo_bylin
 	/**
 	 * Register the byline hooks of the SEO plugins, each only while that plugin is present.
 	 *
-	 * Rank Math: `rank_math/json_ld` runs at 15, below the TLC client theme's
+	 * Rank Math: `rank_math/json_ld` runs at 15, below a theme's own
 	 * enrichment at 20 (class-jsonld.php:73, :149 call it as a filter).
 	 *
 	 * @since 1.3.0
