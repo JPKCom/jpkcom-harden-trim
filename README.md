@@ -381,11 +381,13 @@ Google-Agent).
   products outside Search, such as the Gemini app. Meta and Amazon use their
   crawlers for other product features too, so your content may appear less there.
   AI Overviews and AI Mode in Google Search are controlled in Google Search
-  Console, not here.
+  Console, not here, and the use in Microsoft Copilot only page by page (see
+  Bing): both use the crawlers of the search engines, which are never covered.
 - **Bing:** from 1 February 2027 Microsoft reads the signal
   `__usage_ai-training`. On a site that sends it, Microsoft then ignores
-  `noarchive` and `nocache`, so pages may be used in its AI answers again unless
-  each page carries `ai-grounding:disallow` for Bingbot as a meta tag or
+  `noarchive` and `nocache`, and after 1 March 2027 it does so on every site, with
+  or without this switch. Pages may then be used in its AI answers again unless each
+  page carries `ai-grounding:disallow` for Bingbot as a meta tag or
   `X-Robots-Tag` header. This plugin does not set that.
 - Crawlers read only the file at the top of the host. The rules have no effect
   when the address of the site has a path (`example.com/blog`), when a physical
@@ -394,16 +396,16 @@ Google-Agent).
   shows the rules so you can copy them into a physical file. "Acts" means that
   WordPress adds the rules, not that the server delivers them: with permalinks
   that contain `index.php`, open `/robots.txt` and check.
-- On a network with subdirectories the main site's rules apply to every site,
-  and the switches of a sub-site only choose the agents for its own 403. With
-  subdomains every site has its own `robots.txt`.
+- On a network with subdirectories the main site's rules apply to every site under
+  the same host name, and the switches of such a sub-site only choose the agents for
+  its own 403. A site with its own domain or subdomain has its own `robots.txt`.
 - An `Allow: /` for the same crawler elsewhere in the file wins over the rules.
 - The SEO Framework, All in One SEO and Yoast SEO Premium have training opt-outs
   of their own; using both is harmless.
 
 **What the 403 leaves alone.** `robots.txt` and `/.well-known/` always stay
-readable, because a crawler that gets an error for `robots.txt` treats the site
-as free to read. Search and assistant agents may use the REST API, so an MCP
+readable, because a crawler that gets a 403 for `robots.txt` may treat the
+site as free to read. Search and assistant agents may use the REST API, so an MCP
 connection you set up keeps working; training crawlers may not. A User-Agent can
 be faked, and a page cache or CDN can answer before WordPress, so strict blocking
 belongs on the web server or CDN. The 403 asks page caches not to store it.
@@ -420,7 +422,9 @@ Addresses that can be pages (`/backup/`, `/phpmyadmin/`) and plain archives
 (`/backup.zip`) are left alone, and so are searches, REST routes and
 `/.well-known/`. The requests no longer appear in Rank Math's 404 monitor, and
 those answered early do not count for the 404 limits of Wordfence and Defender.
-With plain permalinks it has little or no effect.
+With plain permalinks `.sql` files are not covered, and the other names only where
+the web server passes unknown paths to WordPress: many nginx setups do, Apache
+does not.
 
 ### Role exemption
 

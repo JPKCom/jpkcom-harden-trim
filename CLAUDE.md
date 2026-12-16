@@ -520,8 +520,9 @@ Known leaks and limits (documented, not defects):
 ### Crawlers and scanners (`features-crawlers.php`, since 1.4.0, all global)
 
 Four bools, group `crawlers`, off, never in a preset. With all four off the
-registrar adds no hook and no request pays anything. The callbacks read the
-current site's settings lazily.
+registrar adds no hook and no request pays anything. The robots.txt
+and 403 callbacks read the current site's group switches when they run;
+`refuse_ai_agents` and `scanner_404` count only at registration.
 
 | Feature | Hooks |
 |---|---|
@@ -570,7 +571,10 @@ turn and a configured 410 or 451 stays. REST routes, searches and
 `/.well-known/` are exempt; a search rule is recognised by its query
 (`s=$matches[`), because sites rename the search base in their own `init`
 callback, after the early stage. The stored rules are read only after a first
-match.
+match. `jpkcom_harden_trim_rest_prefix()` takes a `rest_url_prefix` filtered to a
+non-string as '' (core only joins it, strict types would be fatal). Core matches a
+rule against the path as sent and decoded; here only the decoded path is at hand,
+so percent-encoded patterns and bases are decoded instead.
 
 **The response** (`jpkcom_harden_trim_send_short_response()`): one English line,
 `text/plain`, `nocache_headers()`, `X-Robots-Tag`, the active security headers,
@@ -579,9 +583,10 @@ no body on HEAD. The 403 also defines `DONOTCACHEPAGE` and sends
 not need it. Measured with WP Super Cache: the 403 is not stored, the next
 browser gets the page.
 
-**Multisite.** In a subdirectory network only the main site's robots.txt exists:
-a sub-site reports `home_path`, its switches still choose the agents for its own
-403, and the main site's settings page says that its rules apply to every site.
+**Multisite.** In a subdirectory network the sites under the main site's host
+share its robots.txt: such a sub-site reports `home_path`, its switches still
+choose the agents for its own 403, and the main site's settings page says that its
+rules apply to them. A sub-site mapped to its own domain has its own file.
 
 Measured on 7.2 (median of 40, DDEV): theme 404 155 ms, early 33 ms, late
 101 ms, 403 34 ms.
@@ -1042,8 +1047,9 @@ pinned by `tests/test-status.php`:
   passwords, administrators included (the settings page warns about exactly that);
 - Crawlers (1.4.0), all after `off`: `home_path`, `static_robots` and
   `plain_permalinks` (`jpkcom_harden_trim_robots_state()`) for `block_ai_training`
-  and `block_ai_search`; `unused` for `refuse_ai_agents` while neither group is on
-  (the registrar adds no hook then). The robots state is evaluated once per
+  and `block_ai_search`; before them `unused` for a group the agents filter left
+  without tokens, and for `refuse_ai_agents` while no active group has a token sent
+  in the User-Agent (without a group the registrar adds no hook). The robots state is evaluated once per
   status call and only while a group is on. The 403 acts whatever the robots state;
 - Authors (1.3.0), in `match` order after `kill_switch`: `activitypub` for every
   key of group `authors` while `jpkcom_harden_trim_authors_paused()` (the registrar
@@ -1116,9 +1122,10 @@ save.
 Below the Crawlers table `jpkcom_harden_trim_render_crawlers_extras()` prints at
 most one warning while a group is on (`home_path`, `static_robots`,
 `plain_permalinks`, or permalinks containing `index.php`, where the plugin cannot
-see whether the server passes /robots.txt on), the note on a subdirectory
-network's main site, the Bing note, the agents of both groups and, while a group
-is on, a readonly field without a `name` holding the rules for copying.
+see whether the server passes /robots.txt on), the Bing note, the agents of both
+groups and, while a group is on, the note on a subdirectory network's main site
+(only where the rules act) and a readonly field without a `name` holding the rules
+for copying.
 
 Unlocked fields render the **stored** value, not the effective one, so a value
 changed by the `jpkcom_harden_trim_settings` filter is never written into the
@@ -1303,7 +1310,7 @@ the module and asserts; a failure exits 1.
 - `test-uninstall.php` (with `fixture-uninstall.php`), `test-i18n.php` — uninstall cleanup (also the authors user options, marker, placeholders without posts on any site, the ActivityPub transient, slugs untouched), catalogue guard (`.pot` coverage, `.po` = `.mo` = `.l10n.php` per entry, one form of address per locale)
 - `test-release-workflow.php` — `release.yml` fetches phpDocumentor from a pinned GitHub release and runs `sha256sum -c` before executing it
 - `test-updater-family.php` — the family updater 1.5.0 (identical file in every JPKCom plugin): leader election, discovery of inactive JPKCom plugins, update entries, package stripping before storage, the SHA-256 gate, `plugins_api`, fetch policy
-- `test-status.php` — `jpkcom_harden_trim_status()`: one row per key in schema order, every source (default, stored, filter, constant, core constant) and every reason (kill switch, core constant, block theme before/after `after_setup_theme`, unused role list, off; and for Authors `activitypub`, `unused`, `main_site`, `network`)
+- `test-status.php` — `jpkcom_harden_trim_status()`: one row per key in schema order, every source (default, stored, filter, constant, core constant) and every reason (kill switch, core constant, block theme before/after `after_setup_theme`, unused role list, off; for Authors `activitypub`, `unused`, `main_site`, `network`; for Crawlers `home_path`, `static_robots`, `plain_permalinks`, `unused`; also `plain_permalinks` for `block_author_enum` and `unsupported` for `random_content`)
 - `test-cli.php` — `wp harden-trim` against a recording `WP_CLI` stub (`tests/stubs-cli.php`, `tests/stubs-cli-utils.php`): every subcommand, every refusal writes nothing, locked keys per process; the slug keys on a multisite sub-site (`fixture-cli-subsite.php`: `set` refused, `reset` skipped, `preset` untouched, `import` stored with a warning, `get` warned, `status` `main_site`; reason `network`, main site and single site unchanged; again under the kill switch and with a plugin constant)
 - `test-required-capabilities.php` — `required_capabilities` only on 7.2 (three processes: no `WP_Ability`, the 7.1 shape, the 7.2 shape), and for every filter value exactly the capability the permission check asks for, or nothing for a blank one
 - `test-abilities.php` — the input-schema shape, annotations, permission, the answer equal to the status and valid against the declared output schema (validator with self-tests), the Throwable boundary, the registration gate per process

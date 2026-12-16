@@ -697,6 +697,9 @@ if ( ! function_exists( function: 'is_subdomain_install' ) ) {
 function cw_section( array $settings = array(), array $options = array(), array $state = array() ): string {
 	jht_reset_admin();
 	jht_store( $settings );
+	if ( isset( $GLOBALS['cw_agents'] ) ) {
+		add_filter( 'jpkcom_harden_trim_ai_agents', static fn(): mixed => $GLOBALS['cw_agents'] );
+	}
 	$GLOBALS['jht_options'] = array_merge( $GLOBALS['jht_options'], array( 'home' => 'https://example.test', 'siteurl' => 'https://example.test', 'permalink_structure' => '/%postname%/' ), $options );
 	$GLOBALS['jht_state']   = array_merge( $GLOBALS['jht_state'], $state );
 	return 1 === preg_match( '/<h2 id="jht-crawlers">.*?<h2 id="jht-roles">/s', jht_render(), $m ) ? $m[0] : '';
@@ -714,7 +717,8 @@ foreach ( jpkcom_harden_trim_ai_agents() as $cw_token => $cw_agent ) {
 	$cw_listed = $cw_listed && 1 === preg_match( '/<p class="jht-agents jht-agents-' . $cw_agent['group'] . '">(?:(?!<\/p>).)*<code>' . $cw_token . '<\/code>/s', $cw_off );
 }
 chk( 'crawlers: every agent is listed in its group, also before switching on', $cw_listed );
-chk( 'crawlers: the note on Bing is there before switching on', str_contains( haystack: $cw_off, needle: '__usage_ai-training' ) && str_contains( haystack: $cw_off, needle: 'ai-grounding:disallow' ) && str_contains( haystack: $cw_off, needle: '1 February 2027' ) );
+chk( 'crawlers: the note on Bing is there before switching on', str_contains( haystack: $cw_off, needle: '__usage_ai-training' ) && str_contains( haystack: $cw_off, needle: 'ai-grounding:disallow' ) && str_contains( haystack: $cw_off, needle: '1 February 2027' ) && str_contains( haystack: $cw_off, needle: '1 March 2027' ) );
+chk( 'crawlers: the search switch says that it does not act on the AI answers of Google and Microsoft', str_contains( haystack: $cw_off, needle: 'AI Overviews and AI Mode' ) && str_contains( haystack: $cw_off, needle: 'Microsoft Copilot' ) );
 
 $cw_html = cw_section( $cw_on );
 chk( 'crawlers: the rules, escaped, read-only and without a form name', 1 === preg_match( '/<textarea id="jht-robots-rules"([^>]*)>([^<]*)<\/textarea>/', $cw_html, $cw_m ) && str_contains( haystack: $cw_m[1], needle: 'readonly' ) && ! str_contains( haystack: $cw_m[1], needle: 'name=' ) && esc_textarea( jpkcom_harden_trim_robots_rules( $cw_on ) ) === $cw_m[2] );
@@ -736,12 +740,21 @@ try {
 } finally {
 	unlink( filename: ABSPATH . 'robots.txt' );
 }
-chk( 'crawlers: one warning for a physical robots.txt', 1 === count( $cw_got ) && str_contains( haystack: $cw_got[0], needle: 'physical robots.txt' ) );
+chk( 'crawlers: one warning for a physical robots.txt, true before and after the rules were copied', 1 === count( $cw_got ) && str_contains( haystack: $cw_got[0], needle: 'physical robots.txt' ) && ! str_contains( haystack: $cw_got[0], needle: 'no effect' ) );
 
-$cw_note = 'the rules of this site apply to every site of the network';
+$cw_note = 'the rules of this site apply to each of them';
 $cw_net  = static fn( array $settings, bool $main, bool $subdomains, array $options = array() ): bool => str_contains( haystack: cw_section( $settings, $options, array( 'multisite' => true, 'main_site' => $main, 'subdomains' => $subdomains ) ), needle: $cw_note );
 chk( 'crawlers: the main site of a subdirectory network is told that its rules count for all', true === $cw_net( $cw_on, true, false ) );
 chk( 'crawlers: no such note on a sub-site, with subdomains, while off or on a single site', false === $cw_net( $cw_on, false, false ) && false === $cw_net( $cw_on, true, true ) && false === $cw_net( array(), true, false ) && ! str_contains( haystack: cw_section( $cw_on ), needle: $cw_note ) );
 chk( 'crawlers: no such note where the rules do not act', false === $cw_net( $cw_on, true, false, array( 'home' => 'https://example.test/blog' ) ) && false === $cw_net( $cw_on, true, false, array( 'permalink_structure' => '' ) ) );
+
+// The agents filter: nothing on the page may speak of agents that are not there.
+$GLOBALS['cw_agents'] = array( 'Claude-User' => array( 'group' => 'search', 'ua' => true ) );
+$cw_html              = cw_section( $cw_on );
+chk( 'crawlers: a filtered group without agents is not listed, and no note on a signal the rules do not send', ! str_contains( haystack: $cw_html, needle: 'jht-agents-training' ) && str_contains( haystack: $cw_html, needle: 'jht-agents-search' ) && ! str_contains( haystack: $cw_html, needle: '__usage_ai-training' ) );
+$GLOBALS['cw_agents'] = array();
+$cw_html              = cw_section( $cw_on, array( 'home' => 'https://example.test/blog' ) );
+chk( 'crawlers: without any agent no rules and no warning about them', ! str_contains( haystack: $cw_html, needle: '<textarea' ) && ! str_contains( haystack: $cw_html, needle: 'jht-warning' ) );
+unset( $GLOBALS['cw_agents'] );
 
 summary();
