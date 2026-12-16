@@ -16,6 +16,7 @@
  * registrar and every feature module run; the output then says whether the
  * XML-RPC and comment hooks were registered. JHT_COMMENTS=1 defines
  * JPKCOM_HARDEN_TRIM_COMMENTS as true (the switch is off by default).
+ * JHT_CRAWLERS=1 does the same for the four crawler switches.
  * JHT_WP72=1 defines core's wp_is_random_content_redirect_enabled() (the
  * WordPress 7.2 shape), so the random content switch can register its filter.
  *
@@ -39,6 +40,12 @@ if ( '1' === getenv( 'JHT_KILL' ) ) {
 
 if ( '1' === getenv( 'JHT_COMMENTS' ) ) {
 	define( 'JPKCOM_HARDEN_TRIM_COMMENTS', true );
+}
+
+if ( '1' === getenv( 'JHT_CRAWLERS' ) ) {
+	foreach ( array( 'BLOCK_AI_TRAINING', 'BLOCK_AI_SEARCH', 'REFUSE_AI_AGENTS', 'SCANNER_404' ) as $jht_name ) {
+		define( 'JPKCOM_HARDEN_TRIM_' . $jht_name, true );
+	}
 }
 
 if ( '1' === getenv( 'JHT_WP72' ) ) {
@@ -155,6 +162,7 @@ echo json_encode(
 		'invalid'      => function_exists( 'jpkcom_harden_trim_invalid_constants' ) ? jpkcom_harden_trim_invalid_constants() : null,
 		'xmlrpc'       => array() !== ( $GLOBALS['jht_hooks']['xmlrpc_enabled'] ?? array() ) || array() !== ( $GLOBALS['jht_hooks']['wp_xmlrpc_server_class'] ?? array() ),
 		'comments'     => array() !== ( $GLOBALS['jht_hooks']['comments_open'] ?? array() ) || array() !== ( $GLOBALS['jht_hooks']['get_comments_number'] ?? array() ),
+		'crawlers'     => array() !== ( $GLOBALS['jht_hooks']['robots_txt'] ?? array() ) || false !== has_action( 'init', 'jpkcom_harden_trim_refuse_ai_agents' ) || false !== has_action( 'init', 'jpkcom_harden_trim_scanner_early' ) || false !== has_action( 'template_redirect', 'jpkcom_harden_trim_scanner_late' ),
 		'random'       => array() !== ( $GLOBALS['jht_hooks']['wp_enable_random_content_redirect'] ?? array() ),
 	)
 );

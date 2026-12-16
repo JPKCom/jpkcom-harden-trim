@@ -76,6 +76,7 @@ $expected_order = array(
 	'author_archives', 'author_archive_roles', 'author_slugs', 'author_slug_self_service', 'byline_placeholders',
 	'login_errors', 'fingerprint_headers', 'header_nosniff', 'header_referrer', 'header_frame', 'header_permissions',
 	'header_hsts', 'rest_jsonp', 'random_content', 'file_edit', 'app_passwords', 'app_password_roles', 'xmlrpc', 'comments',
+	'block_ai_training', 'block_ai_search', 'refuse_ai_agents', 'scanner_404',
 	'exempt_roles',
 );
 chk( 'schema keys in settings-page order', array_keys( array: $schema ) === $expected_order );
@@ -121,7 +122,7 @@ $jht_block = array_keys( array: array_filter( array: $schema, callback: static f
 chk( 'block_theme_unavailable keys', array( 'block_library_css', 'global_styles' ) === $jht_block );
 
 $jht_groups = array_count_values( array: array_column( array: $schema, column_key: 'group' ) );
-chk( 'group sizes 11/5/11/5/14/1', array( 'performance' => 11, 'head' => 5, 'privacy' => 11, 'authors' => 5, 'security' => 14, 'roles' => 1 ) === $jht_groups );
+chk( 'group sizes 11/5/11/5/14/4/1', array( 'performance' => 11, 'head' => 5, 'privacy' => 11, 'authors' => 5, 'security' => 14, 'crawlers' => 4, 'roles' => 1 ) === $jht_groups );
 
 $jht_author_keys = array( 'author_archives', 'author_archive_roles', 'author_slugs', 'author_slug_self_service', 'byline_placeholders' );
 $jht_d           = jpkcom_harden_trim_defaults();
@@ -159,7 +160,11 @@ chk( 'defaults_are_harmless: enum defaults', 'off' === $defaults['asset_version'
 chk( 'defaults_are_harmless: int defaults null', null === $defaults['post_revisions'] && null === $defaults['autosave_interval'] );
 chk( 'defaults_are_harmless: role lists empty', array() === $defaults['exempt_roles'] && array() === $defaults['app_password_roles'] );
 chk( 'defaults: xmlrpc on (owner exception), comments off', true === $defaults['xmlrpc'] && false === $defaults['comments'] );
-chk( 'schema: xmlrpc and comments sit after app_password_roles, before exempt_roles, xmlrpc first', array( 'app_password_roles', 'xmlrpc', 'comments', 'exempt_roles' ) === array_slice( array: array_keys( array: $schema ), offset: -4 ) );
+chk( 'schema: xmlrpc and comments sit after app_password_roles, then the crawler keys, then exempt_roles', array( 'app_password_roles', 'xmlrpc', 'comments', 'block_ai_training', 'block_ai_search', 'refuse_ai_agents', 'scanner_404', 'exempt_roles' ) === array_slice( array: array_keys( array: $schema ), offset: -8 ) );
+foreach ( array( 'block_ai_training', 'block_ai_search', 'refuse_ai_agents', 'scanner_404' ) as $jht_k ) {
+	$jht_e = $schema[ $jht_k ] ?? array();
+	chk( "schema: {$jht_k} is a global crawlers bool, off by default, without role scope or core constant", 'bool' === ( $jht_e['type'] ?? null ) && false === $jht_e['default'] && 'crawlers' === $jht_e['group'] && array( 'global' ) === $jht_e['flags'] && ! $jht_e['role_scoped'] && null === $jht_e['core_constant'] );
+}
 chk( 'defaults: random_content on (owner exception, like xmlrpc)', true === $defaults['random_content'] );
 chk( 'schema: random_content is a global security bool right after rest_jsonp', 'bool' === $schema['random_content']['type'] && 'security' === $schema['random_content']['group'] && array( 'global' ) === $schema['random_content']['flags'] && ! $schema['random_content']['role_scoped'] && null === $schema['random_content']['core_constant'] && array( 'rest_jsonp', 'random_content', 'file_edit' ) === array_slice( array: array_keys( array: $schema ), offset: (int) array_search( needle: 'rest_jsonp', haystack: array_keys( array: $schema ), strict: true ), length: 3 ) );
 chk( 'schema: xmlrpc is a global security bool', 'bool' === $schema['xmlrpc']['type'] && 'security' === $schema['xmlrpc']['group'] && array( 'global' ) === $schema['xmlrpc']['flags'] && ! $schema['xmlrpc']['role_scoped'] && null === $schema['xmlrpc']['core_constant'] );

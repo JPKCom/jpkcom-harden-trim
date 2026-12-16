@@ -91,6 +91,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_field_label' ) ) {
 			'app_password_roles'  => __( 'Roles allowed to use application passwords', 'jpkcom-harden-trim' ),
 			'xmlrpc'              => __( 'Disable XML-RPC', 'jpkcom-harden-trim' ),
 			'comments'            => __( 'Disable comments', 'jpkcom-harden-trim' ),
+			'block_ai_training'   => __( 'Ask AI training crawlers to stay away', 'jpkcom-harden-trim' ),
+			'block_ai_search'     => __( 'Ask AI search and assistants to stay away', 'jpkcom-harden-trim' ),
+			'refuse_ai_agents'    => __( 'Also refuse these AI crawlers', 'jpkcom-harden-trim' ),
+			'scanner_404'         => __( 'Short 404 for scanner requests', 'jpkcom-harden-trim' ),
 			'exempt_roles'        => __( 'Roles exempt from the role-scoped features', 'jpkcom-harden-trim' ),
 			default               => '',
 		};
@@ -156,6 +160,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_field_description' ) ) {
 			'app_password_roles'  => __( 'Only used when application passwords are limited to selected roles. With no role selected, nobody can use them, administrators included.', 'jpkcom-harden-trim' ),
 			'xmlrpc'              => __( 'Answers requests to xmlrpc.php with a 403 error and stops advertising the endpoint; trackbacks are refused too. On by default and in every preset, so applying a preset switches it back on; to keep it off for good, set JPKCOM_HARDEN_TRIM_XMLRPC to false in wp-config.php. Warning: Jetpack, the WordPress mobile apps and incoming pingbacks stop working.', 'jpkcom-harden-trim' ),
 			'comments'            => __( 'Closes comments, pings and trackbacks on every post type and hides existing comments (they are not deleted). The Comments screen, menu, comment counts and comment feeds disappear, and the REST comment routes answer 404. Block editor Notes keep working.', 'jpkcom-harden-trim' ),
+			'block_ai_training'   => __( 'Adds rules to robots.txt that ask crawlers collecting training data not to read this site. This does not affect Google, Bing or Apple search results. It also takes your content out of the answers of Google\'s AI products outside Search, such as the Gemini app, and Meta and Amazon use their crawlers for other product features too. robots.txt is a request: changes usually take about a day, with some operators several days or longer.', 'jpkcom-harden-trim' ),
+			'block_ai_search'     => __( 'Adds rules to robots.txt that ask the crawlers behind AI search and assistants not to read this site. Warning: your site can disappear from the answers of ChatGPT, Claude, Perplexity and similar services, together with the links to it. Some assistants that fetch a page because a user asked for it do not follow robots.txt, and browsers that an AI operates for a visitor are not covered.', 'jpkcom-harden-trim' ),
+			'refuse_ai_agents'    => __( 'Answers 403 to the crawlers of the groups switched on above when they give their name in the user agent; without a group it does nothing. robots.txt and /.well-known/ stay readable, and assistants may still use the REST API, so MCP connections keep working. A user agent can be faked, and a page cache or CDN can answer before WordPress: strict blocking belongs on the server or CDN.', 'jpkcom-harden-trim' ),
+			'scanner_404'         => __( 'Requests for paths such as /.env, /.git/config, /wp-config.php.bak or /backup.sql get one line of text instead of a complete 404 page. This saves server load and protects no files: an existing file is sent by the web server without asking WordPress, and many servers answer some of these paths themselves. The requests no longer appear in the 404 monitor of Rank Math, and most of them do not count for the 404 limits of Wordfence and Defender. With plain permalinks it has little or no effect.', 'jpkcom-harden-trim' ),
 			'exempt_roles'        => __( 'Logged-in users with one of these roles get the unchanged site for the features listed below. By default no role is exempt.', 'jpkcom-harden-trim' ),
 			default               => '',
 		};
@@ -1139,6 +1147,75 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_role_scope' ) ) {
 
 }
 
+if ( ! function_exists( function: 'jpkcom_harden_trim_crawlers_warning' ) ) {
+
+	/**
+	 * Why the robots.txt rules do not, or perhaps do not, reach crawlers.
+	 *
+	 * @since 1.4.0
+	 *
+	 * @param array<string, mixed> $effective Effective settings.
+	 * @return string Translated warning, '' while no agent group is on or nothing is in the way.
+	 */
+	function jpkcom_harden_trim_crawlers_warning( array $effective ): string {
+		if ( array() === jpkcom_harden_trim_ai_groups( $effective ) ) {
+			return '';
+		}
+
+		return match ( jpkcom_harden_trim_robots_state() ) {
+			'home_path'        => __( 'The address of this site has a path, and crawlers read only the robots.txt at the top of the host. The rules have no effect here; the site at the top of the host decides.', 'jpkcom-harden-trim' ),
+			'static_robots'    => __( 'There is a physical robots.txt, and the web server sends it without asking WordPress, so the rules have no effect. Copy the rules below to the top of that file, or delete the file.', 'jpkcom-harden-trim' ),
+			'plain_permalinks' => __( 'With plain permalinks WordPress does not answer requests for robots.txt, so the rules have no effect. Choose another structure under Settings → Permalinks.', 'jpkcom-harden-trim' ),
+			// The rule exists, but the server may not pass an unknown path to index.php.
+			default            => str_starts_with( haystack: (string) get_option( 'permalink_structure' ), needle: '/index.php/' )
+				? __( 'The permalinks of this site contain index.php. The plugin cannot see whether the server passes requests for robots.txt to WordPress: open /robots.txt and check that the rules are there.', 'jpkcom-harden-trim' )
+				: '',
+		};
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_render_crawlers_extras' ) ) {
+
+	/**
+	 * Print the warning, the notes, the agents and the rules below the crawlers table.
+	 *
+	 * @since 1.4.0
+	 *
+	 * @param array<string, mixed> $effective Effective settings.
+	 * @return void
+	 */
+	function jpkcom_harden_trim_render_crawlers_extras( array $effective ): void {
+		$warning = jpkcom_harden_trim_crawlers_warning( $effective );
+		$rules   = jpkcom_harden_trim_robots_rules( $effective );
+
+		if ( '' !== $warning ) {
+			echo '<p class="jht-warning">' . esc_html( $warning ) . '</p>';
+		}
+
+		if ( '' !== $rules && is_multisite() && is_main_site() && ! is_subdomain_install() ) {
+			echo '<p class="jht-note">' . esc_html__( 'All sites of this network share one robots.txt: the rules of this site apply to every site of the network, whatever the other sites have set.', 'jpkcom-harden-trim' ) . '</p>';
+		}
+
+		echo '<p class="jht-note">' . esc_html__( 'Bing and the training rules: from 1 February 2027 Microsoft reads the signal __usage_ai-training, which the training rules contain. On a site that sends it, Microsoft then ignores noarchive and nocache, so your pages may be used in its AI answers again unless every page carries ai-grounding:disallow for Bingbot as a meta tag or X-Robots-Tag header. This plugin does not set that.', 'jpkcom-harden-trim' ) . '</p>';
+
+		foreach ( array(
+			'training' => __( 'Training crawlers covered:', 'jpkcom-harden-trim' ),
+			'search'   => __( 'AI search and assistants covered:', 'jpkcom-harden-trim' ),
+		) as $group => $title ) {
+			$tokens = array_map( static fn( string $token ): string => '<code>' . esc_html( $token ) . '</code>', jpkcom_harden_trim_ai_tokens( $group ) );
+
+			echo '<p class="jht-agents jht-agents-' . esc_attr( $group ) . '"><strong>' . esc_html( $title ) . '</strong> ' . implode( ', ', $tokens ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+		}
+
+		if ( '' !== $rules ) {
+			echo '<p><label for="jht-robots-rules">' . esc_html__( 'Rules this plugin adds to robots.txt. Other plugins, the server or a CDN may add their own lines.', 'jpkcom-harden-trim' ) . '</label></p>';
+			echo '<textarea id="jht-robots-rules" class="large-text code" rows="8" readonly>' . esc_textarea( $rules ) . '</textarea>';
+		}
+	}
+
+}
+
 if ( ! function_exists( function: 'jpkcom_harden_trim_render_presets' ) ) {
 
 	/**
@@ -1261,6 +1338,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_page' ) ) {
 				__( 'Security', 'jpkcom-harden-trim' ),
 				__( 'Security headers are sent by PHP on front-end pages. A header that WordPress or another plugin already set in PHP is left alone, but headers added by the web server, a proxy or a CDN cannot be seen from PHP and would be sent twice: if the server sends one of these headers, switch it off here. Pages delivered from a page cache may not carry the headers from PHP at all.', 'jpkcom-harden-trim' ),
 			),
+			'crawlers'    => array(
+				__( 'Crawlers and scanners', 'jpkcom-harden-trim' ),
+				__( 'Keep AI crawlers away and answer scanner requests briefly. Everything here is off by default, in no preset and applies to everyone.', 'jpkcom-harden-trim' ),
+			),
 			'roles'       => array(
 				__( 'Roles', 'jpkcom-harden-trim' ),
 				__( 'Exempt roles see the site without the role-scoped features, for example to compare or to debug.', 'jpkcom-harden-trim' ),
@@ -1293,6 +1374,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_page' ) ) {
 
 			if ( 'authors' === $group && function_exists( function: 'jpkcom_harden_trim_render_authors_extras' ) ) {
 				jpkcom_harden_trim_render_authors_extras( $effective );
+			}
+
+			if ( 'crawlers' === $group && function_exists( function: 'jpkcom_harden_trim_ai_agents' ) ) {
+				jpkcom_harden_trim_render_crawlers_extras( $effective );
 			}
 
 			if ( 'roles' === $group ) {

@@ -65,6 +65,7 @@
 }
 
 .jpkcom-harden-trim .jht-authors-note,
+.jpkcom-harden-trim .jht-note,
 .jpkcom-harden-trim .jht-warning {
 	max-width: 60em;
 	margin: 0 0 1em;
@@ -76,4 +77,9 @@
 .jpkcom-harden-trim .jht-warning {
 	border-left-color: #dba617;
 	background: #fcf9e8;
+}
+
+.jpkcom-harden-trim .jht-agents,
+.jpkcom-harden-trim #jht-robots-rules {
+	max-width: 60em;
 }

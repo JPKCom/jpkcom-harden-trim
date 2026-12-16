@@ -187,6 +187,8 @@ foreach ( array(
 	'comments on'       => array( 'env' => array( 'JHT_COMMENTS' => '1' ), 'xmlrpc' => true, 'comments' => true, 'random' => true ),
 	'killed, both on'   => array( 'env' => array( 'JHT_COMMENTS' => '1', 'JHT_KILL' => '1' ), 'xmlrpc' => false, 'comments' => false, 'random' => false ),
 	'killed, defaults'  => array( 'env' => array( 'JHT_KILL' => '1' ), 'xmlrpc' => false, 'comments' => false, 'random' => false ),
+	'crawlers on'       => array( 'env' => array( 'JHT_CRAWLERS' => '1' ), 'xmlrpc' => true, 'comments' => false, 'random' => true, 'crawlers' => true ),
+	'killed, crawlers'  => array( 'env' => array( 'JHT_CRAWLERS' => '1', 'JHT_KILL' => '1' ), 'xmlrpc' => false, 'comments' => false, 'random' => false ),
 ) as $bm_case => $bm_expect ) {
 	// JHT_WP72=1: the fixture defines core's wp_is_random_content_redirect_enabled() (7.2 shape).
 	$run = jht_run_fixture( __DIR__ . '/fixture-kill-switch.php', array_merge( array( 'JHT_REAL' => '1', 'JHT_WP72' => '1' ), $bm_expect['env'] ) );
@@ -195,6 +197,7 @@ foreach ( array(
 	chk( "kill switch, real registrar, {$bm_case}: XML-RPC hooks " . ( $bm_expect['xmlrpc'] ? 'registered' : 'absent' ), is_array( $out ) && $bm_expect['xmlrpc'] === ( $out['xmlrpc'] ?? null ) );
 	chk( "kill switch, real registrar, {$bm_case}: comment hooks " . ( $bm_expect['comments'] ? 'registered' : 'absent' ), is_array( $out ) && $bm_expect['comments'] === ( $out['comments'] ?? null ) );
 	chk( "kill switch, real registrar, {$bm_case}: random content filter " . ( $bm_expect['random'] ? 'registered' : 'absent' ), is_array( $out ) && $bm_expect['random'] === ( $out['random'] ?? null ) );
+	chk( "kill switch, real registrar, {$bm_case}: crawler hooks " . ( ( $bm_expect['crawlers'] ?? false ) ? 'registered' : 'absent' ), is_array( $out ) && ( $bm_expect['crawlers'] ?? false ) === ( $out['crawlers'] ?? null ) );
 }
 
 $text = (string) file_get_contents( filename: $main );

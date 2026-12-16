@@ -89,7 +89,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 	 *   request, and if not, why: `kill_switch`, `core_constant` (also a core
 	 *   constant another plugin defined before this one could),
 	 *   `block_theme` (not available with a block theme), `plain_permalinks`
-	 *   (the author-enumeration block needs pretty permalinks), `unsupported`
+	 *   (the author-enumeration block and the robots.txt rules need pretty
+	 *   permalinks), `home_path` and `static_robots` (the robots.txt rules of an
+	 *   AI group do not reach crawlers, because the home address has a path or a
+	 *   physical file exists; refuse_ai_agents may still act), `unsupported`
 	 *   (WordPress has no such feature yet: random content redirects before
 	 *   7.2), `activitypub` (the authors feature is paused because ActivityPub
 	 *   was found), `unused` (a role list or switch nothing reads right now),
@@ -126,6 +129,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 
 		$structure = function_exists( function: 'get_option' ) ? get_option( 'permalink_structure' ) : '';
 		$plain     = '' === ( is_string( $structure ) ? $structure : '' );
+
+		// Told once, and only for a site that asks for rules: it checks the disk.
+		$ai_rules     = true === $effective['block_ai_training'] || true === $effective['block_ai_search'];
+		$robots_state = $ai_rules && function_exists( function: 'jpkcom_harden_trim_robots_state' ) ? jpkcom_harden_trim_robots_state() : null;
 
 		foreach ( $schema as $key => $entry ) {
 			$core     = jpkcom_harden_trim_core_lock( $key );
@@ -178,6 +185,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_status' ) ) {
 				$entry['block_theme_unavailable'] && $block_theme                        => 'block_theme',
 				// features-privacy.php: the author-enumeration block needs pretty permalinks.
 				'block_author_enum' === $key && $plain                                   => 'plain_permalinks',
+				// features-crawlers.php: why the robots.txt rules do not reach crawlers.
+				in_array( needle: $key, haystack: array( 'block_ai_training', 'block_ai_search' ), strict: true ) && null !== $robots_state => $robots_state,
+				// features-crawlers.php: the 403 is registered only for a selected group.
+				'refuse_ai_agents' === $key && ! $ai_rules                               => 'unused',
 				// features-security.php: core has random content redirects only from 7.2 on.
 				'random_content' === $key && ! function_exists( function: 'wp_is_random_content_redirect_enabled' ) => 'unsupported',
 				default                                                                  => null,

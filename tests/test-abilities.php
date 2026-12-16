@@ -15,7 +15,7 @@ require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/stubs-admin.php';
 require_once __DIR__ . '/stubs-cli.php';
 
-foreach ( array( 'settings-schema', 'settings-store', 'status', 'abilities' ) as $ab_module ) {
+foreach ( array( 'settings-schema', 'settings-store', 'status', 'features-crawlers', 'abilities' ) as $ab_module ) {
 	require_once dirname( path: __DIR__ ) . '/includes/' . $ab_module . '.php';
 }
 
@@ -140,8 +140,10 @@ foreach ( array(
 	'defaults'          => array(),
 	'stored values'     => array( 'emoji' => false, 'heartbeat' => 'disabled', 'post_revisions' => 20, 'exempt_roles' => array( 'editor' ), 'app_password_roles' => array( 'author' ) ),
 	'nullable ints set' => array( 'autosave_interval' => 300, 'asset_version' => 'hash' ),
+	'AI rules on, home with a path' => array( 'block_ai_training' => true, 'refuse_ai_agents' => true ),
 ) as $ab_case => $ab_settings ) {
 	ab_store( $ab_settings );
+	$GLOBALS['jht_options']['home'] = 'https://example.test/blog';
 	$ab_out = jpkcom_harden_trim_ability_get_status( (object) array() );
 	chk( "execute ({$ab_case}): returns jpkcom_harden_trim_status()", jpkcom_harden_trim_status() === $ab_out );
 	$ab_err = ab_validate( json_decode( (string) json_encode( $ab_out ), true ), $ab['output_schema'] );
@@ -153,6 +155,10 @@ chk( 'execute with null input (core passes null before normalising)', is_array( 
 ab_store();
 $ab_row_keys = array_keys( jpkcom_harden_trim_status()['settings'][0] );
 chk( 'output schema group enum has authors', in_array( 'authors', $ab['output_schema']['properties']['settings']['items']['properties']['group']['enum'], true ) );
+$ab_reason = $ab['output_schema']['properties']['settings']['items']['properties']['reason'];
+foreach ( array( 'home_path', 'static_robots' ) as $ab_r ) {
+	chk( "output schema: reason {$ab_r} in the enum and explained", in_array( $ab_r, $ab_reason['enum'], true ) && str_contains( haystack: $ab_reason['description'], needle: $ab_r . ' (' ) );
+}
 chk( 'output schema item properties = status row fields', $ab_row_keys === array_keys( $ab['output_schema']['properties']['settings']['items']['properties'] ) );
 chk( 'output schema top-level properties = status fields', array_keys( jpkcom_harden_trim_status() ) === array_keys( $ab['output_schema']['properties'] ) );
 chk( 'the validator itself rejects a wrong type (self-test)', array() !== ab_validate( array( 'acts' => 'yes' ), array( 'type' => 'object', 'properties' => array( 'acts' => array( 'type' => 'boolean' ) ) ) ) );

@@ -56,9 +56,16 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 		 * constant, filter or a core constant), the constant that locks it, and
 		 * whether the feature acts. A switch can be on and still do nothing:
 		 * the reason column says why (kill_switch, activitypub, core_constant,
-		 * block_theme, plain_permalinks, unsupported, unused, main_site, network,
-		 * off). Role-scoped features additionally
+		 * block_theme, plain_permalinks, home_path, static_robots, unsupported,
+		 * unused, main_site, network, off). Role-scoped features additionally
 		 * skip users holding an exempt role.
+		 *
+		 * block_ai_training and block_ai_search report on their robots.txt rules:
+		 * home_path (the home address has a path, crawlers read only the file at
+		 * the top of the host), static_robots (a physical robots.txt exists) and
+		 * plain_permalinks stop them, while refuse_ai_agents may still act. That
+		 * they act means WordPress adds the rules, not that the server delivers
+		 * them.
 		 *
 		 * ## OPTIONS
 		 *

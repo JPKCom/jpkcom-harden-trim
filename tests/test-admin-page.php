@@ -25,7 +25,7 @@ if ( ! defined( constant_name: 'JPKCOM_HARDEN_TRIM_VERSION' ) ) {
 
 jht_reset_admin();
 
-foreach ( array( 'includes/settings-schema.php', 'includes/settings-store.php', 'includes/admin-page.php' ) as $jht_module ) {
+foreach ( array( 'includes/settings-schema.php', 'includes/settings-store.php', 'includes/features-crawlers.php', 'includes/admin-page.php' ) as $jht_module ) {
 	if ( is_file( filename: $root . '/' . $jht_module ) ) {
 		require_once $root . '/' . $jht_module;
 	}
@@ -199,7 +199,7 @@ chk( 'render: no <script> tag', ! str_contains( haystack: strtolower( string: $h
 
 preg_match_all( '/<h2[^>]*>(.*?)<\/h2>/s', $html, $jht_h2 );
 $jht_sections = array_map( static fn( string $h ): string => trim( string: html_entity_decode( string: strip_tags( string: $h ) ) ), $jht_h2[1] );
-chk( 'render: sections in settings-page order (' . implode( separator: ' | ', array: $jht_sections ) . ')', array( 'Performance', 'Clean up <head>', 'Privacy', 'Authors', 'Security', 'Roles', 'Presets' ) === $jht_sections );
+chk( 'render: sections in settings-page order (' . implode( separator: ' | ', array: $jht_sections ) . ')', array( 'Performance', 'Clean up <head>', 'Privacy', 'Authors', 'Security', 'Crawlers and scanners', 'Roles', 'Presets' ) === $jht_sections );
 
 $jht_emoji = jht_field_tags( $html, 'emoji' );
 chk( 'render: bool sends 0 via a hidden input before the checkbox', 2 === count( $jht_emoji ) && str_contains( haystack: $jht_emoji[0], needle: 'type="hidden"' ) && str_contains( haystack: $jht_emoji[0], needle: 'value="0"' ) && str_contains( haystack: $jht_emoji[1], needle: 'type="checkbox"' ) && str_contains( haystack: $jht_emoji[1], needle: 'value="1"' ) );
@@ -522,7 +522,7 @@ chk( 'hint: empty for every other key', '' === $sw_hint( 'emoji' ) && '' === $sw
 jht_reset_admin();
 jht_store();
 $html = jht_render();
-$sw_security = 1 === preg_match( '/<h2 id="jht-security">.*?<h2 id="jht-roles">/s', $html, $sw_m ) ? $sw_m[0] : '';
+$sw_security = 1 === preg_match( '/<h2 id="jht-security">.*?<h2 id="jht-crawlers">/s', $html, $sw_m ) ? $sw_m[0] : '';
 preg_match_all( '/<tr class="jht-field jht-field-([a-z_]+)">/', $sw_security, $sw_rows );
 chk( 'security section ends with xmlrpc, then comments (' . implode( separator: ',', array: array_slice( array: $sw_rows[1], offset: -3 ) ) . ')', array( 'app_password_roles', 'xmlrpc', 'comments' ) === array_slice( array: $sw_rows[1], offset: -3 ) );
 
@@ -671,5 +671,76 @@ $run = jht_run_fixture( __DIR__ . '/fixture-admin-page.php', array( 'JHT_MODE' =
 chk( 'fixture kill: exits 0', 0 === $run['exit'] );
 chk( 'kill switch: notice names JPKCOM_HARDEN_TRIM_DISABLE_ALL', (bool) preg_match( '/notice[^"]*"[^>]*>.*JPKCOM_HARDEN_TRIM_DISABLE_ALL/s', $run['out'] ) );
 chk( 'kill switch: page still renders the form', array() !== jht_field_tags( $run['out'], 'emoji' ) );
+
+// Crawlers and scanners.
+
+if ( ! function_exists( function: 'is_main_site' ) ) {
+	function is_main_site(): bool {
+		return true === ( $GLOBALS['jht_state']['main_site'] ?? true );
+	}
+}
+
+if ( ! function_exists( function: 'is_subdomain_install' ) ) {
+	function is_subdomain_install(): bool {
+		return true === ( $GLOBALS['jht_state']['subdomains'] ?? false );
+	}
+}
+
+/**
+ * The rendered section "Crawlers and scanners".
+ *
+ * @param array<string, mixed> $settings Stored settings.
+ * @param array<string, mixed> $options  Options.
+ * @param array<string, mixed> $state    Stub state.
+ * @return string
+ */
+function cw_section( array $settings = array(), array $options = array(), array $state = array() ): string {
+	jht_reset_admin();
+	jht_store( $settings );
+	$GLOBALS['jht_options'] = array_merge( $GLOBALS['jht_options'], array( 'home' => 'https://example.test', 'siteurl' => 'https://example.test', 'permalink_structure' => '/%postname%/' ), $options );
+	$GLOBALS['jht_state']   = array_merge( $GLOBALS['jht_state'], $state );
+	return 1 === preg_match( '/<h2 id="jht-crawlers">.*?<h2 id="jht-roles">/s', jht_render(), $m ) ? $m[0] : '';
+}
+
+$cw_keys = array( 'block_ai_training', 'block_ai_search', 'refuse_ai_agents', 'scanner_404' );
+$cw_on   = array( 'block_ai_training' => true, 'block_ai_search' => true );
+$cw_off  = cw_section();
+preg_match_all( '/<tr class="jht-field jht-field-([a-z0-9_]+)">/', $cw_off, $cw_rows );
+chk( 'crawlers: section between security and roles with its four rows', $cw_keys === $cw_rows[1] );
+chk( 'crawlers: nothing ticked by default', array() === array_filter( $cw_keys, static fn( string $k ): bool => true === jht_checkbox_checked( $cw_off, $k ) ) );
+chk( 'crawlers: off shows no warning and no rules', ! str_contains( haystack: $cw_off, needle: 'jht-warning' ) && ! str_contains( haystack: $cw_off, needle: '<textarea' ) );
+$cw_listed = true;
+foreach ( jpkcom_harden_trim_ai_agents() as $cw_token => $cw_agent ) {
+	$cw_listed = $cw_listed && 1 === preg_match( '/<p class="jht-agents jht-agents-' . $cw_agent['group'] . '">(?:(?!<\/p>).)*<code>' . $cw_token . '<\/code>/s', $cw_off );
+}
+chk( 'crawlers: every agent is listed in its group, also before switching on', $cw_listed );
+chk( 'crawlers: the note on Bing is there before switching on', str_contains( haystack: $cw_off, needle: '__usage_ai-training' ) && str_contains( haystack: $cw_off, needle: 'ai-grounding:disallow' ) && str_contains( haystack: $cw_off, needle: '1 February 2027' ) );
+
+$cw_html = cw_section( $cw_on );
+chk( 'crawlers: the rules, escaped, read-only and without a form name', 1 === preg_match( '/<textarea id="jht-robots-rules"([^>]*)>([^<]*)<\/textarea>/', $cw_html, $cw_m ) && str_contains( haystack: $cw_m[1], needle: 'readonly' ) && ! str_contains( haystack: $cw_m[1], needle: 'name=' ) && esc_textarea( jpkcom_harden_trim_robots_rules( $cw_on ) ) === $cw_m[2] );
+chk( 'crawlers: the rules have a label', str_contains( haystack: $cw_html, needle: '<label for="jht-robots-rules">' ) );
+chk( 'crawlers: no warning where the rules act', ! str_contains( haystack: $cw_html, needle: 'jht-warning' ) );
+foreach ( array(
+	'a home address with a path' => array( array( 'home' => 'https://example.test/blog' ), 'has a path' ),
+	'plain permalinks'           => array( array( 'permalink_structure' => '' ), 'plain permalinks' ),
+	'index.php permalinks'       => array( array( 'permalink_structure' => '/index.php/%postname%/' ), 'index.php' ),
+) as $cw_case => list( $cw_options, $cw_text ) ) {
+	$cw_warn = static fn( string $html ): array => preg_match_all( '/<p class="jht-warning">([^<]*)<\/p>/', $html, $m ) ? $m[1] : array();
+	$cw_got  = $cw_warn( cw_section( array( 'block_ai_search' => true ), $cw_options ) );
+	chk( "crawlers: one warning for {$cw_case}", 1 === count( $cw_got ) && str_contains( haystack: $cw_got[0], needle: $cw_text ) );
+	chk( "crawlers: no warning for {$cw_case} while no group is on", array() === $cw_warn( cw_section( array( 'refuse_ai_agents' => true, 'scanner_404' => true ), $cw_options ) ) );
+}
+file_put_contents( filename: ABSPATH . 'robots.txt', data: "User-agent: *\n" );
+try {
+	$cw_got = $cw_warn( cw_section( $cw_on ) );
+} finally {
+	unlink( filename: ABSPATH . 'robots.txt' );
+}
+chk( 'crawlers: one warning for a physical robots.txt', 1 === count( $cw_got ) && str_contains( haystack: $cw_got[0], needle: 'physical robots.txt' ) );
+
+$cw_note = 'the rules of this site apply to every site of the network';
+$cw_net  = static fn( array $settings, bool $main, bool $subdomains ): bool => str_contains( haystack: cw_section( $settings, array(), array( 'multisite' => true, 'main_site' => $main, 'subdomains' => $subdomains ) ), needle: $cw_note );
+chk( 'crawlers: the main site of a subdirectory network is told that its rules count for all', true === $cw_net( $cw_on, true, false ) );
+chk( 'crawlers: no such note on a sub-site, with subdomains, while off or on a single site', false === $cw_net( $cw_on, false, false ) && false === $cw_net( $cw_on, true, true ) && false === $cw_net( array(), true, false ) && ! str_contains( haystack: cw_section( $cw_on ), needle: $cw_note ) );
 
 summary();

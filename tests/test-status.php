@@ -16,7 +16,7 @@ require_once __DIR__ . '/stubs-admin.php';
 require_once __DIR__ . '/stubs-cli.php';
 require_once __DIR__ . '/stubs-users.php';
 
-foreach ( array( 'settings-schema', 'settings-store', 'status', 'authors' ) as $st_module ) {
+foreach ( array( 'settings-schema', 'settings-store', 'status', 'authors', 'features-crawlers' ) as $st_module ) {
 	require_once dirname( path: __DIR__ ) . '/includes/' . $st_module . '.php';
 }
 
@@ -234,5 +234,35 @@ chk( 'authors: paused → acts false', array( false ) === array_values( array_un
 chk( 'authors: the pause leaves other groups alone', 'activitypub' !== st_row( $st, 'emoji' )['reason'] && 'off' === st_row( $st, 'asset_version' )['reason'] );
 $GLOBALS['jht_hooks'] = array();
 chk( 'authors: unpaused again → no activitypub reason', 'activitypub' !== st_row( jpkcom_harden_trim_status(), 'author_archives' )['reason'] );
+
+// Crawlers: the robots.txt state is told only for a switch that is on; the 403 and the scanner answer act regardless.
+$st_crawl = static function ( array $settings, string $home = 'https://example.test', string $structure = '/%postname%/' ): array {
+	st_store( $settings );
+	$GLOBALS['jht_options'] = array_merge( $GLOBALS['jht_options'], array( 'home' => $home, 'siteurl' => $home, 'permalink_structure' => $structure ) );
+	$status = jpkcom_harden_trim_status();
+	$out    = array();
+	foreach ( array( 'block_ai_training', 'block_ai_search', 'refuse_ai_agents', 'scanner_404' ) as $key ) {
+		$out[] = st_row( $status, $key )['reason'];
+	}
+	return $out;
+};
+$st_on = array( 'block_ai_training' => true, 'block_ai_search' => true, 'refuse_ai_agents' => true, 'scanner_404' => true );
+chk( 'crawlers: off by default', array( 'off', 'off', 'off', 'off' ) === $st_crawl( array() ) );
+chk( 'crawlers: all on, all act', array( null, null, null, null ) === $st_crawl( $st_on ) );
+chk( 'crawlers: off is reported before any robots.txt reason', array( 'off', 'off', 'unused', null ) === $st_crawl( array( 'refuse_ai_agents' => true, 'scanner_404' => true ), 'https://example.test/blog' ) );
+chk( 'crawlers: one group is enough for the 403', array( 'off', null, null, 'off' ) === $st_crawl( array( 'block_ai_search' => true, 'refuse_ai_agents' => true ) ) );
+chk( 'crawlers: home with a path stops the robots.txt rules only', array( 'home_path', 'home_path', null, null ) === $st_crawl( $st_on, 'https://example.test/blog' ) );
+chk( 'crawlers: plain permalinks stop the robots.txt rules only', array( 'plain_permalinks', 'plain_permalinks', null, null ) === $st_crawl( $st_on, 'https://example.test', '' ) );
+// The stubs' ABSPATH is tests/, so a file there is the physical one.
+file_put_contents( filename: __DIR__ . '/robots.txt', data: "User-agent: *\n" );
+try {
+	$st_static     = $st_crawl( $st_on );
+	$st_static_off = $st_crawl( array( 'block_ai_search' => true ) );
+} finally {
+	unlink( filename: __DIR__ . '/robots.txt' );
+}
+chk( 'crawlers: a physical robots.txt stops the rules, the 403 still acts', array( 'static_robots', 'static_robots', null, null ) === $st_static );
+chk( 'crawlers: a switched-off group stays off next to a physical file', array( 'off', 'static_robots', 'off', 'off' ) === $st_static_off );
+st_store( $st_on );
 
 summary();

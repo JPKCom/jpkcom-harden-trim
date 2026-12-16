@@ -26,7 +26,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_schema_entry' ) ) {
 	 *
 	 * @param string               $type    One of bool, enum, int, roles.
 	 * @param mixed                $default Default value on activation.
-	 * @param string               $group   Section: performance, head, privacy, authors, security, roles.
+	 * @param string               $group   Section: performance, head, privacy, authors, security, crawlers, roles.
 	 * @param array<string, mixed> $extra   Overrides for choices, nullable, role_scoped,
 	 *                                      core_constant, block_theme_unavailable, flags.
 	 * @return array<string, mixed> The complete entry.
@@ -53,7 +53,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_schema_entry' ) ) {
 if ( ! function_exists( function: 'jpkcom_harden_trim_schema' ) ) {
 
 	/**
-	 * Every setting, in settings-page order (performance, head, privacy, authors, security, roles).
+	 * Every setting, in settings-page order (performance, head, privacy, authors, security, crawlers, roles).
 	 *
 	 * Flags drive the badges on the settings page: `appearance` (changes how
 	 * the site looks), `editors` (changes the editing workflow), `global` (the
@@ -173,6 +173,12 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_schema' ) ) {
 			'xmlrpc'             => jpkcom_harden_trim_schema_entry( 'bool', true, 'security', $global ),
 			'comments'           => jpkcom_harden_trim_schema_entry( 'bool', false, 'security', array( 'flags' => array( 'appearance', 'editors', 'global' ) ) ),
 
+			// 4.4b Crawlers and scanners (opt-in, 1.4.0: robots.txt rules for AI crawlers, 403 by User-Agent, short 404).
+			'block_ai_training'  => jpkcom_harden_trim_schema_entry( 'bool', false, 'crawlers', $global ),
+			'block_ai_search'    => jpkcom_harden_trim_schema_entry( 'bool', false, 'crawlers', $global ),
+			'refuse_ai_agents'   => jpkcom_harden_trim_schema_entry( 'bool', false, 'crawlers', $global ),
+			'scanner_404'        => jpkcom_harden_trim_schema_entry( 'bool', false, 'crawlers', $global ),
+
 			// 4.5 Roles. Default: nobody is exempt (user decision).
 			'exempt_roles'       => jpkcom_harden_trim_schema_entry( 'roles', array(), 'roles' ),
 		);
@@ -257,7 +263,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_preset_managed_keys' ) ) {
 	 *
 	 * The excluded keys either have a break path no preset may switch on, or
 	 * hold a decision only the site owner can make (role lists, application
-	 * passwords, HSTS, feed discovery, comments). `xmlrpc` and `random_content`
+	 * passwords, HSTS, feed discovery, comments, AI crawlers). `xmlrpc` and `random_content`
 	 * are managed: they are on in every preset, so no preset can reopen XML-RPC
 	 * or the random content redirects.
 	 *
@@ -266,7 +272,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_preset_managed_keys' ) ) {
 	 * @return list<string> Keys in schema order.
 	 */
 	function jpkcom_harden_trim_preset_managed_keys(): array {
-		$never = array( 'block_library_css', 'global_styles', 'header_hsts', 'head_feed_links', 'app_passwords', 'app_password_roles', 'comments', 'exempt_roles', 'author_archives', 'author_archive_roles', 'author_slugs', 'author_slug_self_service', 'byline_placeholders' );
+		$never = array( 'block_library_css', 'global_styles', 'header_hsts', 'head_feed_links', 'app_passwords', 'app_password_roles', 'comments', 'exempt_roles', 'author_archives', 'author_archive_roles', 'author_slugs', 'author_slug_self_service', 'byline_placeholders', 'block_ai_training', 'block_ai_search', 'refuse_ai_agents', 'scanner_404' );
 
 		return array_values( array: array_diff( array_keys( array: jpkcom_harden_trim_schema() ), $never ) );
 	}

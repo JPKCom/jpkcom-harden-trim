@@ -34,12 +34,12 @@ $schema   = jpkcom_harden_trim_schema();
 $defaults = jpkcom_harden_trim_defaults();
 $presets  = jpkcom_harden_trim_presets();
 $managed  = jpkcom_harden_trim_preset_managed_keys();
-$never    = array( 'block_library_css', 'global_styles', 'header_hsts', 'head_feed_links', 'app_passwords', 'app_password_roles', 'comments', 'exempt_roles', 'author_archives', 'author_archive_roles', 'author_slugs', 'author_slug_self_service', 'byline_placeholders' );
+$never    = array( 'block_library_css', 'global_styles', 'header_hsts', 'head_feed_links', 'app_passwords', 'app_password_roles', 'comments', 'exempt_roles', 'author_archives', 'author_archive_roles', 'author_slugs', 'author_slug_self_service', 'byline_placeholders', 'block_ai_training', 'block_ai_search', 'refuse_ai_agents', 'scanner_404' );
 
 chk( 'presets are exactly harmless, recommended, strict', array( 'harmless', 'recommended', 'strict' ) === array_keys( array: $presets ) );
 chk( 'harmless preset is empty (= defaults)', array() === $presets['harmless'] );
-chk( 'managed keys exclude the thirteen never-keys', array() === array_intersect( $never, $managed ) );
-foreach ( array( 'author_archives', 'author_archive_roles', 'author_slugs', 'author_slug_self_service', 'byline_placeholders' ) as $jht_k ) {
+chk( 'managed keys exclude the seventeen never-keys', array() === array_intersect( $never, $managed ) );
+foreach ( array( 'author_archives', 'author_archive_roles', 'author_slugs', 'author_slug_self_service', 'byline_placeholders', 'block_ai_training', 'block_ai_search', 'refuse_ai_agents', 'scanner_404' ) as $jht_k ) {
 	chk( "$jht_k never preset-managed", ! in_array( $jht_k, $managed, true ) );
 }
 chk( 'managed keys = all other schema keys, in schema order', array_values( array: array_diff( array_keys( array: $schema ), $never ) ) === $managed );
