@@ -581,8 +581,8 @@ in every language, as in every JPKCom plugin's abilities.
 - `jpkcom_harden_trim_byline_applies` (bool) has the final say on whether the
   byline rewrite applies to the current request.
 - `jpkcom_harden_trim_comments_public_types` (array) changes the comment types
-  "Disable comments" treats as public: `review`, `tutor_course_rating`, `like`,
-  `repost`, `quote`, `mention`, `webmention`, `bookmark` and `favorite`.
+  "Disable comments" treats as public: `review`, `tutor_course_rating`,
+  `ld_review`, `cr_qna`, `tutor_q_and_a`, `wpdiscuz_sticky`, `like`, `repost`, `quote`, `mention`, `webmention`, `bookmark` and `favorite`.
   WordPress' own types always count as public. A query for any other type, such
   as `order_note`, runs.
 - `jpkcom_harden_trim_ai_agents` (array) changes the AI agents: token =>

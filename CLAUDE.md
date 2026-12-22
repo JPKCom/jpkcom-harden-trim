@@ -688,7 +688,10 @@ except where a bullet says otherwise; the code comments cite the 7.1.3 lines):
   hidden, internal types and the customer's order notes stay visible, identical
   in both plugins). `jpkcom_harden_trim_comments_is_internal_query()` passes a
   query that names only types that are not public. Public: core's types always,
-  `review`, `tutor_course_rating` and the ActivityPub/webmention types, filter
+  `review`, `tutor_course_rating`, `ld_review`, `cr_qna`, `tutor_q_and_a`,
+  `wpdiscuz_sticky` and the ActivityPub/webmention types (checked against the
+  source of 22 popular plugins on 2026-12-22; an unknown type counts as internal
+  and becomes visible, so a new public one belongs in here), filter
   `jpkcom_harden_trim_comments_public_types`. The comparison is in lower case and
   only `[A-Za-z0-9_-]+` qualifies, because the database collation ignores case,
   accents and trailing spaces (`Review`, `comment ` and an accented `comment`
