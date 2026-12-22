@@ -761,6 +761,9 @@ rewrite rules back to WordPress, so `/random/` works again on WordPress 7.2.
 * Changed: deleting a placeholder asks first, and screen readers hear the user or placeholder a field or button belongs to
 * Added: filter `jpkcom_harden_trim_comments_public_types`
 * Docs: posts created or saved with Quick Edit while comments are disabled stay closed afterwards, and how to reopen them
+* Fixed: every JPKCom plugin looked up the address of the update server on every page view. That normally takes milliseconds, but while the name service (DNS) of the server did not answer, each plugin delayed every page by up to ten seconds. The lookup now only happens when updates are actually requested (updater 1.5.2)
+* Fixed: after a failed request to the update server, "View details" and a clicked update of a JPKCom plugin were refused for up to an hour with a message about a failed security verification, and `wp plugin update <plugin>` answered "already updated". All three now ask the server again, and say that the update information is not available if that is the reason; `wp plugin update <plugin>` then ends with an error (exit code 1) instead of success. The checksum check of every package is unchanged
+* Added: "Check again" on the Updates screen now also asks for new versions of the JPKCom plugins. Until now a new release could take up to 30 hours to appear there
 
 ### 1.4.1
 * Fixed: on a network with WordPress in its own directory (such as `/wp`), sub-sites with their own domain or subdomain did not notice a physical `robots.txt` in the web root and reported that the crawler rules act. They now report the file, as the main site does
