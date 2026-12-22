@@ -85,8 +85,11 @@ if ( ! class_exists( class: 'WP_REST_Response' ) ) {
 	class WP_REST_Response {
 		public mixed $data;
 
-		public function __construct( mixed $data = null ) {
-			$this->data = $data;
+		public int $status;
+
+		public function __construct( mixed $data = null, int $status = 200 ) {
+			$this->data   = $data;
+			$this->status = $status;
 		}
 
 		public function get_data(): mixed {
@@ -96,6 +99,24 @@ if ( ! class_exists( class: 'WP_REST_Response' ) ) {
 		public function set_data( mixed $data ): void {
 			$this->data = $data;
 		}
+
+		public function get_status(): int {
+			return $this->status;
+		}
+
+		public function get_matched_route(): string {
+			return '';
+		}
+	}
+}
+
+if ( ! function_exists( function: 'rest_convert_error_to_response' ) ) {
+	/** Mirrors core (rest-api.php) for a single-code error. */
+	function rest_convert_error_to_response( WP_Error $error ): WP_REST_Response {
+		$code = (string) $error->get_error_codes()[0];
+		$data = $error->error_data[ $code ] ?? null;
+
+		return new WP_REST_Response( array( 'code' => $code, 'data' => $data ), is_array( $data ) && isset( $data['status'] ) ? (int) $data['status'] : 500 );
 	}
 }
 
@@ -249,18 +270,27 @@ foreach ( array( '/wp/v2/usersx', '/wp/v2/posts', '/wp/v2/posts/users', '', '/' 
 // rest_users_dispatch.
 jht_pv_setup();
 $res = jpkcom_harden_trim_filter_rest_users( null, null, new WP_REST_Request( 'GET', '/wp/v2/users/1' ) );
-chk( 'rest_users_dispatch: logged out => WP_Error', $res instanceof WP_Error );
-chk( 'rest_users_dispatch: code rest_user_cannot_view', $res instanceof WP_Error && array( 'rest_user_cannot_view' ) === $res->get_error_codes() );
-chk( 'rest_users_dispatch: status 401', $res instanceof WP_Error && array( 'status' => 401 ) === ( $res->error_data['rest_user_cannot_view'] ?? null ) );
+chk( 'rest_users_dispatch: logged out => a 401 response', $res instanceof WP_REST_Response && 401 === $res->get_status() );
+chk( 'rest_users_dispatch: code rest_user_cannot_view', $res instanceof WP_REST_Response && array( 'code' => 'rest_user_cannot_view', 'data' => array( 'status' => 401 ) ) === $res->get_data() );
 
 $res = jpkcom_harden_trim_filter_rest_users( null, null, new WP_REST_Request( 'GET', '/wp/v2/posts' ) );
 chk( 'rest_users_dispatch: other route => unchanged', null === $res );
 
 $own = new WP_Error( 'rest_rate_limited', 'Slow down.', array( 'status' => 429 ) );
-chk( 'rest_users_dispatch: earlier WP_Error kept', $own === jpkcom_harden_trim_filter_rest_users( $own, null, new WP_REST_Request( 'GET', '/wp/v2/users' ) ) );
+$res = jpkcom_harden_trim_filter_rest_users( $own, null, new WP_REST_Request( 'GET', '/wp/v2/users' ) );
+chk( 'rest_users_dispatch: earlier WP_Error kept, as a response', $res instanceof WP_REST_Response && 429 === $res->get_status() && 'rest_rate_limited' === $res->get_data()['code'] );
+chk( 'rest_users_dispatch: earlier error response kept', $res === jpkcom_harden_trim_filter_rest_users( $res, null, new WP_REST_Request( 'GET', '/wp/v2/users' ) ) );
+chk( 'rest_users_dispatch: earlier WP_Error on another route untouched', $own === jpkcom_harden_trim_filter_rest_users( $own, null, new WP_REST_Request( 'GET', '/wp/v2/posts' ) ) );
+// Core's serve_batch_request_v1() hands every sub-result to rest_post_dispatch, whose
+// rest_send_allow_header() calls get_matched_route() on it.
+$batch = array();
+foreach ( array( array( null, 'GET' ), array( null, 'POST' ), array( $own, 'POST' ) ) as $sub ) {
+	$batch[] = is_callable( array( jpkcom_harden_trim_filter_rest_users( $sub[0], null, new WP_REST_Request( $sub[1], '/wp/v2/users' ) ), 'get_matched_route' ) );
+}
+chk( 'rest_users_dispatch: every refusal survives a batch request', array( true, true, true ) === $batch );
 
 $cached = new WP_REST_Response( array( array( 'id' => 1, 'name' => 'admin' ) ) );
-chk( 'rest_users_dispatch: earlier non-error result replaced for logged out', jpkcom_harden_trim_filter_rest_users( $cached, null, new WP_REST_Request( 'GET', '/wp/v2/users' ) ) instanceof WP_Error );
+chk( 'rest_users_dispatch: earlier non-error result replaced for logged out', jpkcom_harden_trim_filter_rest_users( $cached, null, new WP_REST_Request( 'GET', '/wp/v2/users' ) )->get_data()['code'] === 'rest_user_cannot_view' );
 chk( 'rest_users_dispatch: no request object => unchanged', 'x' === jpkcom_harden_trim_filter_rest_users( 'x', null, null ) );
 
 jht_pv_setup( array(), array( 'logged_in' => true, 'roles' => array( 'subscriber' ) ) );

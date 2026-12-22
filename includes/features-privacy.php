@@ -507,26 +507,44 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_rest_users' ) ) {
 	 * authentication. An error set earlier (rate limit, another plugin) is
 	 * kept; any other short-circuit result is replaced.
 	 *
+	 * Errors are returned as a response, not as a `WP_Error`: in a batch
+	 * request (`/batch/v1`) core passes this result straight on to
+	 * `rest_post_dispatch`, where `rest_send_allow_header()` calls
+	 * `get_matched_route()` on it - a fatal error with a `WP_Error`, also with
+	 * one set by another plugin. A single request gets the same bytes either way.
+	 *
 	 * @since 1.0.0
+	 * @since 1.4.2 Returns a response instead of a WP_Error.
 	 *
 	 * @param mixed $result  Short-circuit result so far (null to continue).
 	 * @param mixed $server  REST server (unused).
 	 * @param mixed $request The request.
-	 * @return mixed The result, or a WP_Error with status 401.
+	 * @return mixed The result, or the error response (status 401).
 	 */
 	function jpkcom_harden_trim_filter_rest_users( mixed $result, mixed $server = null, mixed $request = null ): mixed {
 		if ( ! $request instanceof WP_REST_Request || ! jpkcom_harden_trim_is_users_route( $request->get_route() ) ) {
 			return $result;
 		}
 
-		if ( $result instanceof WP_Error || is_user_logged_in() ) {
+		if ( $result instanceof WP_Error ) {
+			return rest_convert_error_to_response( $result );
+		}
+
+		if ( is_user_logged_in() ) {
 			return $result;
 		}
 
-		return new WP_Error(
-			'rest_user_cannot_view',
-			__( 'Sorry, you are not allowed to view users.', 'jpkcom-harden-trim' ),
-			array( 'status' => 401 )
+		// An error response set earlier (this function's own form) is kept too.
+		if ( $result instanceof WP_REST_Response && $result->get_status() >= 400 ) {
+			return $result;
+		}
+
+		return rest_convert_error_to_response(
+			new WP_Error(
+				'rest_user_cannot_view',
+				__( 'Sorry, you are not allowed to view users.', 'jpkcom-harden-trim' ),
+				array( 'status' => 401 )
+			)
 		);
 	}
 
