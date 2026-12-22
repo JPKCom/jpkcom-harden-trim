@@ -152,6 +152,17 @@ chk( 'list runs through', null === ca_run( 'placeholder', 'list' ) );
 $ca_items = WP_CLI::of( 'items' )[0] ?? array();
 chk( 'list: default format table, fields', 'table' === ( $ca_items['format'] ?? null ) && array( 'id', 'display_name', 'slug', 'author_page', 'mapped_users' ) === ( $ca_items['fields'] ?? null ) );
 chk( 'list: one row, mapped users counted, page flag of this site', 1 === count( $ca_items['items'] ?? array() ) && 204 === $ca_items['items'][0]['id'] && 'Redaktion' === $ca_items['items'][0]['display_name'] && 'redaktion' === $ca_items['items'][0]['slug'] && 'yes' === $ca_items['items'][0]['author_page'] && 2 === $ca_items['items'][0]['mapped_users'] );
+foreach ( array( array( 'placeholder', 'list' ), array( 'slug', 'audit' ) ) as $ca_cmd ) {
+	ca_run( $ca_cmd[0], $ca_cmd[1], array(), array( 'format' => 'json' ) );
+	$ca_want = array_column( WP_CLI::of( 'items' )[0]['items'] ?? array(), 'id' );
+	try {
+		ca_run( $ca_cmd[0], $ca_cmd[1], array(), array( 'format' => 'ids' ) );
+		$ca_ids = WP_CLI::of( 'items' )[0]['items'] ?? null;
+	} catch ( UnexpectedValueException $e ) {
+		$ca_ids = $e->getMessage();
+	}
+	chk( "$ca_cmd[0] $ca_cmd[1]: --format=ids gets the bare IDs", array() !== $ca_want && $ca_want === $ca_ids );
+}
 ca_run( 'placeholder', 'list', array(), array( 'format' => 'json' ) );
 chk( 'list: --format passed on', 'json' === ( WP_CLI::of( 'items' )[0]['format'] ?? null ) );
 

@@ -273,7 +273,10 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_Placeholder_CLI' ) ) {
 				);
 			}
 
-			WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $items, array( 'id', 'display_name', 'slug', 'author_page', 'mapped_users' ) );
+			$format = (string) ( $assoc_args['format'] ?? 'table' );
+
+			// WP-CLI prints `ids` with implode(): it needs the bare IDs, not rows.
+			WP_CLI\Utils\format_items( $format, 'ids' === $format ? array_column( $items, 'id' ) : $items, array( 'id', 'display_name', 'slug', 'author_page', 'mapped_users' ) );
 		}
 
 		/**
@@ -846,8 +849,15 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_Slug_CLI' ) ) {
 		 * @return void
 		 */
 		public function audit( array $args, array $assoc_args ): void {
-			$ids   = jpkcom_harden_trim_revealing_slug_ids();
-			$items = array();
+			$ids    = jpkcom_harden_trim_revealing_slug_ids();
+			$items  = array();
+			$format = (string) ( $assoc_args['format'] ?? 'table' );
+
+			// WP-CLI prints `ids` with implode(): it needs the bare IDs, not rows.
+			if ( 'ids' === $format ) {
+				WP_CLI\Utils\format_items( $format, $ids, array( 'id' ) );
+				return;
+			}
 
 			foreach ( array_chunk( array: $ids, length: 200 ) as $chunk ) {
 				foreach ( get_users( array( 'blog_id' => 0, 'include' => $chunk, 'orderby' => 'ID' ) ) as $user ) {
@@ -859,7 +869,7 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_Slug_CLI' ) ) {
 				}
 			}
 
-			WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $items, array( 'id', 'user_login', 'user_nicename' ) );
+			WP_CLI\Utils\format_items( $format, $items, array( 'id', 'user_login', 'user_nicename' ) );
 		}
 
 		/**

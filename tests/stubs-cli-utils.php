@@ -21,6 +21,11 @@ namespace WP_CLI\Utils;
  * @return void
  */
 function format_items( string $format, array $items, string|array $fields ): void {
+	// WP-CLI's Formatter prints `ids` with implode( ' ', $items ): rows come out as "Array".
+	if ( 'ids' === $format && array() !== array_filter( $items, static fn( mixed $item ): bool => ! is_scalar( $item ) ) ) {
+		throw new \UnexpectedValueException( 'format ids needs bare IDs' );
+	}
+
 	\WP_CLI::$log[] = array(
 		'items',
 		array(
