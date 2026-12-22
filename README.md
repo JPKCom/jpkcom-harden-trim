@@ -3,7 +3,7 @@
 **Plugin Name:** JPKCom Harden & Trim  
 **Plugin URI:** https://github.com/JPKCom/jpkcom-harden-trim  
 **Description:** Secure, private & lean WordPress: hardening, privacy and performance tweaks with safe defaults.  
-**Version:** 1.4.1  
+**Version:** 1.4.2  
 **Author:** Jean Pierre Kolb <jpk@jpkc.com>  
 **Author URI:** https://www.jpkc.com  
 **Contributors:** JPKCom  
@@ -11,7 +11,7 @@
 **Requires at least:** 7.1  
 **Tested up to:** 7.2  
 **Requires PHP:** 8.3  
-**Stable tag:** 1.4.1  
+**Stable tag:** 1.4.2  
 **License:** GPL-2.0-or-later  
 **License URI:** https://www.gnu.org/licenses/gpl-2.0.html  
 **Text Domain:** jpkcom-harden-trim  
@@ -749,7 +749,7 @@ rewrite rules back to WordPress, so `/random/` works again on WordPress 7.2.
 
 ## Changelog
 
-### 1.4.2 (unreleased)
+### 1.4.2
 * Fixed: with "Disable comments" on, WooCommerce order notes were missing on the order screen, in WooCommerce's REST API, in My account and in order tracking. They were never deleted and are back after the update, as are the internal records other plugins store as comments. Public comments and product reviews stay hidden
 * Fixed: the WordPress 7.2 abilities `core/users-query` and `core/content-query` showed logged-in users without `edit_posts` the real author behind a byline placeholder. They now follow the same rules as the REST API; users who can edit posts still see the real authors
 * Fixed: with byline placeholders on, the avatar block of a comment linked the real author's website. It now links the placeholder's website, or nothing when it has none
