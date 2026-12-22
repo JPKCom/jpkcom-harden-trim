@@ -315,7 +315,7 @@ msgstr "Verborgen"
 #: includes/admin-authors.php:292
 #, php-format
 msgid "Author archive of %s"
-msgstr "Autorenarchiv von %s"
+msgstr "Autorenseite von %s"
 
 #. translators: %s: display name of the user.
 #: includes/admin-authors.php:303
