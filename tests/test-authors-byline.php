@@ -115,7 +115,7 @@ if ( ! function_exists( function: 'get_comment' ) ) {
 }
 if ( ! function_exists( function: 'get_post' ) ) {
 	function get_post( $post = null ) {
-		return $GLOBALS['jht_cur_post'] ?? null;
+		return $GLOBALS['jht_post_by_id'][ (int) ( is_object( $post ) ? 0 : $post ) ] ?? $GLOBALS['jht_cur_post'] ?? null;
 	}
 }
 if ( ! function_exists( function: 'get_post_meta' ) ) {
@@ -920,11 +920,11 @@ function jht_ab_users( array $where = array(), bool $allowed = true, bool $fails
  * core/content-query over posts 501 (author 5, mapped), 502 (author 6) and 503 (author 9, the placeholder).
  *
  * @param array<string,int> $args   `author` as the ability passes it to WP_Query.
- * @param string[]          $fields Requested row keys: id, author.id, author.name, author.slug.
+ * @param string[]          $fields Requested keys: author.id, author.name, author.slug (the post ID is always in a row).
  * @param int[]             $skip   Posts the ability leaves out of the rows.
  * @param callable|null     $render Runs while the first post is set up.
  */
-function jht_ab_content( array $args = array(), array $fields = array( 'id', 'author.id', 'author.name', 'author.slug' ), array $skip = array(), ?callable $render = null ): array {
+function jht_ab_content( array $args = array(), array $fields = array( 'author.id', 'author.name', 'author.slug' ), array $skip = array(), ?callable $render = null ): array {
 	do_action( 'wp_before_execute_ability', 'core/content-query', $args, null );
 	$query = new JhtPhQuery( $args, false );
 	do_action( 'pre_get_posts', $query );
@@ -936,7 +936,8 @@ function jht_ab_content( array $args = array(), array $fields = array( 'id', 'au
 	if ( array() !== $in ) {
 		$db = array_intersect( $db, $in );
 	}
-	$posts = apply_filters( 'the_posts', array_map( 'jht_ab_post', array_keys( $db ), $db ), $query );
+	$posts                     = array_map( 'jht_ab_post', array_keys( $db ), $db );
+	$GLOBALS['jht_post_by_id'] = array_column( $posts, null, 'ID' ) + ( $GLOBALS['jht_post_by_id'] ?? array() );
 	$items = array();
 	foreach ( $posts as $post ) {
 		if ( in_array( $post->ID, $skip, true ) ) {
@@ -955,9 +956,6 @@ function jht_ab_content( array $args = array(), array $fields = array( 'id', 'au
 				$row['author'][ $key ] = $value;
 			}
 		}
-		if ( ! in_array( 'id', $fields, true ) ) {
-			unset( $row['id'] );
-		}
 		$items[] = $row;
 	}
 	return apply_filters( 'wp_ability_execute_result', array( 'items' => $items, 'pagination' => array( 'total' => count( $posts ), 'total_pages' => 1 ) ), 'core/content-query', $args, null );
@@ -965,7 +963,7 @@ function jht_ab_content( array $args = array(), array $fields = array( 'id', 'au
 
 /** Whether a query filter of a run is still registered. */
 function jht_ab_left(): bool {
-	return false !== has_filter( 'pre_get_users' ) || false !== has_filter( 'the_posts' ) || false !== has_filter( 'pre_get_posts', 'jpkcom_harden_trim_byline_ability_content' ) || 0 === has_filter( 'the_post' );
+	return false !== has_filter( 'pre_get_users' ) || false !== has_filter( 'pre_get_posts', 'jpkcom_harden_trim_byline_ability_content' ) || 0 === has_filter( 'the_post' );
 }
 
 jht_bl_on();
@@ -995,11 +993,10 @@ chk( 'ability content: where.author with the mapped author finds nothing', array
 chk( 'ability content: where.author with the placeholder finds its mapped users\' posts', array( 501, 503 ) === array_column( jht_ab_content( array( 'author' => 9 ) )['items'], 'id' ) );
 chk( 'ability content: where.author with an unmapped author', array( 502 ) === array_column( jht_ab_content( array( 'author' => 6 ) )['items'], 'id' ) );
 chk( 'ability content: only the requested author keys are in the row', array( array( 'slug' => 'redaktion' ), array( 'slug' => 'real-six' ), array( 'slug' => 'redaktion' ) ) === array_column( jht_ab_content( array(), array( 'author.slug' ) )['items'], 'author' ) );
-chk( 'ability content: a row whose author cannot be told names nobody', array( array( 'name' => null ), array( 'name' => null ) ) === array_column( jht_ab_content( array(), array( 'author.name' ), array( 502 ) )['items'], 'author' ) );
-chk( 'ability content: with the author ID a skipped row does not matter', array( array( 6, 'Real Six' ), array( 9, 'Redaktion' ) ) === $names( jht_ab_content( array(), array( 'author.id', 'author.name' ), array( 501 ) ) ) );
-chk( 'ability content: rows without an author are left alone', array( array( 'id' => 501 ), array( 'id' => 502 ), array( 'id' => 503 ) ) === jht_ab_content( array(), array( 'id' ) )['items'] );
+chk( 'ability content: a skipped row does not matter', array( array( 6, 'Real Six' ), array( 9, 'Redaktion' ) ) === $names( jht_ab_content( array(), array( 'author.id', 'author.name' ), array( 501 ) ) ) );
+chk( 'ability content: rows without an author are left alone', array( array( 'id' => 501 ), array( 'id' => 502 ), array( 'id' => 503 ) ) === jht_ab_content( array(), array() )['items'] );
 $seen = null;
-jht_ab_content( array(), array( 'id' ), array(), static function () use ( &$seen ): void {
+jht_ab_content( array(), array(), array(), static function () use ( &$seen ): void {
 	$inner = new JhtPhQuery( array( 'author' => 5 ), false );
 	do_action( 'pre_get_posts', $inner );
 	$seen = $inner->get( 'author' );

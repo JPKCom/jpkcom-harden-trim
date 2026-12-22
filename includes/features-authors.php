@@ -1923,13 +1923,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_ability_start' ) ) 
 			return;
 		}
 
-		jpkcom_harden_trim_byline_ability_posts( array() );
-
 		if ( 'core/users-query' === $name ) {
 			add_action( 'pre_get_users', 'jpkcom_harden_trim_byline_ability_users', PHP_INT_MAX );
 		} else {
 			add_action( 'pre_get_posts', 'jpkcom_harden_trim_byline_ability_content', PHP_INT_MAX );
-			add_filter( 'the_posts', 'jpkcom_harden_trim_byline_ability_posts', PHP_INT_MAX );
 			add_action( 'the_post', 'jpkcom_harden_trim_byline_ability_stop', 0 );
 		}
 	}
@@ -1952,7 +1949,6 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_ability_stop' ) ) {
 	function jpkcom_harden_trim_byline_ability_stop(): void {
 		remove_action( 'pre_get_users', 'jpkcom_harden_trim_byline_ability_users', PHP_INT_MAX );
 		remove_action( 'pre_get_posts', 'jpkcom_harden_trim_byline_ability_content', PHP_INT_MAX );
-		remove_filter( 'the_posts', 'jpkcom_harden_trim_byline_ability_posts', PHP_INT_MAX );
 		remove_action( 'the_post', 'jpkcom_harden_trim_byline_ability_stop', 0 );
 	}
 
@@ -2009,45 +2005,12 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_ability_content' ) 
 
 }
 
-if ( ! function_exists( function: 'jpkcom_harden_trim_byline_ability_posts' ) ) {
-
-	/**
-	 * `the_posts` during `core/content-query`: remember the authors in list order.
-	 *
-	 * Needed for a request that asks for neither the post ID nor the author ID:
-	 * its rows do not say whose post they are.
-	 *
-	 * @since 1.4.2
-	 *
-	 * @param mixed $posts The posts found (returned unchanged), or null to read the list.
-	 * @return mixed
-	 */
-	function jpkcom_harden_trim_byline_ability_posts( mixed $posts = null ): mixed {
-		static $authors = array();
-
-		if ( null === $posts ) {
-			return $authors;
-		}
-
-		$authors = array();
-
-		foreach ( is_array( $posts ) ? $posts : array() as $post ) {
-			$authors[] = is_object( $post ) ? (int) ( $post->post_author ?? 0 ) : 0;
-		}
-
-		return $posts;
-	}
-
-}
-
 if ( ! function_exists( function: 'jpkcom_harden_trim_byline_ability_result' ) ) {
 
 	/**
 	 * `wp_ability_execute_result`: end the rewrite and name the placeholder in the posts.
 	 *
-	 * Only the author keys a row already has are replaced. If a row's author
-	 * cannot be told (posts the ability left out, and neither ID requested),
-	 * its name and slug become null, which the ability's schema allows.
+	 * Only the author keys a row already has are replaced.
 	 *
 	 * @since 1.4.2
 	 *
@@ -2062,48 +2025,31 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_ability_result' ) )
 
 		jpkcom_harden_trim_byline_ability_stop();
 
-		$listed = jpkcom_harden_trim_byline_ability_posts();
-
-		// A run inside the rendered content of another one must not leave its list to that one.
-		jpkcom_harden_trim_byline_ability_posts( array() );
-
 		if ( 'core/content-query' !== $name || ! is_array( $result ) || ! is_array( $result['items'] ?? null ) || ! jpkcom_harden_trim_byline_applies() || array() === jpkcom_harden_trim_byline_mapped_ids() ) {
 			return $result;
 		}
 
-		$aligned = count( $listed ) === count( $result['items'] );
-
-		foreach ( array_values( $result['items'] ) as $index => $item ) {
+		foreach ( $result['items'] as $index => $item ) {
 			if ( ! is_array( $item ) || ! is_array( $item['author'] ?? null ) ) {
 				continue;
 			}
 
-			$author = $item['author'];
-
-			if ( isset( $author['id'] ) ) {
-				$real = (int) $author['id'];
-			} elseif ( isset( $item['id'] ) ) {
-				$post = get_post( (int) $item['id'] );
-				$real = is_object( $post ) ? (int) $post->post_author : 0;
-			} else {
-				$real = $aligned ? $listed[ $index ] : 0;
-			}
-
-			$shown = jpkcom_harden_trim_byline_target( $real );
+			// A row always has the post ID, the author ID only on request.
+			$post  = get_post( (int) ( $item['id'] ?? 0 ) );
+			$shown = is_object( $post ) ? jpkcom_harden_trim_byline_target( (int) ( $post->post_author ?? 0 ) ) : 0;
 			$user  = $shown > 0 ? get_userdata( $shown ) : false;
 
-			if ( $real > 0 && ! $user instanceof WP_User ) {
+			if ( ! $user instanceof WP_User ) {
 				continue;
 			}
 
 			$values = array(
 				'id'   => $shown,
-				'name' => $user instanceof WP_User ? (string) $user->display_name : null,
-				'slug' => $user instanceof WP_User ? (string) $user->user_nicename : null,
+				'name' => (string) $user->display_name,
+				'slug' => (string) $user->user_nicename,
 			);
 
-			// Without a known author there is no ID in the row either, so `id` is never set to 0.
-			$result['items'][ $index ]['author'] = array_replace( $author, array_intersect_key( $values, $author ) );
+			$result['items'][ $index ]['author'] = array_replace( $item['author'], array_intersect_key( $values, $item['author'] ) );
 		}
 
 		return $result;
