@@ -83,6 +83,25 @@ if ( ! function_exists( function: 'get_post_types' ) ) {
 	}
 }
 
+if ( ! function_exists( function: 'absint' ) ) {
+	function absint( $value ): int {
+		return abs( (int) $value );
+	}
+}
+
+if ( ! function_exists( function: 'get_post_type' ) ) {
+	/** 70 is an order as WooCommerce's own order tables leave it in the posts table, 71 a product. */
+	function get_post_type( $post = null ): string|false {
+		return array( 70 => 'shop_order_placehold', 71 => 'product' )[ (int) $post ] ?? false;
+	}
+}
+
+if ( ! function_exists( function: 'is_post_type_viewable' ) ) {
+	function is_post_type_viewable( $post_type ): bool {
+		return 'product' === $post_type;
+	}
+}
+
 if ( ! function_exists( function: 'post_type_supports' ) ) {
 	function post_type_supports( string $post_type, string $feature ): bool {
 		return ! empty( $GLOBALS['jht_supports'][ $post_type ][ $feature ] );
@@ -655,6 +674,77 @@ if ( null !== $jht_cb ) {
 	$jht_earlier             = new WP_Comment_Query();
 	$jht_earlier->query_vars = array( 'count' => false, 'type' => 'note', 'type__in' => '' );
 	chk( 'comments: a note query keeps a value an earlier filter supplied', array( 'kept' ) === $jht_cb( array( 'kept' ), $jht_earlier ) );
+
+	/** Replaces the callback of `jpkcom_harden_trim_comments_public_types`; null removes it. */
+	$jht_types_filter = static function ( ?callable $callback ): void {
+		unset( $GLOBALS['jht_hooks']['jpkcom_harden_trim_comments_public_types'] );
+
+		if ( null !== $callback ) {
+			add_filter( 'jpkcom_harden_trim_comments_public_types', $callback );
+		}
+	};
+
+	/*
+	 * Source: comments 1.0.15, same case names. Internal records stored as comments. Up to 1.4.1 every query that was not
+	 * for notes came back empty, so a WooCommerce order showed no notes although
+	 * they were in the database (measured with WooCommerce 11.4.1).
+	 */
+	chk( 'comments: an order note query runs', $jht_passes( array( 'type' => 'order_note' ) ) === null );
+	chk( 'comments: an order note query for one order runs', $jht_passes( array( 'type' => 'order_note', 'post_id' => 70 ) ) === null );
+	chk( 'comments: an order note count query runs', $jht_passes( array( 'type' => 'order_note', 'count' => true ) ) === null );
+	chk( 'comments: a query for two internal types runs', $jht_passes( array( 'type__in' => array( 'order_note', 'action_log' ) ) ) === null );
+	chk( 'comments: an order note + note query runs', $jht_passes( array( 'type' => 'note', 'type__in' => array( 'order_note' ) ) ) === null );
+
+	foreach (
+		array(
+			'type review'                           => array( 'type' => 'review' ),
+			'type Review (the database ignores case)' => array( 'type' => 'Review' ),
+			'type Comment'                          => array( 'type' => 'Comment' ),
+			'type "comment " (trailing space)'      => array( 'type' => 'comment ' ),
+			'type with an accent'                   => array( 'type' => "c\u{f3}mment" ),
+			'type comments'                         => array( 'type' => 'comments' ),
+			'type pingback'                         => array( 'type' => 'pingback' ),
+			'type trackback'                        => array( 'type' => 'trackback' ),
+			'type like (ActivityPub)'               => array( 'type' => 'like' ),
+			'type__in [order_note, comment]'        => array( 'type__in' => array( 'order_note', 'comment' ) ),
+			'type order_note + type__in [review]'   => array( 'type' => 'order_note', 'type__in' => array( 'review' ) ),
+			'type__in [order_note, all]'            => array( 'type__in' => array( 'order_note', 'all' ) ),
+			'type "order_note,comment" (string)'    => array( 'type' => 'order_note,comment' ),
+			'a type that is not a string'           => array( 'type' => array( 'order_note', 0 ) ),
+			'a public type on an order'             => array( 'type' => 'comment', 'post_id' => 70 ),
+			'a mix on an order'                     => array( 'type__in' => array( 'order_note', 'comment' ), 'post_id' => 70 ),
+			'no type, post of a public type'        => array( 'post_id' => 71 ),
+			'no type, unknown post'                 => array( 'post_id' => 999 ),
+			'no type, order only in post__in'       => array( 'post__in' => array( 70 ) ),
+		) as $jht_label => $jht_vars
+	) {
+		chk( sprintf( 'comments: stays short-circuited: %s', $jht_label ), $jht_passes( $jht_vars ) === array() );
+	}
+
+	/*
+	 * WC_Order::get_customer_order_notes() asks with an empty type and the order's
+	 * ID. The query runs, but without the public types, so a plain comment on the
+	 * order is not returned.
+	 */
+	foreach ( array( 'no type' => array(), 'type all' => array( 'type' => 'all' ), 'no type, counting' => array( 'count' => true ) ) as $jht_label => $jht_vars ) {
+		$jht_order             = new WP_Comment_Query();
+		$jht_order->query_vars = $jht_vars + array( 'count' => false, 'type' => '', 'type__in' => '', 'type__not_in' => array( 'spamlog' ), 'post_id' => '70' );
+		chk( sprintf( 'comments: an order query runs: %s', $jht_label ), $jht_cb( null, $jht_order ) === null );
+		chk(
+			sprintf( 'comments: an order query leaves public types out: %s', $jht_label ),
+			array_diff( array( 'spamlog', 'comment', 'pingback', 'trackback', 'review' ), (array) $jht_order->query_vars['type__not_in'] ) === array()
+				&& ! in_array( 'order_note', (array) $jht_order->query_vars['type__not_in'], true )
+		);
+	}
+
+	$jht_types_filter( static fn ( array $types ): array => array_merge( $types, array( 'Ticket_Reply' ) ) );
+	chk( 'comments: the filter adds a public type', $jht_passes( array( 'type' => 'ticket_reply' ) ) === array() );
+	$jht_types_filter( static fn (): array => array() );
+	chk( 'comments: the filter can release review', $jht_passes( array( 'type' => 'review' ) ) === null );
+	chk( 'comments: the filter cannot release comment', $jht_passes( array( 'type' => 'comment' ) ) === array() );
+	$jht_types_filter( static fn (): string => 'broken' );
+	chk( 'comments: a filter value that is no list keeps the default', $jht_passes( array( 'type' => 'review' ) ) === array() );
+	$jht_types_filter( null );
 }
 
 // Source: comments "get_comments_number is filtered at PHP_INT_MAX", "get_comments_number reports 0".
