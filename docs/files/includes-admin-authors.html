@@ -528,7 +528,7 @@ Placeholders are never rows. Nothing is printed while the section is paused.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/admin-authors.php"><a href="files/includes-admin-authors.html"><abbr title="includes/admin-authors.php">admin-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">364</span>
+    <span class="phpdocumentor-element-found-in__line">367</span>
 
     </aside>
 
@@ -574,7 +574,7 @@ rejected and counted; nothing is written under the kill switch
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/admin-authors.php"><a href="files/includes-admin-authors.html"><abbr title="includes/admin-authors.php">admin-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">432</span>
+    <span class="phpdocumentor-element-found-in__line">435</span>
 
     </aside>
 
@@ -622,7 +622,7 @@ on a single site.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/admin-authors.php"><a href="files/includes-admin-authors.html"><abbr title="includes/admin-authors.php">admin-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">451</span>
+    <span class="phpdocumentor-element-found-in__line">454</span>
 
     </aside>
 
@@ -666,7 +666,7 @@ is closed by then), with the count first and a confirm.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/admin-authors.php"><a href="files/includes-admin-authors.html"><abbr title="includes/admin-authors.php">admin-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">491</span>
+    <span class="phpdocumentor-element-found-in__line">502</span>
 
     </aside>
 
@@ -681,7 +681,10 @@ is closed by then), with the count first and a confirm.</p>
 <code class="prettyprint">authors_paused</code>, a mode other than <code class="prettyprint">protected</code> redirects <code class="prettyprint">slugs_off</code>,
 both without writing. Otherwise every revealing, non-placeholder user
 gets a random slug through wp_update_user(); the notice carries the
-count of changed users and the IDs that could not be changed.</p>
+count of changed users and the IDs that could not be changed. The run
+stops after 20 seconds, or half of PHP's time limit if that is less, so
+that it ends before the server cuts it off; the notice then says how many
+users are left.</p>
 </section>
 
     
@@ -712,7 +715,7 @@ count of changed users and the IDs that could not be changed.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/admin-authors.php"><a href="files/includes-admin-authors.html"><abbr title="includes/admin-authors.php">admin-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">536</span>
+    <span class="phpdocumentor-element-found-in__line">548</span>
 
     </aside>
 
@@ -771,7 +774,7 @@ multisite only gets the per-site page flag of each row.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/admin-authors.php"><a href="files/includes-admin-authors.html"><abbr title="includes/admin-authors.php">admin-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">668</span>
+    <span class="phpdocumentor-element-found-in__line">684</span>
 
     </aside>
 
@@ -821,7 +824,7 @@ of the rule that failed (the reader is an administrator).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/admin-authors.php"><a href="files/includes-admin-authors.html"><abbr title="includes/admin-authors.php">admin-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">737</span>
+    <span class="phpdocumentor-element-found-in__line">753</span>
 
     </aside>
 

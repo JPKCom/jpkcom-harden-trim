@@ -243,6 +243,13 @@ with every switch off reads neither the main site nor the ActivityPub cache.</p>
 <dd>`render_block_core/post-author`, `…/post-author-name`, `…/avatar`: unwrap the author link.</dd>
 
             <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_byline_comment_avatar_link">jpkcom_harden_trim_byline_comment_avatar_link()</a>
+    <span>
+                                &nbsp;: string    </span>
+</dt>
+<dd>The avatar block of a comment: a mapped commenter links the placeholder&#039;s website.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
     <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_tag_attribute">jpkcom_harden_trim_tag_attribute()</a>
     <span>
                                 &nbsp;: string|null    </span>
@@ -269,6 +276,13 @@ with every switch off reads neither the main site nor the ActivityPub cache.</p>
                                 &nbsp;: bool    </span>
 </dt>
 <dd>Whether a slug equals or contains a login (not yet a stored user).</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_can_edit_slug">jpkcom_harden_trim_can_edit_slug()</a>
+    <span>
+                                &nbsp;: bool    </span>
+</dt>
+<dd>Whether the current user may change this user&#039;s author URL.</dd>
 
             <dt class="phpdocumentor-table-of-contents__entry -function -">
     <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_enforce_slug_on_save">jpkcom_harden_trim_enforce_slug_on_save()</a>
@@ -458,6 +472,41 @@ with every switch off reads neither the main site nor the ActivityPub cache.</p>
                                 &nbsp;: mixed    </span>
 </dt>
 <dd>`rest_user_query`: mapped real users are not listed over REST.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_start">jpkcom_harden_trim_byline_ability_start()</a>
+    <span>
+                                &nbsp;: void    </span>
+</dt>
+<dd>`wp_before_execute_ability`: rewrite the two core abilities that name authors.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_stop">jpkcom_harden_trim_byline_ability_stop()</a>
+    <span>
+                                &nbsp;: void    </span>
+</dt>
+<dd>Remove the query filters of an ability run.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_users">jpkcom_harden_trim_byline_ability_users()</a>
+    <span>
+                                &nbsp;: void    </span>
+</dt>
+<dd>`pre_get_users` during `core/users-query`: mapped real users are not found.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_content">jpkcom_harden_trim_byline_ability_content()</a>
+    <span>
+                                &nbsp;: void    </span>
+</dt>
+<dd>`pre_get_posts` during `core/content-query`: the author filter works on the author shown.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_result">jpkcom_harden_trim_byline_ability_result()</a>
+    <span>
+                                &nbsp;: mixed    </span>
+</dt>
+<dd>`wp_ability_execute_result`: end the rewrite and name the placeholder in the posts.</dd>
 
             <dt class="phpdocumentor-table-of-contents__entry -function -">
     <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_placeholder_archive_query">jpkcom_harden_trim_placeholder_archive_query()</a>
@@ -1186,7 +1235,7 @@ and <code class="prettyprint">core/post-author-name</code>: the post's author, e
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">522</span>
+    <span class="phpdocumentor-element-found-in__line">524</span>
 
     </aside>
 
@@ -1201,7 +1250,9 @@ and <code class="prettyprint">core/post-author-name</code>: the post's author, e
 (esc_url'd, so no <code class="prettyprint">&gt;</code> inside an attribute). Only an anchor whose <code class="prettyprint">href</code>
 is that exact URL is removed; its content stays, and so does any other
 link (a bio's, say). WP_HTML_Tag_Processor cannot unwrap an element, so
-the known block markup is matched literally instead.</p>
+the known block markup is matched literally instead. A comment's avatar
+links the commenter's website instead, see
+jpkcom_harden_trim_byline_comment_avatar_link().</p>
 </section>
 
         <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
@@ -1254,6 +1305,77 @@ the known block markup is matched literally instead.</p>
     
 </article>
                     <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_byline_comment_avatar_link">
+        jpkcom_harden_trim_byline_comment_avatar_link()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_byline_comment_avatar_link" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">586</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">The avatar block of a comment: a mapped commenter links the placeholder&#039;s website.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_byline_comment_avatar_link</span><span>(</span><span class="phpdocumentor-signature__argument"><span class="phpdocumentor-signature__argument__type">string&nbsp;</span><span class="phpdocumentor-signature__argument__name">$content</span></span><span class="phpdocumentor-signature__argument"><span>, </span><span class="phpdocumentor-signature__argument__type">int&nbsp;</span><span class="phpdocumentor-signature__argument__name">$comment_id</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">string</span></code>
+
+        <section class="phpdocumentor-description"><p>Core reads the stored <code class="prettyprint">comment_author_url</code> property here
+(wp-includes/blocks/avatar.php), so <code class="prettyprint">get_comment_author_url</code> and its
+rewrite (jpkcom_harden_trim_byline_comment_author_url()) do not run. The
+link gets the same URL as the commenter's name, or goes when the
+placeholder has none.</p>
+</section>
+
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$content</span>
+                : <span class="phpdocumentor-argument-list__argument__type">string</span>
+                            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>Rendered block.</p>
+</section>
+
+            </dd>
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$comment_id</span>
+                : <span class="phpdocumentor-argument-list__argument__type">int</span>
+                            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>Comment ID.</p>
+</section>
+
+            </dd>
+            </dl>
+
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_byline_comment_avatar_link_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_byline_comment_avatar_link_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.4.2</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+            <section>
+        <h5 class="phpdocumentor-return-value__heading">Return values</h5>
+        <span class="phpdocumentor-signature__response_type">string</span>
+            </section>
+
+</article>
+                    <article class="phpdocumentor-element -function - ">
     <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_tag_attribute">
         jpkcom_harden_trim_tag_attribute()
         <a href="namespaces/default.html#function_jpkcom_harden_trim_tag_attribute" class="headerlink"><i class="fas fa-link"></i></a>
@@ -1262,7 +1384,7 @@ the known block markup is matched literally instead.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">577</span>
+    <span class="phpdocumentor-element-found-in__line">631</span>
 
     </aside>
 
@@ -1330,7 +1452,7 @@ not mistake <code class="prettyprint">data-href</code> for <code class="prettypr
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">609</span>
+    <span class="phpdocumentor-element-found-in__line">663</span>
 
     </aside>
 
@@ -1394,7 +1516,7 @@ would list everybody.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">643</span>
+    <span class="phpdocumentor-element-found-in__line">697</span>
 
     </aside>
 
@@ -1464,7 +1586,7 @@ would list everybody. Idempotent, so two callbacks may apply the same IDs.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">682</span>
+    <span class="phpdocumentor-element-found-in__line">736</span>
 
     </aside>
 
@@ -1524,6 +1646,69 @@ does not exist yet (a new user).</p>
 
 </article>
                     <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_can_edit_slug">
+        jpkcom_harden_trim_can_edit_slug()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_can_edit_slug" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">762</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">Whether the current user may change this user&#039;s author URL.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_can_edit_slug</span><span>(</span><span class="phpdocumentor-signature__argument"><span class="phpdocumentor-signature__argument__type"><abbr title="\WP_User">WP_User</abbr>&nbsp;</span><span class="phpdocumentor-signature__argument__name">$user</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">bool</span></code>
+
+        <section class="phpdocumentor-description"><p>The same authority rule as the REST guard
+(jpkcom_harden_trim_rest_slug_guard()). Multisite: super admins only
+(the slug is network-wide, self-service is not offered). Single site:
+the own slug needs self-service or <code class="prettyprint">manage_options</code>, another user's slug
+needs <code class="prettyprint">manage_options</code>; both need <code class="prettyprint">edit_user</code> on the target.</p>
+<p>Loaded on every request (since 1.4.2): the save backstop needs it over XML-RPC.</p>
+</section>
+
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$user</span>
+                : <span class="phpdocumentor-argument-list__argument__type"><abbr title="\WP_User">WP_User</abbr></span>
+                            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>The profile's user.</p>
+</section>
+
+            </dd>
+            </dl>
+
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_can_edit_slug_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_can_edit_slug_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.3.0</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+            <section>
+        <h5 class="phpdocumentor-return-value__heading">Return values</h5>
+        <span class="phpdocumentor-signature__response_type">bool</span>
+            </section>
+
+</article>
+                    <article class="phpdocumentor-element -function - ">
     <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_enforce_slug_on_save">
         jpkcom_harden_trim_enforce_slug_on_save()
         <a href="namespaces/default.html#function_jpkcom_harden_trim_enforce_slug_on_save" class="headerlink"><i class="fas fa-link"></i></a>
@@ -1532,7 +1717,7 @@ does not exist yet (a new user).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">711</span>
+    <span class="phpdocumentor-element-found-in__line">808</span>
 
     </aside>
 
@@ -1546,7 +1731,8 @@ does not exist yet (a new user).</p>
         <section class="phpdocumentor-description"><p>Validates the raw <code class="prettyprint">$userdata['user_nicename']</code> (<code class="prettyprint">$data</code> already carries
 core's <code class="prettyprint">-2</code> suffix). A save that does not change the slug is never
 touched. On an update a rule break (or core deriving the login because
-no slug was sent) puts the stored slug back. A new user keeps an
+no slug was sent) puts the stored slug back, and so does an XML-RPC
+profile edit by a user who may not change the slug (since 1.4.2). A new user keeps an
 explicit slug that passes the rules and otherwise gets a random one, or
 core's value when none could be drawn. Placeholders are skipped (their
 own path). Never returns empty data.</p>
@@ -1627,7 +1813,7 @@ own path). Never returns empty data.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">791</span>
+    <span class="phpdocumentor-element-found-in__line">897</span>
 
     </aside>
 
@@ -1713,7 +1899,7 @@ including an earlier WP_Error, is returned unchanged.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">908</span>
+    <span class="phpdocumentor-element-found-in__line">1014</span>
 
     </aside>
 
@@ -1788,7 +1974,7 @@ and the database anyway): under <code class="prettyprint">WP_CLI</code> the colu
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">949</span>
+    <span class="phpdocumentor-element-found-in__line">1055</span>
 
     </aside>
 
@@ -1836,7 +2022,7 @@ get_usernumposts (user.php:645), wp_list_authors_args (:502).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">988</span>
+    <span class="phpdocumentor-element-found-in__line">1097</span>
 
     </aside>
 
@@ -1876,7 +2062,7 @@ get_usernumposts (user.php:645), wp_list_authors_args (:502).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1016</span>
+    <span class="phpdocumentor-element-found-in__line">1125</span>
 
     </aside>
 
@@ -1927,7 +2113,7 @@ read. The filter has the final say.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1051</span>
+    <span class="phpdocumentor-element-found-in__line">1160</span>
 
     </aside>
 
@@ -1983,7 +2169,7 @@ read. The filter has the final say.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1069</span>
+    <span class="phpdocumentor-element-found-in__line">1178</span>
 
     </aside>
 
@@ -2039,7 +2225,7 @@ read. The filter has the final say.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1087</span>
+    <span class="phpdocumentor-element-found-in__line">1196</span>
 
     </aside>
 
@@ -2095,7 +2281,7 @@ read. The filter has the final say.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1130</span>
+    <span class="phpdocumentor-element-found-in__line">1239</span>
 
     </aside>
 
@@ -2149,7 +2335,7 @@ read. The filter has the final say.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1159</span>
+    <span class="phpdocumentor-element-found-in__line">1268</span>
 
     </aside>
 
@@ -2221,7 +2407,7 @@ read. The filter has the final say.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1197</span>
+    <span class="phpdocumentor-element-found-in__line">1306</span>
 
     </aside>
 
@@ -2277,7 +2463,7 @@ view then maps through the queried post's author.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1229</span>
+    <span class="phpdocumentor-element-found-in__line">1338</span>
 
     </aside>
 
@@ -2347,7 +2533,7 @@ view then maps through the queried post's author.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1269</span>
+    <span class="phpdocumentor-element-found-in__line">1378</span>
 
     </aside>
 
@@ -2411,7 +2597,7 @@ pretty form goes through get_author_posts_url() and is mapped already.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1296</span>
+    <span class="phpdocumentor-element-found-in__line">1405</span>
 
     </aside>
 
@@ -2484,7 +2670,7 @@ pretty form goes through get_author_posts_url() and is mapped already.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1322</span>
+    <span class="phpdocumentor-element-found-in__line">1431</span>
 
     </aside>
 
@@ -2548,7 +2734,7 @@ mapped user is replaced (it is the real person's). Below <code class="prettyprin
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1376</span>
+    <span class="phpdocumentor-element-found-in__line">1485</span>
 
     </aside>
 
@@ -2611,7 +2797,7 @@ mapped user is replaced (it is the real person's). Below <code class="prettyprin
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1407</span>
+    <span class="phpdocumentor-element-found-in__line">1516</span>
 
     </aside>
 
@@ -2670,7 +2856,7 @@ mapped user is replaced (it is the real person's). Below <code class="prettyprin
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1428</span>
+    <span class="phpdocumentor-element-found-in__line">1537</span>
 
     </aside>
 
@@ -2743,7 +2929,7 @@ mapped user is replaced (it is the real person's). Below <code class="prettyprin
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1473</span>
+    <span class="phpdocumentor-element-found-in__line">1582</span>
 
     </aside>
 
@@ -2808,7 +2994,7 @@ mapped users in both (class-wp-rest-posts-controller.php:444).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1541</span>
+    <span class="phpdocumentor-element-found-in__line">1650</span>
 
     </aside>
 
@@ -2892,7 +3078,7 @@ author. wp_list_authors() does not use this filter: it counts by SQL.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1591</span>
+    <span class="phpdocumentor-element-found-in__line">1700</span>
 
     </aside>
 
@@ -2948,7 +3134,7 @@ the mapped users' display names on this site.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1624</span>
+    <span class="phpdocumentor-element-found-in__line">1733</span>
 
     </aside>
 
@@ -3034,7 +3220,7 @@ the mapped users' display names on this site.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1663</span>
+    <span class="phpdocumentor-element-found-in__line">1772</span>
 
     </aside>
 
@@ -3111,7 +3297,7 @@ stays (a documented leak).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1695</span>
+    <span class="phpdocumentor-element-found-in__line">1804</span>
 
     </aside>
 
@@ -3174,7 +3360,7 @@ stays (a documented leak).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1721</span>
+    <span class="phpdocumentor-element-found-in__line">1830</span>
 
     </aside>
 
@@ -3246,7 +3432,7 @@ stays (a documented leak).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1777</span>
+    <span class="phpdocumentor-element-found-in__line">1886</span>
 
     </aside>
 
@@ -3301,6 +3487,284 @@ stays (a documented leak).</p>
     
 </article>
                     <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_byline_ability_start">
+        jpkcom_harden_trim_byline_ability_start()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_start" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">1916</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">`wp_before_execute_ability`: rewrite the two core abilities that name authors.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_byline_ability_start</span><span>(</span><span class="phpdocumentor-signature__argument"><span>[</span><span class="phpdocumentor-signature__argument__type">mixed&nbsp;</span><span class="phpdocumentor-signature__argument__name">$name</span><span> = </span><span class="phpdocumentor-signature__argument__default-value">''</span><span> ]</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">void</span></code>
+
+        <section class="phpdocumentor-description"><p><code class="prettyprint">core/users-query</code> and <code class="prettyprint">core/content-query</code> (WordPress 7.2) run
+WP_User_Query and WP_Query directly, so none of the <code class="prettyprint">wp/v2</code> filters above
+fires. The query filters added here live for the one run only: core
+fires this action after the input and permission checks, so an early
+exit adds nothing, and it applies <code class="prettyprint">wp_ability_execute_result</code>
+(jpkcom_harden_trim_byline_ability_result(), which removes them) after
+the callback in every case, also when it failed.</p>
+</section>
+
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$name</span>
+                : <span class="phpdocumentor-argument-list__argument__type">mixed</span>
+                 = <span class="phpdocumentor-argument-list__argument__default-value">''</span>            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>Ability name.</p>
+</section>
+
+            </dd>
+            </dl>
+
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_byline_ability_start_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_start_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.4.2</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+    
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_byline_ability_stop">
+        jpkcom_harden_trim_byline_ability_stop()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_stop" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">1949</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">Remove the query filters of an ability run.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_byline_ability_stop</span><span>(</span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">void</span></code>
+
+        <section class="phpdocumentor-description"><p>Also a <code class="prettyprint">the_post</code> callback: <code class="prettyprint">core/content-query</code> sets a post up only
+after its own queries are done, and queries inside the rendered content
+are none of this rewrite's business.</p>
+</section>
+
+    
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_byline_ability_stop_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_stop_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.4.2</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+    
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_byline_ability_users">
+        jpkcom_harden_trim_byline_ability_users()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_users" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">1970</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">`pre_get_users` during `core/users-query`: mapped real users are not found.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_byline_ability_users</span><span>(</span><span class="phpdocumentor-signature__argument"><span>[</span><span class="phpdocumentor-signature__argument__type">mixed&nbsp;</span><span class="phpdocumentor-signature__argument__name">$query</span><span> = </span><span class="phpdocumentor-signature__argument__default-value">null</span><span> ]</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">void</span></code>
+
+        <section class="phpdocumentor-description"><p>Same include/exclude rule as over <code class="prettyprint">wp/v2/users</code>; it also covers
+<code class="prettyprint">where.ids</code> (<code class="prettyprint">include</code>), <code class="prettyprint">where.slugs</code> and the totals.</p>
+</section>
+
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$query</span>
+                : <span class="phpdocumentor-argument-list__argument__type">mixed</span>
+                 = <span class="phpdocumentor-argument-list__argument__default-value">null</span>            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>The WP_User_Query.</p>
+</section>
+
+            </dd>
+            </dl>
+
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_byline_ability_users_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_users_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.4.2</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+    
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_byline_ability_content">
+        jpkcom_harden_trim_byline_ability_content()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_content" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">1992</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">`pre_get_posts` during `core/content-query`: the author filter works on the author shown.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_byline_ability_content</span><span>(</span><span class="phpdocumentor-signature__argument"><span>[</span><span class="phpdocumentor-signature__argument__type">mixed&nbsp;</span><span class="phpdocumentor-signature__argument__name">$query</span><span> = </span><span class="phpdocumentor-signature__argument__default-value">null</span><span> ]</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">void</span></code>
+
+        <section class="phpdocumentor-description"><p>The ability turns <code class="prettyprint">where.author</code> (id or slug) into the <code class="prettyprint">author</code> query
+var. As in jpkcom_harden_trim_byline_rest_query(), a mapped real ID finds
+nothing and a placeholder finds the posts of its mapped users.</p>
+</section>
+
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$query</span>
+                : <span class="phpdocumentor-argument-list__argument__type">mixed</span>
+                 = <span class="phpdocumentor-argument-list__argument__default-value">null</span>            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>The WP_Query.</p>
+</section>
+
+            </dd>
+            </dl>
+
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_byline_ability_content_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_content_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.4.2</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+    
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_byline_ability_result">
+        jpkcom_harden_trim_byline_ability_result()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_result" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">2021</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">`wp_ability_execute_result`: end the rewrite and name the placeholder in the posts.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_byline_ability_result</span><span>(</span><span class="phpdocumentor-signature__argument"><span class="phpdocumentor-signature__argument__type">mixed&nbsp;</span><span class="phpdocumentor-signature__argument__name">$result</span></span><span class="phpdocumentor-signature__argument"><span>[</span><span>, </span><span class="phpdocumentor-signature__argument__type">mixed&nbsp;</span><span class="phpdocumentor-signature__argument__name">$name</span><span> = </span><span class="phpdocumentor-signature__argument__default-value">''</span><span> ]</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">mixed</span></code>
+
+        <section class="phpdocumentor-description"><p>Only the author keys a row already has are replaced.</p>
+</section>
+
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$result</span>
+                : <span class="phpdocumentor-argument-list__argument__type">mixed</span>
+                            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>The ability's result, possibly a WP_Error.</p>
+</section>
+
+            </dd>
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$name</span>
+                : <span class="phpdocumentor-argument-list__argument__type">mixed</span>
+                 = <span class="phpdocumentor-argument-list__argument__default-value">''</span>            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>Ability name.</p>
+</section>
+
+            </dd>
+            </dl>
+
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_byline_ability_result_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_result_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.4.2</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+    
+</article>
+                    <article class="phpdocumentor-element -function - ">
     <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_placeholder_archive_query">
         jpkcom_harden_trim_placeholder_archive_query()
         <a href="namespaces/default.html#function_jpkcom_harden_trim_placeholder_archive_query" class="headerlink"><i class="fas fa-link"></i></a>
@@ -3309,7 +3773,7 @@ stays (a documented leak).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1819</span>
+    <span class="phpdocumentor-element-found-in__line">2090</span>
 
     </aside>
 
@@ -3379,7 +3843,7 @@ placeholder is a member of the site (class-wp.php:1045).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1947</span>
+    <span class="phpdocumentor-element-found-in__line">2218</span>
 
     </aside>
 
@@ -3449,7 +3913,7 @@ does not apply, no placeholder has an author page or nobody is mapped.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-authors.php"><a href="files/includes-features-authors.html"><abbr title="includes/features-authors.php">features-authors.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">2011</span>
+    <span class="phpdocumentor-element-found-in__line">2282</span>
 
     </aside>
 
@@ -3512,11 +3976,17 @@ loaded here, because it extends a core class that must exist first.</p>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_author_ids">jpkcom_harden_trim_author_ids()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_author_public_for">jpkcom_harden_trim_author_public_for()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_block_author_id">jpkcom_harden_trim_block_author_id()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_content">jpkcom_harden_trim_byline_ability_content()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_result">jpkcom_harden_trim_byline_ability_result()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_start">jpkcom_harden_trim_byline_ability_start()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_stop">jpkcom_harden_trim_byline_ability_stop()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_ability_users">jpkcom_harden_trim_byline_ability_users()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_applies">jpkcom_harden_trim_byline_applies()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_author_field">jpkcom_harden_trim_byline_author_field()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_author_link">jpkcom_harden_trim_byline_author_link()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_avatar">jpkcom_harden_trim_byline_avatar()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_comment_author_url">jpkcom_harden_trim_byline_comment_author_url()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_comment_avatar_link">jpkcom_harden_trim_byline_comment_avatar_link()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_comment_class">jpkcom_harden_trim_byline_comment_class()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_edit_context">jpkcom_harden_trim_byline_edit_context()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_feed_link">jpkcom_harden_trim_byline_feed_link()</a></li>
@@ -3535,6 +4005,7 @@ loaded here, because it extends a core class that must exist first.</p>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_the_post">jpkcom_harden_trim_byline_the_post()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_usernumposts">jpkcom_harden_trim_byline_usernumposts()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_byline_visible_id">jpkcom_harden_trim_byline_visible_id()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_can_edit_slug">jpkcom_harden_trim_can_edit_slug()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_enforce_slug_on_save">jpkcom_harden_trim_enforce_slug_on_save()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_filter_author_block_link">jpkcom_harden_trim_filter_author_block_link()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_filter_author_posts_link">jpkcom_harden_trim_filter_author_posts_link()</a></li>

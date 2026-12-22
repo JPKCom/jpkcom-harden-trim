@@ -3,7 +3,7 @@
 **Plugin Name:** JPKCom Harden & Trim  
 **Plugin URI:** https://github.com/JPKCom/jpkcom-harden-trim  
 **Description:** Secure, private & lean WordPress: hardening, privacy and performance tweaks with safe defaults.  
-**Version:** 1.4.1  
+**Version:** 1.4.2  
 **Author:** Jean Pierre Kolb <jpk@jpkc.com>  
 **Author URI:** https://www.jpkc.com  
 **Contributors:** JPKCom  
@@ -11,7 +11,7 @@
 **Requires at least:** 7.1  
 **Tested up to:** 7.2  
 **Requires PHP:** 8.3  
-**Stable tag:** 1.4.1  
+**Stable tag:** 1.4.2  
 **License:** GPL-2.0-or-later  
 **License URI:** https://www.gnu.org/licenses/gpl-2.0.html  
 **Text Domain:** jpkcom-harden-trim  
@@ -189,10 +189,15 @@ The profile screen gets an **Author URL** field (keep, new random URL, build
 from first and last name, custom) for users who may change it, and warns when
 the display name or nickname still equals the login. The settings page shows
 how many users have a slug that reveals the login and offers one confirmed
-bulk action that gives each of them a random one. Both write through
-`wp_update_user()`. The profile field is saved when the profile form posts,
+bulk action that gives each of them a random one. The bulk action stops after
+about 20 seconds and says how many users are left; run it again to continue. On
+a site with many users `wp harden-trim slug protect-all` does it in one go. Both
+write through `wp_update_user()`. The profile field is saved when the profile form posts,
 before WordPress validates the rest of the form; if WordPress then reports a
 different profile error, the new slug stays saved.
+
+XML-RPC: while you allow XML-RPC, a profile edit over it (`wp.editProfile`)
+keeps the author URL of a user who may not change it, and saves the rest.
 
 REST user search: callers without `list_users` can search `user_login` by
 substring in core. With protected slugs that column is replaced by the user ID
@@ -237,7 +242,8 @@ the public site, a user you map to a placeholder in the user table appears as
 that placeholder: in the loop and feeds, the author template tags and blocks,
 author links and feed links, avatars, oEmbed, `wp_list_authors()`, comment
 classes, the REST API (post `author` and its link, comment `author`, link,
-`author_url` and avatars, the users list and `?author=` queries) and in the
+`author_url` and avatars, the users list and `?author=` queries), the WordPress
+7.2 abilities `core/users-query` and `core/content-query` (see below) and in the
 output of Rank Math, Yoast SEO and The SEO Framework (JSON-LD, `<meta
 name="author">`, Open Graph and Twitter author tags, Slack data, replacement
 variables). The mapping is one placeholder per real user. A placeholder with an
@@ -251,6 +257,14 @@ and `admin-ajax.php` requests unless the current user can `edit_posts`, so
 editors see the real authors in the block editor (the `edit` context is never
 rewritten); never wp-admin screens, WP-CLI or cron. The filter
 `jpkcom_harden_trim_byline_applies` has the final say.
+
+The same rule holds for the two abilities, which WordPress 7.2 offers to every
+logged-in user and to MCP clients: without `edit_posts`, `core/users-query` does
+not find a mapped user (not by ID or slug either, and the totals do not count
+them), and `core/content-query` names the placeholder as author. Filtering posts
+by the real author finds nothing, filtering by the placeholder finds the posts of
+everyone mapped to it. Like the REST users list, `core/users-query` does not list
+a placeholder, because no post is stored under it.
 
 **Placeholder accounts can never log in, by any path, at any time.** The login
 lock is registered when the plugin file loads, decides by a marker on the
@@ -292,8 +306,8 @@ the database holds, so some leaks remain:
   authors.
 - The stored comment author name of a mapped user stays as it was written, also
   in the REST `author_name` of comments. Everything else of the comment
-  (author ID, the author's website link on the front end and in REST, avatars,
-  CSS classes) is rewritten. So where a comment list, the Latest Comments block
+  (author ID, the author's website link on the front end and in REST, avatars
+  and the link of the avatar block, CSS classes) is rewritten. So where a comment list, the Latest Comments block
   or the REST comments show that stored name next to the placeholder's link and
   avatar, the mapping is visible for every mapped user who comments. Accepted:
   the name is what the commenter wrote.
@@ -336,7 +350,7 @@ the database holds, so some leaks remain:
 | Application passwords | `unchanged` (`unchanged`, `disabled`, `roles`) | `JPKCOM_HARDEN_TRIM_APP_PASSWORDS` | `disabled` turns them off; `roles` limits them to the roles below. MCP and Abilities clients, the mobile app and other integrations stop working without them. |
 | Application password roles | none | `JPKCOM_HARDEN_TRIM_APP_PASSWORD_ROLES` | Roles that may use application passwords when the setting above is `roles`. With no role selected nobody can use them, administrators included; the settings page warns about it. On multisite a super admin counts as `administrator` on every site. |
 | Disable XML-RPC | **on** | `JPKCOM_HARDEN_TRIM_XMLRPC` | Refuses `xmlrpc.php` with a 403 and an XML-RPC fault, empties the method list, and stops advertising the endpoint (`X-Pingback` header, `<link rel="pingback">`). **Jetpack, the WordPress mobile apps and pingbacks stop working**, and trackbacks are refused too. Turn it off, or set the constant to `false`, when you need any of them. Global; the role exemption does not apply. |
-| Disable comments | off | `JPKCOM_HARDEN_TRIM_COMMENTS` | Closes comments, pings and trackbacks on every post type and hides existing comments (nothing is deleted; switching it off brings them back). Removes the Comments screen, admin menu entry and admin-bar node and the comment counts on the dashboard. Every post reports zero comments, so `/feed/` and the Atom feed carry no comment links or counts and themes print no "N comments". The comment feeds answer 404 (`/feed/` stays); their query-string spellings (`?feed=comments-rss2`, `?p=123&feed=rss2`) get that 404 directly instead of WordPress' redirect to a pretty URL that would 404 as well, deliberately. The REST comment routes answer every request with the `rest_no_route` 404 a missing route gives (`OPTIONS` too, which a missing route answers with an empty 200), and REST post responses report `comment_status` and `ping_status` as `closed`. **Block editor Notes keep working**: they are comments of type `note` on the same REST routes, so the routes stay registered and a request for notes (the collection with `type=note`, or an existing note by its ID) reaches WordPress, whose own permission checks decide. From WordPress 7.2 on the same holds for reactions to notes (`type=reaction`, or an existing reaction by its ID). A note's route whose `id` parameter names a different comment (`/wp/v2/comments/<note ID>?id=<comment ID>`, or that `id` in the request body, which WordPress would load instead) gets the 404. Because the routes stay registered, the REST index at `/wp-json/` lists them. Global. Never part of a preset. |
+| Disable comments | off | `JPKCOM_HARDEN_TRIM_COMMENTS` | Closes comments, pings and trackbacks on every post type and hides existing comments (nothing is deleted; switching it off brings them back). Removes the Comments screen, admin menu entry and admin-bar node and the comment counts on the dashboard. Every post reports zero comments, so `/feed/` and the Atom feed carry no comment links or counts and themes print no "N comments". The comment feeds answer 404 (`/feed/` stays); their query-string spellings (`?feed=comments-rss2`, `?p=123&feed=rss2`) get that 404 directly instead of WordPress' redirect to a pretty URL that would 404 as well, deliberately. The REST comment routes answer every request with the `rest_no_route` 404 a missing route gives (`OPTIONS` too, which a missing route answers with an empty 200), and REST post responses report `comment_status` and `ping_status` as `closed`. **Block editor Notes keep working**: they are comments of type `note` on the same REST routes, so the routes stay registered and a request for notes (the collection with `type=note`, or an existing note by its ID) reaches WordPress, whose own permission checks decide. From WordPress 7.2 on the same holds for reactions to notes (`type=reaction`, or an existing reaction by its ID). **Internal records other plugins store as comments stay readable**, above all WooCommerce order notes: on the order screen, in WooCommerce's REST API, in My account and in order tracking. Product reviews are public comments and are hidden. The filter `jpkcom_harden_trim_comments_public_types` adds further public comment types. **Posts created or saved with Quick Edit while the switch is on stay closed** for comments after you switch it off, so old posts do not start to collect comments and spam unnoticed; reopen them with Bulk actions → Edit → Comments: Allow. A note's route whose `id` parameter names a different comment (`/wp/v2/comments/<note ID>?id=<comment ID>`, or that `id` in the request body, which WordPress would load instead) gets the 404. Because the routes stay registered, the REST index at `/wp-json/` lists them. Global. Never part of a preset. |
 
 **Page caches and headers:** headers are sent by PHP on front-end HTML
 responses and skipped when PHP already set a header of that name (WordPress or
@@ -566,6 +580,11 @@ in every language, as in every JPKCom plugin's abilities.
   on whether an author archive is public.
 - `jpkcom_harden_trim_byline_applies` (bool) has the final say on whether the
   byline rewrite applies to the current request.
+- `jpkcom_harden_trim_comments_public_types` (array) changes the comment types
+  "Disable comments" treats as public: `review`, `tutor_course_rating`,
+  `ld_review`, `cr_qna`, `tutor_q_and_a`, `wpdiscuz_sticky`, `like`, `repost`, `quote`, `mention`, `webmention`, `bookmark` and `favorite`.
+  WordPress' own types always count as public. A query for any other type, such
+  as `order_note`, runs.
 - `jpkcom_harden_trim_ai_agents` (array) changes the AI agents: token =>
   `array( 'group' => 'training' or 'search', 'ua' => bool )`; `ua` false means
   the token exists only in `robots.txt`. Entries in another shape, or with a
@@ -640,6 +659,13 @@ Yes. Block library CSS and global styles are unavailable with block themes
 (the switches are disabled and do nothing there), because a block theme
 depends on those styles.
 
+### Where are my WooCommerce order notes and product reviews?
+
+With "Disable comments" on, version 1.4.1 and older hid order notes on the order
+screen, in WooCommerce's REST API, in My account and in order tracking. They were
+never deleted and are visible again since 1.4.2. Product reviews are public
+comments and stay hidden while the switch is on.
+
 ### Does it overlap with Rank Math, caching plugins or Defender?
 
 Possibly. SEO plugins may remove the same `<head>` links or replace the core
@@ -659,7 +685,9 @@ fire twice, and the settings page notes that the plugin is already active. One
 exception: JPKCom Disable Comments up to 1.0.10 removes the REST comment routes,
 which breaks block editor Notes even with this switch; update it to 1.0.11 or
 later. On WordPress 7.2 the same goes for reactions to Notes: JPKCom Disable
-Comments before 1.0.14 refuses them even with this switch; update it to 1.0.14. Hiding the login URL stays with JPKCom Hide Login; this plugin does not
+Comments before 1.0.14 refuses them even with this switch; update it to 1.0.14.
+And before 1.0.15 it hides WooCommerce order notes even with this switch; update
+it to 1.0.15. Hiding the login URL stays with JPKCom Hide Login; this plugin does not
 duplicate it.
 
 ### Is this for ActivityPub sites?
@@ -720,6 +748,22 @@ rewrite rules back to WordPress, so `/random/` works again on WordPress 7.2.
 
 
 ## Changelog
+
+### 1.4.2
+* Fixed: with "Disable comments" on, WooCommerce order notes were missing on the order screen, in WooCommerce's REST API, in My account and in order tracking. They were never deleted and are back after the update, as are the internal records other plugins store as comments. Public comments and product reviews stay hidden
+* Fixed: the WordPress 7.2 abilities `core/users-query` and `core/content-query` showed logged-in users without `edit_posts` the real author behind a byline placeholder. They now follow the same rules as the REST API; users who can edit posts still see the real authors
+* Fixed: with byline placeholders on, the avatar block of a comment linked the real author's website. It now links the placeholder's website, or nothing when it has none
+* Fixed: with XML-RPC allowed and author URLs protected, a user who may not change the own author URL could change it over XML-RPC
+* Fixed: a batch request to the REST API that contained a blocked users request ended in a fatal error (500) instead of a 401 for that part
+* Fixed: Rank Math's sitemap index listed an author sitemap that answered 404 when no author on it is public. Rank Math caches the index, so it changes once its sitemap cache is cleared
+* Fixed: `wp harden-trim placeholder list` and `slug audit` print the IDs with `--format=ids`
+* Changed: the button that gives users a random author URL stops after about 20 seconds and says how many users are left, instead of running into the server's time limit on sites with many users
+* Changed: deleting a placeholder asks first, and screen readers hear the user or placeholder a field or button belongs to
+* Added: filter `jpkcom_harden_trim_comments_public_types`
+* Docs: posts created or saved with Quick Edit while comments are disabled stay closed afterwards, and how to reopen them
+* Fixed: every JPKCom plugin looked up the address of the update server on every page view. That normally takes milliseconds, but while the name service (DNS) of the server did not answer, each plugin delayed every page by up to ten seconds. The lookup now only happens when updates are actually requested (updater 1.5.2)
+* Fixed: after a failed request to the update server, "View details" and a clicked update of a JPKCom plugin were refused for up to an hour with a message about a failed security verification, and `wp plugin update <plugin>` answered "already updated". All three now ask the server again, and say that the update information is not available if that is the reason; `wp plugin update <plugin>` then ends with an error (exit code 1) instead of success. The checksum check of every package is unchanged
+* Added: "Check again" on the Updates screen now also asks for new versions of the JPKCom plugins. Until now a new release could take up to 30 hours to appear there
 
 ### 1.4.1
 * Fixed: on a network with WordPress in its own directory (such as `/wp`), sub-sites with their own domain or subdomain did not notice a physical `robots.txt` in the web root and reported that the crawler rules act. They now report the file, as the main site does

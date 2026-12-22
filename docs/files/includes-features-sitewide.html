@@ -112,16 +112,17 @@
 
         
             <section class="phpdocumentor-description"><p>Two switches that mirror standalone JPKCom plugins hook for hook:
-<code class="prettyprint">xmlrpc</code> (JPKCom Disable XML-RPC 1.0.10) and <code class="prettyprint">comments</code> (JPKCom Disable
-Comments 1.0.11). Same hooks, priorities, accepted args and return values;
+<code class="prettyprint">xmlrpc</code> (JPKCom Disable XML-RPC 1.0.13) and <code class="prettyprint">comments</code> (JPKCom Disable
+Comments 1.0.15). Same hooks, priorities, accepted args and return values;
 only the callback names and the text domain differ, plus two documented
 exceptions: the XML-RPC fault text is an English literal, and the comment
 feed refusal stays a wp_die() 404 instead of going through
 jpkcom_harden_trim_force_404(). Both are global (no role exemption). The
 standalone plugins' findings up to their 1.0.10 were measured against
 WordPress 7.0.2; the Notes gate, the note-query pass-through and the comment
-count filter (Disable Comments 1.0.11) were read in the 7.1.3 source and not
-yet measured on a running site. The line references below are 7.1.3.</p>
+count filter (Disable Comments 1.0.11) on 7.1.3, reactions to Notes on
+7.2-RC6, internal comment types (WooCommerce order notes) on 7.2. The line
+references below are 7.1.3 unless they name another version.</p>
 </section>
 
         
@@ -228,6 +229,27 @@ yet measured on a running site. The line references below are 7.1.3.</p>
 <dd>Whether a comment query asks for notes and nothing else.</dd>
 
             <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_comments_public_types">jpkcom_harden_trim_comments_public_types()</a>
+    <span>
+                                &nbsp;: array&lt;int, string&gt;    </span>
+</dt>
+<dd>The comment types that count as public discussion and therefore stay hidden.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_comments_is_internal_query">jpkcom_harden_trim_comments_is_internal_query()</a>
+    <span>
+                                &nbsp;: bool    </span>
+</dt>
+<dd>Whether a comment query names only internal comment types.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_comments_open_internal_post_query">jpkcom_harden_trim_comments_open_internal_post_query()</a>
+    <span>
+                                &nbsp;: bool    </span>
+</dt>
+<dd>Let a query without a type run for a post that visitors cannot view, minus public types.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
     <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_comments_attach_rest_status">jpkcom_harden_trim_comments_attach_rest_status()</a>
     <span>
                                 &nbsp;: void    </span>
@@ -260,7 +282,7 @@ yet measured on a running site. The line references below are 7.1.3.</p>
     <span>
                                 &nbsp;: mixed    </span>
 </dt>
-<dd>`comments_pre_query` callback: short-circuit every comment query except note-only ones.</dd>
+<dd>`comments_pre_query` callback: short-circuit every query for public comments.</dd>
 
             <dt class="phpdocumentor-table-of-contents__entry -function -">
     <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_comments_block_feed">jpkcom_harden_trim_comments_block_feed()</a>
@@ -310,7 +332,7 @@ yet measured on a running site. The line references below are 7.1.3.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">41</span>
+    <span class="phpdocumentor-element-found-in__line">42</span>
 
     </aside>
 
@@ -366,7 +388,7 @@ before <code class="prettyprint">init</code>.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">104</span>
+    <span class="phpdocumentor-element-found-in__line">105</span>
 
     </aside>
 
@@ -428,7 +450,7 @@ The standalone plugin derived it from <code class="prettyprint">$_SERVER['SCRIPT
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">126</span>
+    <span class="phpdocumentor-element-found-in__line">127</span>
 
     </aside>
 
@@ -490,7 +512,7 @@ read by machines. It is escaped like the standalone plugin's string.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">160</span>
+    <span class="phpdocumentor-element-found-in__line">161</span>
 
     </aside>
 
@@ -549,7 +571,7 @@ a refused request does no further work.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">196</span>
+    <span class="phpdocumentor-element-found-in__line">197</span>
 
     </aside>
 
@@ -619,7 +641,7 @@ translated: the text domain is loaded by then.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">232</span>
+    <span class="phpdocumentor-element-found-in__line">233</span>
 
     </aside>
 
@@ -697,7 +719,7 @@ it is inert: <code class="prettyprint">comments_open</code> is filtered false an
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">274</span>
+    <span class="phpdocumentor-element-found-in__line">275</span>
 
     </aside>
 
@@ -761,7 +783,7 @@ Before 7.2 core has no such type, so it is not let through there.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">327</span>
+    <span class="phpdocumentor-element-found-in__line">328</span>
 
     </aside>
 
@@ -868,7 +890,7 @@ prefer later, since the URL parameters are still empty.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">386</span>
+    <span class="phpdocumentor-element-found-in__line">387</span>
 
     </aside>
 
@@ -948,6 +970,235 @@ trashed note, and a deleted note's reactions were reparented to the post.</p>
 
 </article>
                     <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_comments_public_types">
+        jpkcom_harden_trim_comments_public_types()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_comments_public_types" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">441</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">The comment types that count as public discussion and therefore stay hidden.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_comments_public_types</span><span>(</span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">array&lt;int, string&gt;</span></code>
+
+        <section class="phpdocumentor-description"><p>WordPress plugins also keep internal records as comments: WooCommerce
+stores order notes as type <code class="prettyprint">order_note</code>, Action Scheduler its log as
+<code class="prettyprint">action_log</code>. Those are not comments anybody posted on the site, so a query
+that names only such types runs. The types listed here never do:</p>
+<ul>
+<li>WordPress' own: <code class="prettyprint">comment</code>, <code class="prettyprint">comments</code>, <code class="prettyprint">pings</code>, <code class="prettyprint">pingback</code>, <code class="prettyprint">trackback</code>.
+They are always part of the list.</li>
+<li>Product and course reviews: <code class="prettyprint">review</code> (WooCommerce), <code class="prettyprint">tutor_course_rating</code>
+(Tutor LMS), <code class="prettyprint">ld_review</code> (LearnDash).</li>
+<li>Questions and answers: <code class="prettyprint">cr_qna</code> (Customer Reviews for WooCommerce),
+<code class="prettyprint">tutor_q_and_a</code> (Tutor LMS), and the sticky comments of wpDiscuz
+(<code class="prettyprint">wpdiscuz_sticky</code>).</li>
+<li>Reactions from other sites, stored by ActivityPub and webmention plugins:
+<code class="prettyprint">like</code>, <code class="prettyprint">repost</code>, <code class="prettyprint">quote</code>, <code class="prettyprint">mention</code>, <code class="prettyprint">webmention</code>, <code class="prettyprint">bookmark</code>, <code class="prettyprint">favorite</code>.</li>
+</ul>
+</section>
+
+    
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_comments_public_types_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_comments_public_types_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.4.2</span>
+                                                                                                        
+                                    </dd>
+                                <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">see</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                                                                                            <section class="phpdocumentor-description"><p>jpkcom-disable-comments/jpkcom-disable-comments.php jpkcom_disable_comments_public_types()</p>
+</section>
+
+                                    </dd>
+                        </dl>
+
+            <section>
+        <h5 class="phpdocumentor-return-value__heading">Return values</h5>
+        <span class="phpdocumentor-signature__response_type">array&lt;int, string&gt;</span>
+                    &mdash;
+                <section class="phpdocumentor-description"><p>Lower-case comment types.</p>
+</section>
+
+            </section>
+
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_comments_is_internal_query">
+        jpkcom_harden_trim_comments_is_internal_query()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_comments_is_internal_query" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">486</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">Whether a comment query names only internal comment types.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_comments_is_internal_query</span><span>(</span><span class="phpdocumentor-signature__argument"><span class="phpdocumentor-signature__argument__type"><abbr title="\WP_Comment_Query">WP_Comment_Query</abbr>&nbsp;</span><span class="phpdocumentor-signature__argument__name">$query</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">bool</span></code>
+
+        <section class="phpdocumentor-description"><p><code class="prettyprint">type</code> and <code class="prettyprint">type__in</code> are merged as <code class="prettyprint">WP_Comment_Query::get_comment_ids()</code>
+does, and empty entries are dropped. The query qualifies when something
+remains and every entry is a type of its own: not a public one
+(<code class="prettyprint">jpkcom_harden_trim_comments_public_types()</code>), not <code class="prettyprint">all</code>, and not another spelling
+of a note type (<code class="prettyprint">jpkcom_harden_trim_comments_is_note_query()</code> decides about those).
+A mix such as <code class="prettyprint">[ 'order_note', 'comment' ]</code> stays closed.</p>
+<p>The database compares types without regard to case, accents and trailing
+spaces, so <code class="prettyprint">Comment</code> finds comments as well. Hence the comparison in lower
+case, and anything but letters, digits, <code class="prettyprint">_</code> and <code class="prettyprint">-</code> does not qualify; that
+covers a comma-separated string, too.</p>
+</section>
+
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$query</span>
+                : <span class="phpdocumentor-argument-list__argument__type"><abbr title="\WP_Comment_Query">WP_Comment_Query</abbr></span>
+                            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>The query about to run.</p>
+</section>
+
+            </dd>
+            </dl>
+
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_comments_is_internal_query_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_comments_is_internal_query_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.4.2</span>
+                                                                                                        
+                                    </dd>
+                                <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">see</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                                                                                            <section class="phpdocumentor-description"><p>jpkcom-disable-comments/jpkcom-disable-comments.php jpkcom_disable_comments_is_internal_query()</p>
+</section>
+
+                                    </dd>
+                        </dl>
+
+            <section>
+        <h5 class="phpdocumentor-return-value__heading">Return values</h5>
+        <span class="phpdocumentor-signature__response_type">bool</span>
+                    &mdash;
+                <section class="phpdocumentor-description"><p>True when only internal types are requested.</p>
+</section>
+
+            </section>
+
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_comments_open_internal_post_query">
+        jpkcom_harden_trim_comments_open_internal_post_query()
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_comments_open_internal_post_query" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">538</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">Let a query without a type run for a post that visitors cannot view, minus public types.</p>
+
+    
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_comments_open_internal_post_query</span><span>(</span><span class="phpdocumentor-signature__argument"><span class="phpdocumentor-signature__argument__type"><abbr title="\WP_Comment_Query">WP_Comment_Query</abbr>&nbsp;</span><span class="phpdocumentor-signature__argument__name">$query</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">bool</span></code>
+
+        <section class="phpdocumentor-description"><p>WooCommerce reads the notes a customer sees (My account, order tracking)
+with an empty <code class="prettyprint">type</code> and only the order's ID
+(<code class="prettyprint">WC_Order::get_customer_order_notes()</code>), so no type tells them from a query
+for comments. The post does: orders belong to a post type that is not
+publicly viewable (<code class="prettyprint">shop_order</code>, or <code class="prettyprint">shop_order_placehold</code> with WooCommerce's
+own order tables). Such a query runs, but the public types are added to its
+<code class="prettyprint">type__not_in</code>, so an ordinary comment on such a post stays hidden.</p>
+<p>A query without <code class="prettyprint">post_id</code>, for an unknown post or for a post of a viewable
+type stays closed, whatever that post's status is.</p>
+</section>
+
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$query</span>
+                : <span class="phpdocumentor-argument-list__argument__type"><abbr title="\WP_Comment_Query">WP_Comment_Query</abbr></span>
+                            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>The query about to run; <code class="prettyprint">type__not_in</code> is extended.</p>
+</section>
+
+            </dd>
+            </dl>
+
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_comments_open_internal_post_query_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_harden_trim_comments_open_internal_post_query_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.4.2</span>
+                                                                                                        
+                                    </dd>
+                                <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">see</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                                                                                            <section class="phpdocumentor-description"><p>jpkcom-disable-comments/jpkcom-disable-comments.php jpkcom_disable_comments_open_internal_post_query()</p>
+</section>
+
+                                    </dd>
+                        </dl>
+
+            <section>
+        <h5 class="phpdocumentor-return-value__heading">Return values</h5>
+        <span class="phpdocumentor-signature__response_type">bool</span>
+                    &mdash;
+                <section class="phpdocumentor-description"><p>True when the query may run.</p>
+</section>
+
+            </section>
+
+</article>
+                    <article class="phpdocumentor-element -function - ">
     <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_comments_attach_rest_status">
         jpkcom_harden_trim_comments_attach_rest_status()
         <a href="namespaces/default.html#function_jpkcom_harden_trim_comments_attach_rest_status" class="headerlink"><i class="fas fa-link"></i></a>
@@ -956,7 +1207,7 @@ trashed note, and a deleted note's reactions were reparented to the post.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">428</span>
+    <span class="phpdocumentor-element-found-in__line">577</span>
 
     </aside>
 
@@ -1007,7 +1258,7 @@ every post type is registered by then.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">456</span>
+    <span class="phpdocumentor-element-found-in__line">605</span>
 
     </aside>
 
@@ -1064,7 +1315,7 @@ reached REST requests, so <code class="prettyprint">/wp/v2/posts</code> kept rep
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">480</span>
+    <span class="phpdocumentor-element-found-in__line">629</span>
 
     </aside>
 
@@ -1112,7 +1363,7 @@ reached REST requests, so <code class="prettyprint">/wp/v2/posts</code> kept rep
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">508</span>
+    <span class="phpdocumentor-element-found-in__line">657</span>
 
     </aside>
 
@@ -1194,11 +1445,11 @@ non-empty object also keeps core from running its own count query.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">546</span>
+    <span class="phpdocumentor-element-found-in__line">703</span>
 
     </aside>
 
-        <p class="phpdocumentor-summary">`comments_pre_query` callback: short-circuit every comment query except note-only ones.</p>
+        <p class="phpdocumentor-summary">`comments_pre_query` callback: short-circuit every query for public comments.</p>
 
     
     <code class="phpdocumentor-code phpdocumentor-signature ">
@@ -1215,6 +1466,12 @@ widget since WordPress 3.8, so removing that meta box does nothing.</p>
 list notes and core gets the real note count. Notes are not public: core
 leaves them out of every query that does not ask for them (:782-789), and
 out of <code class="prettyprint">comment_count</code> (comment.php:3138).</p>
+<p>Internal records other plugins store as comments pass as well, such as
+WooCommerce's order notes: a query that names only internal types
+(jpkcom_harden_trim_comments_is_internal_query()), and a query without a
+type for a post visitors cannot view
+(jpkcom_harden_trim_comments_open_internal_post_query()). Emptied, an
+order looked as if it had no history although every note was still written.</p>
 </section>
 
         <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
@@ -1253,6 +1510,12 @@ out of <code class="prettyprint">comment_count</code> (comment.php:3138).</p>
                                             <span class="phpdocumentor-tag-link">1.1.0</span>
                                                                                                         
                                     </dd>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.4.2</span>
+                                                                                                            <section class="phpdocumentor-description"><p>Queries for internal comment types pass through.</p>
+</section>
+
+                                    </dd>
                                 <dt class="phpdocumentor-tag-list__entry">
                 <span class="phpdocumentor-tag__name">see</span>
             </dt>
@@ -1268,7 +1531,7 @@ out of <code class="prettyprint">comment_count</code> (comment.php:3138).</p>
         <span class="phpdocumentor-signature__response_type">mixed</span>
                     &mdash;
                 <section class="phpdocumentor-description"><p><code class="prettyprint">0</code> for counting queries, an empty array otherwise; the
-incoming value for a note-only query.</p>
+incoming value for a query that may run.</p>
 </section>
 
             </section>
@@ -1283,7 +1546,7 @@ incoming value for a note-only query.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">578</span>
+    <span class="phpdocumentor-element-found-in__line">739</span>
 
     </aside>
 
@@ -1342,7 +1605,7 @@ document, not the theme's 404 template.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">600</span>
+    <span class="phpdocumentor-element-found-in__line">761</span>
 
     </aside>
 
@@ -1390,7 +1653,7 @@ document, not the theme's 404 template.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">617</span>
+    <span class="phpdocumentor-element-found-in__line">778</span>
 
     </aside>
 
@@ -1450,7 +1713,7 @@ document, not the theme's 404 template.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-sitewide.php"><a href="files/includes-features-sitewide.html"><abbr title="includes/features-sitewide.php">features-sitewide.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">664</span>
+    <span class="phpdocumentor-element-found-in__line">825</span>
 
     </aside>
 
@@ -1576,9 +1839,12 @@ again; that is inherent to keeping them for Notes.</p>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_comments_attach_rest_status">jpkcom_harden_trim_comments_attach_rest_status()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_comments_block_feed">jpkcom_harden_trim_comments_block_feed()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_comments_close_rest_status">jpkcom_harden_trim_comments_close_rest_status()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_comments_is_internal_query">jpkcom_harden_trim_comments_is_internal_query()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_comments_is_note_query">jpkcom_harden_trim_comments_is_note_query()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_comments_is_note_request">jpkcom_harden_trim_comments_is_note_request()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_comments_note_types">jpkcom_harden_trim_comments_note_types()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_comments_open_internal_post_query">jpkcom_harden_trim_comments_open_internal_post_query()</a></li>
+                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_comments_public_types">jpkcom_harden_trim_comments_public_types()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_comments_redirect_screen">jpkcom_harden_trim_comments_redirect_screen()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_comments_remove_admin_bar_node">jpkcom_harden_trim_comments_remove_admin_bar_node()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_comments_remove_menu">jpkcom_harden_trim_comments_remove_menu()</a></li>

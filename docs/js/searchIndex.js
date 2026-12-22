@@ -266,11 +266,6 @@ Search.appendIndex(
             "summary": "Render\u0020Settings\u0020\u2192\u0020Harden\u0020\u0026\u0020Trim.",
             "url": "namespaces/default.html#function_jpkcom_harden_trim_render_page"
         },                {
-            "fqsen": "\\jpkcom_harden_trim_can_edit_slug\u0028\u0029",
-            "name": "jpkcom_harden_trim_can_edit_slug",
-            "summary": "Whether\u0020the\u0020current\u0020user\u0020may\u0020change\u0020this\u0020user\u0027s\u0020author\u0020URL.",
-            "url": "namespaces/default.html#function_jpkcom_harden_trim_can_edit_slug"
-        },                {
             "fqsen": "\\jpkcom_harden_trim_slug_field_active\u0028\u0029",
             "name": "jpkcom_harden_trim_slug_field_active",
             "summary": "Whether\u0020the\u0020slug\u0020field\u0020acts\u0020at\u0020all\u0020on\u0020this\u0020request.",
@@ -726,6 +721,26 @@ Search.appendIndex(
             "summary": "Fetch\u0020and\u0020decode\u0020a\u0020remote\u0020manifest\u0020file.",
             "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#method_get_remote_manifest"
         },                {
+            "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003Acheck_again\u0028\u0029",
+            "name": "check_again",
+            "summary": "\u0022Check\u0020again\u0022\u0020on\u0020the\u0020Updates\u0020screen\u003A\u0020ask\u0020for\u0020every\u0020member\u0027s\u0020manifest\u0020now.",
+            "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#method_check_again"
+        },                {
+            "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003Ais_due\u0028\u0029",
+            "name": "is_due",
+            "summary": "Whether\u0020\u0022Check\u0020again\u0022\u0020asked\u0020for\u0020this\u0020manifest\u0020and\u0020it\u0020was\u0020not\u0020fetched\u0020since.",
+            "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#method_is_due"
+        },                {
+            "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003A\u0024recheck",
+            "name": "recheck",
+            "summary": "",
+            "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#property_recheck"
+        },                {
+            "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003Aset_recheck\u0028\u0029",
+            "name": "set_recheck",
+            "summary": "Store\u0020the\u0020state\u0020of\u0020\u0022Check\u0020again\u0022.",
+            "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#method_set_recheck"
+        },                {
             "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003Aremember_failure\u0028\u0029",
             "name": "remember_failure",
             "summary": "Back\u0020off\u0020after\u0020a\u0020failed\u0020manifest\u0020fetch.",
@@ -750,6 +765,16 @@ Search.appendIndex(
             "name": "check_update",
             "summary": "Inject\u0020update\u0020information\u0020for\u0020every\u0020family\u0020member.",
             "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#method_check_update"
+        },                {
+            "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003Ais_update_requested\u0028\u0029",
+            "name": "is_update_requested",
+            "summary": "Whether\u0020this\u0020request\u0020is\u0020an\u0020update\u0020of\u0020this\u0020plugin\u0020that\u0020someone\u0020clicked,\u0020or\nnamed\u0020on\u0020the\u0020command\u0020line\u0020of\u0020WP\u002DCLI.",
+            "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#method_is_update_requested"
+        },                {
+            "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003Ais_named_in_cli_update\u0028\u0029",
+            "name": "is_named_in_cli_update",
+            "summary": "Whether\u0020this\u0020process\u0020is\u0020\u0060wp\u0020plugin\u0020update\u0020\u003Cplugin\u003E...\u0060\u0020and\u0020names\u0020this\u0020plugin.",
+            "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#method_is_named_in_cli_update"
         },                {
             "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003Aentry\u0028\u0029",
             "name": "entry",
@@ -833,13 +858,23 @@ Search.appendIndex(
         },                {
             "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003AREAD_FETCH_BUDGET",
             "name": "READ_FETCH_BUDGET",
-            "summary": "Uncached\u0020manifest\u0020fetches\u0020allowed\u0020per\u0020request\u0020while\u0020rendering\u0020update\u0020data.",
+            "summary": "Manifest\u0020fetches\u0020allowed\u0020per\u0020request\u0020while\u0020rendering\u0020update\u0020data.",
             "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#constant_READ_FETCH_BUDGET"
         },                {
             "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003ASLOW_FETCH_SECONDS",
             "name": "SLOW_FETCH_SECONDS",
             "summary": "A\u0020successful\u0020fetch\u0020slower\u0020than\u0020this\u0020\u0028seconds\u0029\u0020also\u0020trips\u0020the\u0020host\u0020breaker.",
             "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#constant_SLOW_FETCH_SECONDS"
+        },                {
+            "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003ARECHECK_SECONDS",
+            "name": "RECHECK_SECONDS",
+            "summary": "\u0022Check\u0020again\u0022\u0020starts\u0020no\u0020further\u0020fetch\u0020after\u0020this\u0020many\u0020seconds.\u0020The\u0020value\u0020is\nwhat\u0020a\u0020cold\u0020read\u0020may\u0020already\u0020take\u0020before\u0020its\u0020last\u0020fetch\u003A\u0020READ_FETCH_BUDGET\u0020\u002D\u00201\nfetches\u0020just\u0020below\u0020SLOW_FETCH_SECONDS.",
+            "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#constant_RECHECK_SECONDS"
+        },                {
+            "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003ARECHECK_KEY",
+            "name": "RECHECK_KEY",
+            "summary": "Site\u0020transient\u0020with\u0020the\u0020state\u0020of\u0020\u0022Check\u0020again\u0022\u003A\u0020\u0060at\u0060\u0020\u0028time\u0020of\u0020the\u0020click\u0029\nand\u0020\u0060due\u0060\u0020\u0028slugs\u0020whose\u0020cached\u0020manifest\u0020still\u0020has\u0020to\u0020be\u0020replaced\u0029.",
+            "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#constant_RECHECK_KEY"
         },                {
             "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003A\u0024plugin_slug",
             "name": "plugin_slug",
@@ -886,10 +921,15 @@ Search.appendIndex(
             "summary": "",
             "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#property_read_fetches"
         },                {
-            "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003A\u0024validated_urls",
-            "name": "validated_urls",
+            "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003A\u0024host_failed",
+            "name": "host_failed",
             "summary": "",
-            "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#property_validated_urls"
+            "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#property_host_failed"
+        },                {
+            "fqsen": "\\JPKComHardenTrimGitUpdate\\JPKComGitPluginUpdater\u003A\u003A\u0024asked",
+            "name": "asked",
+            "summary": "",
+            "url": "classes/JPKComHardenTrimGitUpdate-JPKComGitPluginUpdater.html#property_asked"
         },                {
             "fqsen": "\\jpkcom_harden_trim_cli_authors_guard\u0028\u0029",
             "name": "jpkcom_harden_trim_cli_authors_guard",
@@ -1121,6 +1161,16 @@ Search.appendIndex(
             "summary": "\u0060rank_math\/sitemap\/author\/query\u0060\u003A\u0020exclude\u0020hidden\u0020authors.",
             "url": "namespaces/default.html#function_jpkcom_harden_trim_filter_rank_math_author_query"
         },                {
+            "fqsen": "\\jpkcom_harden_trim_filter_rank_math_index_entry\u0028\u0029",
+            "name": "jpkcom_harden_trim_filter_rank_math_index_entry",
+            "summary": "\u0060rank_math\/sitemap\/index\/entry\u0060\u003A\u0020leave\u0020author\u0020sitemaps\u0020without\u0020a\u0020public\u0020author\u0020out\u0020of\u0020the\u0020index.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_filter_rank_math_index_entry"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_rank_math_author_count\u0028\u0029",
+            "name": "jpkcom_harden_trim_rank_math_author_count",
+            "summary": "How\u0020many\u0020authors\u0020Rank\u0020Math\u0027s\u0020author\u0020sitemap\u0020lists,\u0020once\u0020per\u0020request\u0020and\u0020blog.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_rank_math_author_count"
+        },                {
             "fqsen": "\\jpkcom_harden_trim_filter_sitemap_entry\u0028\u0029",
             "name": "jpkcom_harden_trim_filter_sitemap_entry",
             "summary": "\u0060rank_math\/sitemap\/entry\u0060\u0020and\u0020\u0060wpseo_sitemap_entry\u0060\u003A\u0020drop\u0020the\u0020entry\u0020of\u0020a\u0020hidden\u0020user.",
@@ -1316,6 +1366,11 @@ Search.appendIndex(
             "summary": "\u0060render_block_core\/post\u002Dauthor\u0060,\u0020\u0060\u2026\/post\u002Dauthor\u002Dname\u0060,\u0020\u0060\u2026\/avatar\u0060\u003A\u0020unwrap\u0020the\u0020author\u0020link.",
             "url": "namespaces/default.html#function_jpkcom_harden_trim_filter_author_block_link"
         },                {
+            "fqsen": "\\jpkcom_harden_trim_byline_comment_avatar_link\u0028\u0029",
+            "name": "jpkcom_harden_trim_byline_comment_avatar_link",
+            "summary": "The\u0020avatar\u0020block\u0020of\u0020a\u0020comment\u003A\u0020a\u0020mapped\u0020commenter\u0020links\u0020the\u0020placeholder\u0027s\u0020website.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_byline_comment_avatar_link"
+        },                {
             "fqsen": "\\jpkcom_harden_trim_tag_attribute\u0028\u0029",
             "name": "jpkcom_harden_trim_tag_attribute",
             "summary": "The\u0020raw\u0020value\u0020of\u0020one\u0020attribute\u0020in\u0020an\u0020opening\u0020tag\u0020string,\u0020or\u0020null.",
@@ -1335,6 +1390,11 @@ Search.appendIndex(
             "name": "jpkcom_harden_trim_slug_reveals_login_text",
             "summary": "Whether\u0020a\u0020slug\u0020equals\u0020or\u0020contains\u0020a\u0020login\u0020\u0028not\u0020yet\u0020a\u0020stored\u0020user\u0029.",
             "url": "namespaces/default.html#function_jpkcom_harden_trim_slug_reveals_login_text"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_can_edit_slug\u0028\u0029",
+            "name": "jpkcom_harden_trim_can_edit_slug",
+            "summary": "Whether\u0020the\u0020current\u0020user\u0020may\u0020change\u0020this\u0020user\u0027s\u0020author\u0020URL.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_can_edit_slug"
         },                {
             "fqsen": "\\jpkcom_harden_trim_enforce_slug_on_save\u0028\u0029",
             "name": "jpkcom_harden_trim_enforce_slug_on_save",
@@ -1470,6 +1530,31 @@ Search.appendIndex(
             "name": "jpkcom_harden_trim_byline_rest_user_query",
             "summary": "\u0060rest_user_query\u0060\u003A\u0020mapped\u0020real\u0020users\u0020are\u0020not\u0020listed\u0020over\u0020REST.",
             "url": "namespaces/default.html#function_jpkcom_harden_trim_byline_rest_user_query"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_byline_ability_start\u0028\u0029",
+            "name": "jpkcom_harden_trim_byline_ability_start",
+            "summary": "\u0060wp_before_execute_ability\u0060\u003A\u0020rewrite\u0020the\u0020two\u0020core\u0020abilities\u0020that\u0020name\u0020authors.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_byline_ability_start"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_byline_ability_stop\u0028\u0029",
+            "name": "jpkcom_harden_trim_byline_ability_stop",
+            "summary": "Remove\u0020the\u0020query\u0020filters\u0020of\u0020an\u0020ability\u0020run.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_byline_ability_stop"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_byline_ability_users\u0028\u0029",
+            "name": "jpkcom_harden_trim_byline_ability_users",
+            "summary": "\u0060pre_get_users\u0060\u0020during\u0020\u0060core\/users\u002Dquery\u0060\u003A\u0020mapped\u0020real\u0020users\u0020are\u0020not\u0020found.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_byline_ability_users"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_byline_ability_content\u0028\u0029",
+            "name": "jpkcom_harden_trim_byline_ability_content",
+            "summary": "\u0060pre_get_posts\u0060\u0020during\u0020\u0060core\/content\u002Dquery\u0060\u003A\u0020the\u0020author\u0020filter\u0020works\u0020on\u0020the\u0020author\u0020shown.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_byline_ability_content"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_byline_ability_result\u0028\u0029",
+            "name": "jpkcom_harden_trim_byline_ability_result",
+            "summary": "\u0060wp_ability_execute_result\u0060\u003A\u0020end\u0020the\u0020rewrite\u0020and\u0020name\u0020the\u0020placeholder\u0020in\u0020the\u0020posts.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_byline_ability_result"
         },                {
             "fqsen": "\\jpkcom_harden_trim_placeholder_archive_query\u0028\u0029",
             "name": "jpkcom_harden_trim_placeholder_archive_query",
@@ -1996,6 +2081,21 @@ Search.appendIndex(
             "summary": "Whether\u0020a\u0020comment\u0020query\u0020asks\u0020for\u0020notes\u0020and\u0020nothing\u0020else.",
             "url": "namespaces/default.html#function_jpkcom_harden_trim_comments_is_note_query"
         },                {
+            "fqsen": "\\jpkcom_harden_trim_comments_public_types\u0028\u0029",
+            "name": "jpkcom_harden_trim_comments_public_types",
+            "summary": "The\u0020comment\u0020types\u0020that\u0020count\u0020as\u0020public\u0020discussion\u0020and\u0020therefore\u0020stay\u0020hidden.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_comments_public_types"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_comments_is_internal_query\u0028\u0029",
+            "name": "jpkcom_harden_trim_comments_is_internal_query",
+            "summary": "Whether\u0020a\u0020comment\u0020query\u0020names\u0020only\u0020internal\u0020comment\u0020types.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_comments_is_internal_query"
+        },                {
+            "fqsen": "\\jpkcom_harden_trim_comments_open_internal_post_query\u0028\u0029",
+            "name": "jpkcom_harden_trim_comments_open_internal_post_query",
+            "summary": "Let\u0020a\u0020query\u0020without\u0020a\u0020type\u0020run\u0020for\u0020a\u0020post\u0020that\u0020visitors\u0020cannot\u0020view,\u0020minus\u0020public\u0020types.",
+            "url": "namespaces/default.html#function_jpkcom_harden_trim_comments_open_internal_post_query"
+        },                {
             "fqsen": "\\jpkcom_harden_trim_comments_attach_rest_status\u0028\u0029",
             "name": "jpkcom_harden_trim_comments_attach_rest_status",
             "summary": "\u0060rest_api_init\u0060\u0020callback\u003A\u0020apply\u0020the\u0020REST\u0020status\u0020rewrite\u0020to\u0020every\u0020post\u0020type.",
@@ -2018,7 +2118,7 @@ Search.appendIndex(
         },                {
             "fqsen": "\\jpkcom_harden_trim_comments_short_circuit_query\u0028\u0029",
             "name": "jpkcom_harden_trim_comments_short_circuit_query",
-            "summary": "\u0060comments_pre_query\u0060\u0020callback\u003A\u0020short\u002Dcircuit\u0020every\u0020comment\u0020query\u0020except\u0020note\u002Donly\u0020ones.",
+            "summary": "\u0060comments_pre_query\u0060\u0020callback\u003A\u0020short\u002Dcircuit\u0020every\u0020query\u0020for\u0020public\u0020comments.",
             "url": "namespaces/default.html#function_jpkcom_harden_trim_comments_short_circuit_query"
         },                {
             "fqsen": "\\jpkcom_harden_trim_comments_block_feed\u0028\u0029",

@@ -254,7 +254,7 @@ Loaded on every request, right after authors.php.</p>
             <dt class="phpdocumentor-table-of-contents__entry -function -">
     <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_protect_all_slugs">jpkcom_harden_trim_protect_all_slugs()</a>
     <span>
-                                &nbsp;: array{done: int, failed: list<string>}    </span>
+                                &nbsp;: array{done: int, failed: list<string>, left: int}    </span>
 </dt>
 <dd>Give every user whose author URL reveals the login a random one.</dd>
 
@@ -1024,7 +1024,7 @@ Placeholders are skipped (one meta query, only when something reveals).</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/authors-slugs.php"><a href="files/includes-authors-slugs.html"><abbr title="includes/authors-slugs.php">authors-slugs.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">493</span>
+    <span class="phpdocumentor-element-found-in__line">499</span>
 
     </aside>
 
@@ -1033,14 +1033,29 @@ Placeholders are skipped (one meta query, only when something reveals).</p>
     
     <code class="phpdocumentor-code phpdocumentor-signature ">
     <span class="phpdocumentor-signature__visibility"></span>
-                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_protect_all_slugs</span><span>(</span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">array{done: int, failed: list<string>}</span></code>
+                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_protect_all_slugs</span><span>(</span><span class="phpdocumentor-signature__argument"><span>[</span><span class="phpdocumentor-signature__argument__type">float|null&nbsp;</span><span class="phpdocumentor-signature__argument__name">$seconds</span><span> = </span><span class="phpdocumentor-signature__argument__default-value">null</span><span> ]</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">array{done: int, failed: list<string>, left: int}</span></code>
 
         <section class="phpdocumentor-description"><p>The bulk action of the settings page and <code class="prettyprint">wp harden-trim slug protect-all</code>. The caller checks the policy, the pause and the kill
 switch first. Every revealing, non-placeholder user gets a random slug
 through wp_update_user().</p>
+<p>With <code class="prettyprint">$seconds</code> it stops once that much time has passed (at least one
+user is handled) and reports how many are left. The next run starts with
+those: a changed user no longer reveals the login.</p>
 </section>
 
-    
+        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
+    <dl class="phpdocumentor-argument-list">
+                    <dt class="phpdocumentor-argument-list__entry">
+                <span class="phpdocumentor-argument-list__argument__name">$seconds</span>
+                : <span class="phpdocumentor-argument-list__argument__type">float|null</span>
+                 = <span class="phpdocumentor-argument-list__argument__default-value">null</span>            </dt>
+            <dd class="phpdocumentor-argument-list__definition">
+                    <section class="phpdocumentor-description"><p>Time budget, null for none (WP-CLI).</p>
+</section>
+
+            </dd>
+            </dl>
+
     
     <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_protect_all_slugs_tags">
         Tags
@@ -1055,13 +1070,19 @@ through wp_update_user().</p>
                                             <span class="phpdocumentor-tag-link">1.3.0</span>
                                                                                                         
                                     </dd>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.4.2</span>
+                                                                                                            <section class="phpdocumentor-description"><p>The <code class="prettyprint">$seconds</code> parameter and <code class="prettyprint">left</code>.</p>
+</section>
+
+                                    </dd>
                         </dl>
 
             <section>
         <h5 class="phpdocumentor-return-value__heading">Return values</h5>
-        <span class="phpdocumentor-signature__response_type">array{done: int, failed: list<string>}</span>
+        <span class="phpdocumentor-signature__response_type">array{done: int, failed: list<string>, left: int}</span>
                     &mdash;
-                <section class="phpdocumentor-description"><p>Changed count and <code class="prettyprint">user:&lt;id&gt;</code> of those that could not be changed.</p>
+                <section class="phpdocumentor-description"><p>Changed count, <code class="prettyprint">user:&lt;id&gt;</code> of those that could not be changed, users not reached.</p>
 </section>
 
             </section>

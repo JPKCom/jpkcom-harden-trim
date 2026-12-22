@@ -99,7 +99,7 @@
 https://github.com/JPKCom/jpkcom-harden-trim<br />
 <strong>Description:</strong> Secure, private &amp; lean WordPress:
 hardening, privacy and performance tweaks with safe defaults.<br />
-<strong>Version:</strong> 1.4.1<br />
+<strong>Version:</strong> 1.4.2<br />
 <strong>Author:</strong> Jean Pierre Kolb <a href="mailto:jpk@jpkc.com"
 class="email">jpk@jpkc.com</a><br />
 <strong>Author URI:</strong> https://www.jpkc.com<br />
@@ -109,7 +109,7 @@ Cleanup<br />
 <strong>Requires at least:</strong> 7.1<br />
 <strong>Tested up to:</strong> 7.2<br />
 <strong>Requires PHP:</strong> 8.3<br />
-<strong>Stable tag:</strong> 1.4.1<br />
+<strong>Stable tag:</strong> 1.4.2<br />
 <strong>License:</strong> GPL-2.0-or-later<br />
 <strong>License URI:</strong>
 https://www.gnu.org/licenses/gpl-2.0.html<br />
@@ -626,10 +626,16 @@ new random URL, build from first and last name, custom) for users who
 may change it, and warns when the display name or nickname still equals
 the login. The settings page shows how many users have a slug that
 reveals the login and offers one confirmed bulk action that gives each
-of them a random one. Both write through <code>wp_update_user()</code>.
-The profile field is saved when the profile form posts, before WordPress
-validates the rest of the form; if WordPress then reports a different
-profile error, the new slug stays saved.</p>
+of them a random one. The bulk action stops after about 20 seconds and
+says how many users are left; run it again to continue. On a site with
+many users <code>wp harden-trim slug protect-all</code> does it in one
+go. Both write through <code>wp_update_user()</code>. The profile field
+is saved when the profile form posts, before WordPress validates the
+rest of the form; if WordPress then reports a different profile error,
+the new slug stays saved.</p>
+<p>XML-RPC: while you allow XML-RPC, a profile edit over it
+(<code>wp.editProfile</code>) keeps the author URL of a user who may not
+change it, and saves the rest.</p>
 <p>REST user search: callers without <code>list_users</code> can search
 <code>user_login</code> by substring in core. With protected slugs that
 column is replaced by the user ID for them, so the search cannot be used
@@ -678,11 +684,13 @@ blocks, author links and feed links, avatars, oEmbed,
 <code>wp_list_authors()</code>, comment classes, the REST API (post
 <code>author</code> and its link, comment <code>author</code>, link,
 <code>author_url</code> and avatars, the users list and
-<code>?author=</code> queries) and in the output of Rank Math, Yoast SEO
-and The SEO Framework (JSON-LD, <code>&lt;meta name="author"&gt;</code>,
-Open Graph and Twitter author tags, Slack data, replacement variables).
-The mapping is one placeholder per real user. A placeholder with an
-author page lists the posts of everyone mapped to it, is listed in
+<code>?author=</code> queries), the WordPress 7.2 abilities
+<code>core/users-query</code> and <code>core/content-query</code> (see
+below) and in the output of Rank Math, Yoast SEO and The SEO Framework
+(JSON-LD, <code>&lt;meta name="author"&gt;</code>, Open Graph and
+Twitter author tags, Slack data, replacement variables). The mapping is
+one placeholder per real user. A placeholder with an author page lists
+the posts of everyone mapped to it, is listed in
 <code>wp_list_authors()</code> and, while “Sitemap users” is switched
 off, gets its own <code>jhtbylines</code> sitemap in the core sitemap
 index.</p>
@@ -693,6 +701,15 @@ unless the current user can <code>edit_posts</code>, so editors see the
 real authors in the block editor (the <code>edit</code> context is never
 rewritten); never wp-admin screens, WP-CLI or cron. The filter
 <code>jpkcom_harden_trim_byline_applies</code> has the final say.</p>
+<p>The same rule holds for the two abilities, which WordPress 7.2 offers
+to every logged-in user and to MCP clients: without
+<code>edit_posts</code>, <code>core/users-query</code> does not find a
+mapped user (not by ID or slug either, and the totals do not count
+them), and <code>core/content-query</code> names the placeholder as
+author. Filtering posts by the real author finds nothing, filtering by
+the placeholder finds the posts of everyone mapped to it. Like the REST
+users list, <code>core/users-query</code> does not list a placeholder,
+because no post is stored under it.</p>
 <p><strong>Placeholder accounts can never log in, by any path, at any
 time.</strong> The login lock is registered when the plugin file loads,
 decides by a marker on the account alone, and stays active while every
@@ -737,11 +754,11 @@ plugins therefore do not work for mapped authors.</li>
 <li>The stored comment author name of a mapped user stays as it was
 written, also in the REST <code>author_name</code> of comments.
 Everything else of the comment (author ID, the author’s website link on
-the front end and in REST, avatars, CSS classes) is rewritten. So where
-a comment list, the Latest Comments block or the REST comments show that
-stored name next to the placeholder’s link and avatar, the mapping is
-visible for every mapped user who comments. Accepted: the name is what
-the commenter wrote.</li>
+the front end and in REST, avatars and the link of the avatar block, CSS
+classes) is rewritten. So where a comment list, the Latest Comments
+block or the REST comments show that stored name next to the
+placeholder’s link and avatar, the mapping is visible for every mapped
+user who comments. Accepted: the name is what the commenter wrote.</li>
 <li>Rank Math caches the sitemap XML as a file without an expiry date
 (or for 100 days in the database), and hiding an author here does not
 clear it, so a newly hidden author stays in the sitemap until something
@@ -918,7 +935,16 @@ editor Notes keep working</strong>: they are comments of type
 and a request for notes (the collection with <code>type=note</code>, or
 an existing note by its ID) reaches WordPress, whose own permission
 checks decide. From WordPress 7.2 on the same holds for reactions to
-notes (<code>type=reaction</code>, or an existing reaction by its ID). A
+notes (<code>type=reaction</code>, or an existing reaction by its ID).
+<strong>Internal records other plugins store as comments stay
+readable</strong>, above all WooCommerce order notes: on the order
+screen, in WooCommerce’s REST API, in My account and in order tracking.
+Product reviews are public comments and are hidden. The filter
+<code>jpkcom_harden_trim_comments_public_types</code> adds further
+public comment types. <strong>Posts created or saved with Quick Edit
+while the switch is on stay closed</strong> for comments after you
+switch it off, so old posts do not start to collect comments and spam
+unnoticed; reopen them with Bulk actions → Edit → Comments: Allow. A
 note’s route whose <code>id</code> parameter names a different comment
 (<code>/wp/v2/comments/&lt;note ID&gt;?id=&lt;comment ID&gt;</code>, or
 that <code>id</code> in the request body, which WordPress would load
@@ -1359,6 +1385,15 @@ found”.</li>
 public.</li>
 <li><code>jpkcom_harden_trim_byline_applies</code> (bool) has the final
 say on whether the byline rewrite applies to the current request.</li>
+<li><code>jpkcom_harden_trim_comments_public_types</code> (array)
+changes the comment types “Disable comments” treats as public:
+<code>review</code>, <code>tutor_course_rating</code>,
+<code>ld_review</code>, <code>cr_qna</code>, <code>tutor_q_and_a</code>,
+<code>wpdiscuz_sticky</code>, <code>like</code>, <code>repost</code>,
+<code>quote</code>, <code>mention</code>, <code>webmention</code>,
+<code>bookmark</code> and <code>favorite</code>. WordPress’ own types
+always count as public. A query for any other type, such as
+<code>order_note</code>, runs.</li>
 <li><code>jpkcom_harden_trim_ai_agents</code> (array) changes the AI
 agents: token =&gt;
 <code>array( 'group' =&gt; 'training' or 'search', 'ua' =&gt; bool )</code>;
@@ -1435,6 +1470,13 @@ themes?</h3>
 <p>Yes. Block library CSS and global styles are unavailable with block
 themes (the switches are disabled and do nothing there), because a block
 theme depends on those styles.</p>
+<h3 id="where-are-my-woocommerce-order-notes-and-product-reviews">Where
+are my WooCommerce order notes and product reviews?</h3>
+<p>With “Disable comments” on, version 1.4.1 and older hid order notes
+on the order screen, in WooCommerce’s REST API, in My account and in
+order tracking. They were never deleted and are visible again since
+1.4.2. Product reviews are public comments and stay hidden while the
+switch is on.</p>
 <h3 id="does-it-overlap-with-rank-math-caching-plugins-or-defender">Does
 it overlap with Rank Math, caching plugins or Defender?</h3>
 <p>Possibly. SEO plugins may remove the same <code>&lt;head&gt;</code>
@@ -1456,8 +1498,9 @@ JPKCom Disable Comments up to 1.0.10 removes the REST comment routes,
 which breaks block editor Notes even with this switch; update it to
 1.0.11 or later. On WordPress 7.2 the same goes for reactions to Notes:
 JPKCom Disable Comments before 1.0.14 refuses them even with this
-switch; update it to 1.0.14. Hiding the login URL stays with JPKCom Hide
-Login; this plugin does not duplicate it.</p>
+switch; update it to 1.0.14. And before 1.0.15 it hides WooCommerce
+order notes even with this switch; update it to 1.0.15. Hiding the login
+URL stays with JPKCom Hide Login; this plugin does not duplicate it.</p>
 <h3 id="is-this-for-activitypub-sites">Is this for ActivityPub
 sites?</h3>
 <p>No. The Authors section is not meant for sites that federate their
@@ -1516,7 +1559,60 @@ change is irreversible. Deactivating keeps the settings; it only hands
 the rewrite rules back to WordPress, so <code>/random/</code> works
 again on WordPress 7.2.</p>
 <h2 id="changelog">Changelog</h2>
-<h3 id="section">1.4.1</h3>
+<h3 id="section">1.4.2</h3>
+<ul>
+<li>Fixed: with “Disable comments” on, WooCommerce order notes were
+missing on the order screen, in WooCommerce’s REST API, in My account
+and in order tracking. They were never deleted and are back after the
+update, as are the internal records other plugins store as comments.
+Public comments and product reviews stay hidden</li>
+<li>Fixed: the WordPress 7.2 abilities <code>core/users-query</code> and
+<code>core/content-query</code> showed logged-in users without
+<code>edit_posts</code> the real author behind a byline placeholder.
+They now follow the same rules as the REST API; users who can edit posts
+still see the real authors</li>
+<li>Fixed: with byline placeholders on, the avatar block of a comment
+linked the real author’s website. It now links the placeholder’s
+website, or nothing when it has none</li>
+<li>Fixed: with XML-RPC allowed and author URLs protected, a user who
+may not change the own author URL could change it over XML-RPC</li>
+<li>Fixed: a batch request to the REST API that contained a blocked
+users request ended in a fatal error (500) instead of a 401 for that
+part</li>
+<li>Fixed: Rank Math’s sitemap index listed an author sitemap that
+answered 404 when no author on it is public. Rank Math caches the index,
+so it changes once its sitemap cache is cleared</li>
+<li>Fixed: <code>wp harden-trim placeholder list</code> and
+<code>slug audit</code> print the IDs with
+<code>--format=ids</code></li>
+<li>Changed: the button that gives users a random author URL stops after
+about 20 seconds and says how many users are left, instead of running
+into the server’s time limit on sites with many users</li>
+<li>Changed: deleting a placeholder asks first, and screen readers hear
+the user or placeholder a field or button belongs to</li>
+<li>Added: filter
+<code>jpkcom_harden_trim_comments_public_types</code></li>
+<li>Docs: posts created or saved with Quick Edit while comments are
+disabled stay closed afterwards, and how to reopen them</li>
+<li>Fixed: every JPKCom plugin looked up the address of the update
+server on every page view. That normally takes milliseconds, but while
+the name service (DNS) of the server did not answer, each plugin delayed
+every page by up to ten seconds. The lookup now only happens when
+updates are actually requested (updater 1.5.2)</li>
+<li>Fixed: after a failed request to the update server, “View details”
+and a clicked update of a JPKCom plugin were refused for up to an hour
+with a message about a failed security verification, and
+<code>wp plugin update &lt;plugin&gt;</code> answered “already updated”.
+All three now ask the server again, and say that the update information
+is not available if that is the reason;
+<code>wp plugin update &lt;plugin&gt;</code> then ends with an error
+(exit code 1) instead of success. The checksum check of every package is
+unchanged</li>
+<li>Added: “Check again” on the Updates screen now also asks for new
+versions of the JPKCom plugins. Until now a new release could take up to
+30 hours to appear there</li>
+</ul>
+<h3 id="section-1">1.4.1</h3>
 <ul>
 <li>Fixed: on a network with WordPress in its own directory (such as
 <code>/wp</code>), sub-sites with their own domain or subdomain did not
@@ -1536,7 +1632,7 @@ networks and from Yoast SEO, servers that answer
 <code>/robots.txt</code> themselves, and crawlers whose operators do not
 document that they follow <code>robots.txt</code></li>
 </ul>
-<h3 id="section-1">1.4.0</h3>
+<h3 id="section-2">1.4.0</h3>
 <ul>
 <li>Added: <strong>Crawlers and scanners</strong> section with four
 switches, all off by default and in no preset, so nothing changes with
@@ -1561,7 +1657,7 @@ redirects had their turn</li>
 <code>jpkcom_harden_trim_refuse_ai_agent</code> and
 <code>jpkcom_harden_trim_scanner_path</code></li>
 </ul>
-<h3 id="section-2">1.3.1</h3>
+<h3 id="section-3">1.3.1</h3>
 <ul>
 <li>Added: the Authors section warns when the permalink structure
 contains <code>%author%</code> while author archives are restricted or
@@ -1574,7 +1670,7 @@ switch, because it also ends the login lock of placeholder accounts</li>
 newly hidden author stays in it until that cache is cleared; Yoast SEO
 caches its sitemap only where a filter switches that on</li>
 </ul>
-<h3 id="section-3">1.3.0</h3>
+<h3 id="section-4">1.3.0</h3>
 <ul>
 <li>Added: <strong>Authors</strong> section (Settings → Harden &amp;
 Trim), entirely opt-in: nothing changes on activation or update, no
@@ -1659,7 +1755,7 @@ back to WordPress. No effect before WordPress 7.2;
 <code>wp harden-trim status</code> and the ability report the reason
 <code>unsupported</code> there</li>
 </ul>
-<h3 id="section-4">1.2.1</h3>
+<h3 id="section-5">1.2.1</h3>
 <ul>
 <li>Fixed: on WordPress 7.2, with <em>Disable comments</em> on, emoji
 reactions to block editor Notes did not work. WordPress 7.2 stores a
@@ -1688,7 +1784,7 @@ release package, which would have replaced the working tree. WordPress
 <li>Changed: <code>Tested up to</code> raised to WordPress 7.2 (tested
 against 7.2-RC6), and tested with WP-CLI 3.0.1</li>
 </ul>
-<h3 id="section-5">1.2.0</h3>
+<h3 id="section-6">1.2.0</h3>
 <ul>
 <li>Added: WP-CLI command <code>wp harden-trim</code> with
 <code>status</code>, <code>get</code>, <code>set</code>,
@@ -1708,7 +1804,7 @@ page. Administrators only (<code>manage_options</code>);
 <li>Changed: nothing for existing sites. No setting, default or feature
 behaves differently</li>
 </ul>
-<h3 id="section-6">1.1.3</h3>
+<h3 id="section-7">1.1.3</h3>
 <ul>
 <li>Added: updates for inactive JPKCom plugins. WordPress never runs the
 code of a deactivated plugin, so its own updater never ran and it was
@@ -1731,20 +1827,20 @@ the renamed folder. Update information is fetched only for users who can
 update plugins, in WordPress’s update cron and in WP-CLI, never for
 anonymous visitors</li>
 </ul>
-<h3 id="section-7">1.1.2</h3>
+<h3 id="section-8">1.1.2</h3>
 <ul>
 <li>Added: a plugin icon. The update manifest now points WordPress to
 the JPKCom logo, so the Updates screen (Dashboard → Updates) shows it
 next to this plugin instead of the generic pattern wordpress.org
 generates from the slug</li>
 </ul>
-<h3 id="section-8">1.1.1</h3>
+<h3 id="section-9">1.1.1</h3>
 <ul>
 <li>Changed: the German translations call the defaults “Standardwerte”;
 “Voreinstellungen” now only means the presets, so the settings page no
 longer uses one word for both</li>
 </ul>
-<h3 id="section-9">1.1.0</h3>
+<h3 id="section-10">1.1.0</h3>
 <ul>
 <li>Changed: <strong>XML-RPC is blocked on every site right after this
 update</strong>, because the new “Disable XML-RPC” switch is on by
@@ -1779,7 +1875,7 @@ plugin is active</li>
 <li>Added: German translations of the new texts (<code>de_DE</code>,
 <code>de_DE_formal</code>)</li>
 </ul>
-<h3 id="section-10">1.0.1</h3>
+<h3 id="section-11">1.0.1</h3>
 <ul>
 <li>Changed: the updater keeps its manifest cache, its failure marker
 and its fetch lock in site transients. On multisite the network now
@@ -1788,7 +1884,7 @@ nothing changes</li>
 <li>Changed: uninstalling also removes the updater’s network-wide cache
 entries, and still the per-site ones 1.0.0 wrote</li>
 </ul>
-<h3 id="section-11">1.0.0</h3>
+<h3 id="section-12">1.0.0</h3>
 <ul>
 <li>Added: Initial release.</li>
 <li>Added: performance switches (emoji, self pingbacks, asset versions,

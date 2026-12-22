@@ -504,10 +504,16 @@ new random URL, build from first and last name, custom) for users who
 may change it, and warns when the display name or nickname still equals
 the login. The settings page shows how many users have a slug that
 reveals the login and offers one confirmed bulk action that gives each
-of them a random one. Both write through <code>wp_update_user()</code>.
-The profile field is saved when the profile form posts, before WordPress
-validates the rest of the form; if WordPress then reports a different
-profile error, the new slug stays saved.</p>
+of them a random one. The bulk action stops after about 20 seconds and
+says how many users are left; run it again to continue. On a site with
+many users <code>wp harden-trim slug protect-all</code> does it in one
+go. Both write through <code>wp_update_user()</code>. The profile field
+is saved when the profile form posts, before WordPress validates the
+rest of the form; if WordPress then reports a different profile error,
+the new slug stays saved.</p>
+<p>XML-RPC: while you allow XML-RPC, a profile edit over it
+(<code>wp.editProfile</code>) keeps the author URL of a user who may not
+change it, and saves the rest.</p>
 <p>REST user search: callers without <code>list_users</code> can search
 <code>user_login</code> by substring in core. With protected slugs that
 column is replaced by the user ID for them, so the search cannot be used
@@ -556,11 +562,13 @@ blocks, author links and feed links, avatars, oEmbed,
 <code>wp_list_authors()</code>, comment classes, the REST API (post
 <code>author</code> and its link, comment <code>author</code>, link,
 <code>author_url</code> and avatars, the users list and
-<code>?author=</code> queries) and in the output of Rank Math, Yoast SEO
-and The SEO Framework (JSON-LD, <code>&lt;meta name="author"&gt;</code>,
-Open Graph and Twitter author tags, Slack data, replacement variables).
-The mapping is one placeholder per real user. A placeholder with an
-author page lists the posts of everyone mapped to it, is listed in
+<code>?author=</code> queries), the WordPress 7.2 abilities
+<code>core/users-query</code> and <code>core/content-query</code> (see
+below) and in the output of Rank Math, Yoast SEO and The SEO Framework
+(JSON-LD, <code>&lt;meta name="author"&gt;</code>, Open Graph and
+Twitter author tags, Slack data, replacement variables). The mapping is
+one placeholder per real user. A placeholder with an author page lists
+the posts of everyone mapped to it, is listed in
 <code>wp_list_authors()</code> and, while “Sitemap users” is switched
 off, gets its own <code>jhtbylines</code> sitemap in the core sitemap
 index.</p>
@@ -571,6 +579,15 @@ unless the current user can <code>edit_posts</code>, so editors see the
 real authors in the block editor (the <code>edit</code> context is never
 rewritten); never wp-admin screens, WP-CLI or cron. The filter
 <code>jpkcom_harden_trim_byline_applies</code> has the final say.</p>
+<p>The same rule holds for the two abilities, which WordPress 7.2 offers
+to every logged-in user and to MCP clients: without
+<code>edit_posts</code>, <code>core/users-query</code> does not find a
+mapped user (not by ID or slug either, and the totals do not count
+them), and <code>core/content-query</code> names the placeholder as
+author. Filtering posts by the real author finds nothing, filtering by
+the placeholder finds the posts of everyone mapped to it. Like the REST
+users list, <code>core/users-query</code> does not list a placeholder,
+because no post is stored under it.</p>
 <p><strong>Placeholder accounts can never log in, by any path, at any
 time.</strong> The login lock is registered when the plugin file loads,
 decides by a marker on the account alone, and stays active while every
@@ -615,11 +632,11 @@ plugins therefore do not work for mapped authors.</li>
 <li>The stored comment author name of a mapped user stays as it was
 written, also in the REST <code>author_name</code> of comments.
 Everything else of the comment (author ID, the author’s website link on
-the front end and in REST, avatars, CSS classes) is rewritten. So where
-a comment list, the Latest Comments block or the REST comments show that
-stored name next to the placeholder’s link and avatar, the mapping is
-visible for every mapped user who comments. Accepted: the name is what
-the commenter wrote.</li>
+the front end and in REST, avatars and the link of the avatar block, CSS
+classes) is rewritten. So where a comment list, the Latest Comments
+block or the REST comments show that stored name next to the
+placeholder’s link and avatar, the mapping is visible for every mapped
+user who comments. Accepted: the name is what the commenter wrote.</li>
 <li>Rank Math caches the sitemap XML as a file without an expiry date
 (or for 100 days in the database), and hiding an author here does not
 clear it, so a newly hidden author stays in the sitemap until something
@@ -796,7 +813,16 @@ editor Notes keep working</strong>: they are comments of type
 and a request for notes (the collection with <code>type=note</code>, or
 an existing note by its ID) reaches WordPress, whose own permission
 checks decide. From WordPress 7.2 on the same holds for reactions to
-notes (<code>type=reaction</code>, or an existing reaction by its ID). A
+notes (<code>type=reaction</code>, or an existing reaction by its ID).
+<strong>Internal records other plugins store as comments stay
+readable</strong>, above all WooCommerce order notes: on the order
+screen, in WooCommerce’s REST API, in My account and in order tracking.
+Product reviews are public comments and are hidden. The filter
+<code>jpkcom_harden_trim_comments_public_types</code> adds further
+public comment types. <strong>Posts created or saved with Quick Edit
+while the switch is on stay closed</strong> for comments after you
+switch it off, so old posts do not start to collect comments and spam
+unnoticed; reopen them with Bulk actions → Edit → Comments: Allow. A
 note’s route whose <code>id</code> parameter names a different comment
 (<code>/wp/v2/comments/&lt;note ID&gt;?id=&lt;comment ID&gt;</code>, or
 that <code>id</code> in the request body, which WordPress would load
@@ -1237,6 +1263,15 @@ found”.</li>
 public.</li>
 <li><code>jpkcom_harden_trim_byline_applies</code> (bool) has the final
 say on whether the byline rewrite applies to the current request.</li>
+<li><code>jpkcom_harden_trim_comments_public_types</code> (array)
+changes the comment types “Disable comments” treats as public:
+<code>review</code>, <code>tutor_course_rating</code>,
+<code>ld_review</code>, <code>cr_qna</code>, <code>tutor_q_and_a</code>,
+<code>wpdiscuz_sticky</code>, <code>like</code>, <code>repost</code>,
+<code>quote</code>, <code>mention</code>, <code>webmention</code>,
+<code>bookmark</code> and <code>favorite</code>. WordPress’ own types
+always count as public. A query for any other type, such as
+<code>order_note</code>, runs.</li>
 <li><code>jpkcom_harden_trim_ai_agents</code> (array) changes the AI
 agents: token =&gt;
 <code>array( 'group' =&gt; 'training' or 'search', 'ua' =&gt; bool )</code>;

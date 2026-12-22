@@ -1095,7 +1095,7 @@ not &quot;tighten&quot; this to <code class="prettyprint">\z</code>: that would 
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">517</span>
+    <span class="phpdocumentor-element-found-in__line">524</span>
 
     </aside>
 
@@ -1109,6 +1109,11 @@ not &quot;tighten&quot; this to <code class="prettyprint">\z</code>: that would 
         <section class="phpdocumentor-description"><p>Decided at dispatch time, after cookie+nonce and application-password
 authentication. An error set earlier (rate limit, another plugin) is
 kept; any other short-circuit result is replaced.</p>
+<p>Errors are returned as a response, not as a <code class="prettyprint">WP_Error</code>: in a batch
+request (<code class="prettyprint">/batch/v1</code>) core passes this result straight on to
+<code class="prettyprint">rest_post_dispatch</code>, where <code class="prettyprint">rest_send_allow_header()</code> calls
+<code class="prettyprint">get_matched_route()</code> on it - a fatal error with a <code class="prettyprint">WP_Error</code>, also with
+one set by another plugin. A single request gets the same bytes either way.</p>
 </section>
 
         <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
@@ -1156,13 +1161,19 @@ kept; any other short-circuit result is replaced.</p>
                                             <span class="phpdocumentor-tag-link">1.0.0</span>
                                                                                                         
                                     </dd>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.4.2</span>
+                                                                                                            <section class="phpdocumentor-description"><p>Returns a response instead of a WP_Error.</p>
+</section>
+
+                                    </dd>
                         </dl>
 
             <section>
         <h5 class="phpdocumentor-return-value__heading">Return values</h5>
         <span class="phpdocumentor-signature__response_type">mixed</span>
                     &mdash;
-                <section class="phpdocumentor-description"><p>The result, or a WP_Error with status 401.</p>
+                <section class="phpdocumentor-description"><p>The result, or the error response (status 401).</p>
 </section>
 
             </section>
@@ -1177,7 +1188,7 @@ kept; any other short-circuit result is replaced.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">547</span>
+    <span class="phpdocumentor-element-found-in__line">565</span>
 
     </aside>
 
@@ -1237,7 +1248,7 @@ kept; any other short-circuit result is replaced.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">571</span>
+    <span class="phpdocumentor-element-found-in__line">589</span>
 
     </aside>
 
@@ -1297,7 +1308,7 @@ kept; any other short-circuit result is replaced.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">590</span>
+    <span class="phpdocumentor-element-found-in__line">608</span>
 
     </aside>
 
@@ -1366,7 +1377,7 @@ kept; any other short-circuit result is replaced.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">608</span>
+    <span class="phpdocumentor-element-found-in__line">626</span>
 
     </aside>
 
@@ -1426,7 +1437,7 @@ kept; any other short-circuit result is replaced.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">633</span>
+    <span class="phpdocumentor-element-found-in__line">651</span>
 
     </aside>
 
@@ -1507,7 +1518,7 @@ it is not translated; translating here could load the text domain early.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">656</span>
+    <span class="phpdocumentor-element-found-in__line">674</span>
 
     </aside>
 
@@ -1549,7 +1560,7 @@ it is not translated; translating here could load the text domain early.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">674</span>
+    <span class="phpdocumentor-element-found-in__line">692</span>
 
     </aside>
 
@@ -1609,7 +1620,7 @@ it is not translated; translating here could load the text domain early.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">696</span>
+    <span class="phpdocumentor-element-found-in__line">714</span>
 
     </aside>
 
@@ -1672,7 +1683,7 @@ e-mail address. A URL another plugin already set is kept.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">724</span>
+    <span class="phpdocumentor-element-found-in__line">742</span>
 
     </aside>
 
@@ -1738,7 +1749,7 @@ anonymises its first valid address.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">774</span>
+    <span class="phpdocumentor-element-found-in__line">792</span>
 
     </aside>
 
@@ -1803,7 +1814,7 @@ unchanged when the current site does not anonymise.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">810</span>
+    <span class="phpdocumentor-element-found-in__line">828</span>
 
     </aside>
 
@@ -1910,7 +1921,7 @@ the site removed core's flood check.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">843</span>
+    <span class="phpdocumentor-element-found-in__line">861</span>
 
     </aside>
 
@@ -1970,7 +1981,7 @@ the site removed core's flood check.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">867</span>
+    <span class="phpdocumentor-element-found-in__line">885</span>
 
     </aside>
 
@@ -2036,7 +2047,7 @@ the parameter goes before a fragment.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">921</span>
+    <span class="phpdocumentor-element-found-in__line">939</span>
 
     </aside>
 
@@ -2099,7 +2110,7 @@ stay as they are. Idempotent.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">950</span>
+    <span class="phpdocumentor-element-found-in__line">968</span>
 
     </aside>
 
@@ -2159,7 +2170,7 @@ stay as they are. Idempotent.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">967</span>
+    <span class="phpdocumentor-element-found-in__line">985</span>
 
     </aside>
 
@@ -2228,7 +2239,7 @@ stay as they are. Idempotent.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">992</span>
+    <span class="phpdocumentor-element-found-in__line">1010</span>
 
     </aside>
 
@@ -2309,7 +2320,7 @@ changed.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1029</span>
+    <span class="phpdocumentor-element-found-in__line">1047</span>
 
     </aside>
 
@@ -2369,7 +2380,7 @@ changed.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/features-privacy.php"><a href="files/includes-features-privacy.html"><abbr title="includes/features-privacy.php">features-privacy.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">1054</span>
+    <span class="phpdocumentor-element-found-in__line">1072</span>
 
     </aside>
 

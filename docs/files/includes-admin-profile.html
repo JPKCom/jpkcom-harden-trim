@@ -158,13 +158,6 @@ the stored slug back, so the person would never learn why nothing changed.</p>
 </h4>
 <dl class="phpdocumentor-table-of-contents">
             <dt class="phpdocumentor-table-of-contents__entry -function -">
-    <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_can_edit_slug">jpkcom_harden_trim_can_edit_slug()</a>
-    <span>
-                                &nbsp;: bool    </span>
-</dt>
-<dd>Whether the current user may change this user&#039;s author URL.</dd>
-
-            <dt class="phpdocumentor-table-of-contents__entry -function -">
     <a class="" href="namespaces/default.html#function_jpkcom_harden_trim_slug_field_active">jpkcom_harden_trim_slug_field_active()</a>
     <span>
                                 &nbsp;: bool    </span>
@@ -211,68 +204,6 @@ the stored slug back, so the person would never learn why nothing changed.</p>
 
         </h3>
                     <article class="phpdocumentor-element -function - ">
-    <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_can_edit_slug">
-        jpkcom_harden_trim_can_edit_slug()
-        <a href="namespaces/default.html#function_jpkcom_harden_trim_can_edit_slug" class="headerlink"><i class="fas fa-link"></i></a>
-
-    </h4>
-    <aside class="phpdocumentor-element-found-in">
-    <abbr class="phpdocumentor-element-found-in__file" title="includes/admin-profile.php"><a href="files/includes-admin-profile.html"><abbr title="includes/admin-profile.php">admin-profile.php</abbr></a></abbr>
-    :
-    <span class="phpdocumentor-element-found-in__line">36</span>
-
-    </aside>
-
-        <p class="phpdocumentor-summary">Whether the current user may change this user&#039;s author URL.</p>
-
-    
-    <code class="phpdocumentor-code phpdocumentor-signature ">
-    <span class="phpdocumentor-signature__visibility"></span>
-                    <span class="phpdocumentor-signature__name">jpkcom_harden_trim_can_edit_slug</span><span>(</span><span class="phpdocumentor-signature__argument"><span class="phpdocumentor-signature__argument__type"><abbr title="\WP_User">WP_User</abbr>&nbsp;</span><span class="phpdocumentor-signature__argument__name">$user</span></span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">bool</span></code>
-
-        <section class="phpdocumentor-description"><p>The same authority rule as the REST guard
-(jpkcom_harden_trim_rest_slug_guard()). Multisite: super admins only
-(the slug is network-wide, self-service is not offered). Single site:
-the own slug needs self-service or <code class="prettyprint">manage_options</code>, another user's slug
-needs <code class="prettyprint">manage_options</code>; both need <code class="prettyprint">edit_user</code> on the target.</p>
-</section>
-
-        <h5 class="phpdocumentor-argument-list__heading">Parameters</h5>
-    <dl class="phpdocumentor-argument-list">
-                    <dt class="phpdocumentor-argument-list__entry">
-                <span class="phpdocumentor-argument-list__argument__name">$user</span>
-                : <span class="phpdocumentor-argument-list__argument__type"><abbr title="\WP_User">WP_User</abbr></span>
-                            </dt>
-            <dd class="phpdocumentor-argument-list__definition">
-                    <section class="phpdocumentor-description"><p>The profile's user.</p>
-</section>
-
-            </dd>
-            </dl>
-
-    
-    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_harden_trim_can_edit_slug_tags">
-        Tags
-        <a href="namespaces/default.html#function_jpkcom_harden_trim_can_edit_slug_tags" class="headerlink"><i class="fas fa-link"></i></a>
-
-    </h5>
-    <dl class="phpdocumentor-tag-list">
-                    <dt class="phpdocumentor-tag-list__entry">
-                <span class="phpdocumentor-tag__name">since</span>
-            </dt>
-                            <dd class="phpdocumentor-tag-list__definition">
-                                            <span class="phpdocumentor-tag-link">1.3.0</span>
-                                                                                                        
-                                    </dd>
-                        </dl>
-
-            <section>
-        <h5 class="phpdocumentor-return-value__heading">Return values</h5>
-        <span class="phpdocumentor-signature__response_type">bool</span>
-            </section>
-
-</article>
-                    <article class="phpdocumentor-element -function - ">
     <h4 class="phpdocumentor-element__name" id="function_jpkcom_harden_trim_slug_field_active">
         jpkcom_harden_trim_slug_field_active()
         <a href="namespaces/default.html#function_jpkcom_harden_trim_slug_field_active" class="headerlink"><i class="fas fa-link"></i></a>
@@ -281,7 +212,7 @@ needs <code class="prettyprint">manage_options</code>; both need <code class="pr
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/admin-profile.php"><a href="files/includes-admin-profile.html"><abbr title="includes/admin-profile.php">admin-profile.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">73</span>
+    <span class="phpdocumentor-element-found-in__line">33</span>
 
     </aside>
 
@@ -329,7 +260,7 @@ checked here; a paused section (ActivityPub) never acts.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/admin-profile.php"><a href="files/includes-admin-profile.html"><abbr title="includes/admin-profile.php">admin-profile.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">99</span>
+    <span class="phpdocumentor-element-found-in__line">59</span>
 
     </aside>
 
@@ -387,7 +318,7 @@ line with the current URL.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/admin-profile.php"><a href="files/includes-admin-profile.html"><abbr title="includes/admin-profile.php">admin-profile.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">159</span>
+    <span class="phpdocumentor-element-found-in__line">119</span>
 
     </aside>
 
@@ -456,7 +387,7 @@ line with the current URL.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/admin-profile.php"><a href="files/includes-admin-profile.html"><abbr title="includes/admin-profile.php">admin-profile.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">194</span>
+    <span class="phpdocumentor-element-found-in__line">154</span>
 
     </aside>
 
@@ -515,7 +446,7 @@ profile errors with the caller-appropriate message, nothing is written.</p>
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="includes/admin-profile.php"><a href="files/includes-admin-profile.html"><abbr title="includes/admin-profile.php">admin-profile.php</abbr></a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">264</span>
+    <span class="phpdocumentor-element-found-in__line">224</span>
 
     </aside>
 
@@ -581,7 +512,6 @@ profile errors with the caller-appropriate message, nothing is written.</p>
                 <li>
                     <ul class="phpdocumentor-list -clean">
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_add_slug_profile_errors">jpkcom_harden_trim_add_slug_profile_errors()</a></li>
-                                                    <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_can_edit_slug">jpkcom_harden_trim_can_edit_slug()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_render_slug_field">jpkcom_harden_trim_render_slug_field()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_save_slug_field">jpkcom_harden_trim_save_slug_field()</a></li>
                                                     <li class=""><a href="namespaces/default.html#function_jpkcom_harden_trim_slug_field_active">jpkcom_harden_trim_slug_field_active()</a></li>

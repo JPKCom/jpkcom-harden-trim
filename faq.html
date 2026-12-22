@@ -35,6 +35,13 @@ themes?</h3>
 <p>Yes. Block library CSS and global styles are unavailable with block
 themes (the switches are disabled and do nothing there), because a block
 theme depends on those styles.</p>
+<h3 id="where-are-my-woocommerce-order-notes-and-product-reviews">Where
+are my WooCommerce order notes and product reviews?</h3>
+<p>With “Disable comments” on, version 1.4.1 and older hid order notes
+on the order screen, in WooCommerce’s REST API, in My account and in
+order tracking. They were never deleted and are visible again since
+1.4.2. Product reviews are public comments and stay hidden while the
+switch is on.</p>
 <h3 id="does-it-overlap-with-rank-math-caching-plugins-or-defender">Does
 it overlap with Rank Math, caching plugins or Defender?</h3>
 <p>Possibly. SEO plugins may remove the same <code>&lt;head&gt;</code>
@@ -56,8 +63,9 @@ JPKCom Disable Comments up to 1.0.10 removes the REST comment routes,
 which breaks block editor Notes even with this switch; update it to
 1.0.11 or later. On WordPress 7.2 the same goes for reactions to Notes:
 JPKCom Disable Comments before 1.0.14 refuses them even with this
-switch; update it to 1.0.14. Hiding the login URL stays with JPKCom Hide
-Login; this plugin does not duplicate it.</p>
+switch; update it to 1.0.14. And before 1.0.15 it hides WooCommerce
+order notes even with this switch; update it to 1.0.15. Hiding the login
+URL stays with JPKCom Hide Login; this plugin does not duplicate it.</p>
 <h3 id="is-this-for-activitypub-sites">Is this for ActivityPub
 sites?</h3>
 <p>No. The Authors section is not meant for sites that federate their
