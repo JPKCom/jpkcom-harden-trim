@@ -31,6 +31,11 @@ foreach ( array( 'settings-schema', 'settings-store', 'features', 'authors', 'fe
 	require_once $root . '/includes/' . $jht_module . '.php';
 }
 
+if ( ! function_exists( function: 'get_comment' ) ) {
+	function get_comment( $comment = null ) {
+		return null;
+	}
+}
 if ( ! function_exists( function: 'get_post_field' ) ) {
 	function get_post_field( string $field, $post = null ) {
 		return $GLOBALS['jht_posts'][ (int) $post ][ $field ] ?? '';

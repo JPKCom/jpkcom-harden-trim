@@ -542,4 +542,30 @@ chk( 'search: unchanged while paused', array( 'user_login' ) === ( $out['paused'
 $GLOBALS['jht_caps'] = array();
 chk( 'search: under WP-CLI user_login stays', defined( 'WP_CLI' ) && array( 'user_login' ) === jpkcom_harden_trim_filter_user_search_columns( array( 'user_login' ), 'x', null ) );
 
+// XML-RPC (`wp.editProfile`): the only save that reaches wp_update_user() without a right check on
+// the slug. Last, because the constant cannot be undefined again.
+define( constant_name: 'XMLRPC_REQUEST', value: true );
+$sl_xmlrpc = static function ( array $caps, array $extra = array(), string $slug = 'other-name', bool $super = false, bool $multisite = false ) use ( $net_file ): string {
+	sl_enforce_setup( $extra );
+	$id = jht_add_user( array( 'user_login' => 'xr-user', 'user_nicename' => 'random12slug', 'display_name' => 'XR', 'roles' => array( 'subscriber' ) ) );
+	if ( $multisite ) {
+		$GLOBALS['jht_state']['multisite'] = true;
+		$GLOBALS['jht_state']['main_site'] = 1;
+		$GLOBALS['jht_network']['sitewide'] = array( $net_file );
+		$GLOBALS['jht_sites'][1]           = array( jpkcom_harden_trim_option_name() => array( 'schema' => 1, 'updated' => '', 'settings' => array_merge( jpkcom_harden_trim_defaults(), array( 'author_slugs' => 'protected' ), $extra ) ) );
+		$GLOBALS['jht_state']['super_admins'] = $super ? array( $id ) : array();
+		jpkcom_harden_trim_author_slug_policy_reset();
+	}
+	$GLOBALS['jht_user_id'] = $id;
+	$GLOBALS['jht_caps']    = $caps;
+	wp_update_user( array( 'ID' => $id, 'user_nicename' => $slug, 'display_name' => 'New name' ) );
+	return get_userdata( $id )->user_nicename . '|' . get_userdata( $id )->display_name;
+};
+chk( 'xmlrpc: a user without the right keeps the slug, the rest of the profile is saved', 'random12slug|New name' === $sl_xmlrpc( array( 'edit_user' => true ) ) );
+chk( 'xmlrpc: with self-service the user changes the slug', 'other-name|New name' === $sl_xmlrpc( array( 'edit_user' => true ), array( 'author_slug_self_service' => true ) ) );
+chk( 'xmlrpc: an administrator changes the slug', 'other-name|New name' === $sl_xmlrpc( array( 'edit_user' => true, 'manage_options' => true ) ) );
+chk( 'xmlrpc: a slug that breaks a rule is refused for an administrator too', 'random12slug|New name' === $sl_xmlrpc( array( 'edit_user' => true, 'manage_options' => true ), array(), 'xr-user' ) );
+chk( 'xmlrpc, multisite: a site administrator keeps the slug', 'random12slug|New name' === $sl_xmlrpc( array( 'edit_user' => true, 'manage_options' => true ), array( 'author_slug_self_service' => true ), 'other-name', false, true ) );
+chk( 'xmlrpc, multisite: a super admin changes the slug', 'other-name|New name' === $sl_xmlrpc( array( 'edit_user' => true ), array(), 'other-name', true, true ) );
+
 summary();

@@ -510,7 +510,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_author_block_link' 
 	 * (esc_url'd, so no `>` inside an attribute). Only an anchor whose `href`
 	 * is that exact URL is removed; its content stays, and so does any other
 	 * link (a bio's, say). WP_HTML_Tag_Processor cannot unwrap an element, so
-	 * the known block markup is matched literally instead.
+	 * the known block markup is matched literally instead. A comment's avatar
+	 * links the commenter's website instead, see
+	 * jpkcom_harden_trim_byline_comment_avatar_link().
 	 *
 	 * @since 1.3.0
 	 *
@@ -522,6 +524,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_author_block_link' 
 	function jpkcom_harden_trim_filter_author_block_link( mixed $content, mixed $parsed = array(), mixed $block = null ): mixed {
 		if ( ! is_string( $content ) || ! is_array( $parsed ) || false === stripos( $content, '<a ' ) ) {
 			return $content;
+		}
+
+		if ( 'core/avatar' === ( $parsed['blockName'] ?? '' ) && is_object( $block ) && isset( $block->context['commentId'] ) ) {
+			return jpkcom_harden_trim_byline_comment_avatar_link( $content, (int) $block->context['commentId'] );
 		}
 
 		$id = jpkcom_harden_trim_block_author_id(
@@ -556,6 +562,54 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_author_block_link' 
 			},
 			$content
 		) ?? $content;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_comment_avatar_link' ) ) {
+
+	/**
+	 * The avatar block of a comment: a mapped commenter links the placeholder's website.
+	 *
+	 * Core reads the stored `comment_author_url` property here
+	 * (wp-includes/blocks/avatar.php), so `get_comment_author_url` and its
+	 * rewrite (jpkcom_harden_trim_byline_comment_author_url()) do not run. The
+	 * link gets the same URL as the commenter's name, or goes when the
+	 * placeholder has none.
+	 *
+	 * @since 1.4.2
+	 *
+	 * @param string $content    Rendered block.
+	 * @param int    $comment_id Comment ID.
+	 * @return string
+	 */
+	function jpkcom_harden_trim_byline_comment_avatar_link( string $content, int $comment_id ): string {
+		$comment = $comment_id > 0 ? get_comment( $comment_id ) : null;
+
+		if ( ! is_object( $comment ) || jpkcom_harden_trim_byline_target( (int) ( $comment->user_id ?? 0 ) ) <= 0 ) {
+			return $content;
+		}
+
+		$url = (string) jpkcom_harden_trim_byline_comment_author_url( '', $comment_id, $comment );
+
+		// A PCRE failure returns null: rather no avatar than the real website.
+		return preg_replace_callback(
+			'#(<a\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>)(.*?)</a>#is',
+			static function ( array $m ) use ( $url ): string {
+				if ( ! in_array( 'wp-block-avatar__link', explode( ' ', (string) jpkcom_harden_trim_tag_attribute( $m[1], 'class' ) ), true ) ) {
+					return $m[0];
+				}
+
+				if ( '' === $url ) {
+					return $m[2];
+				}
+
+				$tag = preg_replace_callback( '#(\shref=)(?:"[^"]*"|\'[^\']*\')#i', static fn( array $h ): string => $h[1] . '"' . $url . '"', $m[1], 1, $done );
+
+				return 1 === $done ? $tag . $m[2] . '</a>' : $m[2];
+			},
+			$content
+		) ?? '';
 	}
 
 }
@@ -687,6 +741,48 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_slug_reveals_login_text' )
 
 }
 
+if ( ! function_exists( function: 'jpkcom_harden_trim_can_edit_slug' ) ) {
+
+	/**
+	 * Whether the current user may change this user's author URL.
+	 *
+	 * The same authority rule as the REST guard
+	 * (jpkcom_harden_trim_rest_slug_guard()). Multisite: super admins only
+	 * (the slug is network-wide, self-service is not offered). Single site:
+	 * the own slug needs self-service or `manage_options`, another user's slug
+	 * needs `manage_options`; both need `edit_user` on the target.
+	 *
+	 * Loaded on every request (since 1.4.2): the save backstop needs it over XML-RPC.
+	 *
+	 * @since 1.3.0
+	 *
+	 * @param WP_User $user The profile's user.
+	 * @return bool
+	 */
+	function jpkcom_harden_trim_can_edit_slug( WP_User $user ): bool {
+		$current = (int) get_current_user_id();
+
+		if ( $current <= 0 || (int) $user->ID <= 0 ) {
+			return false;
+		}
+
+		if ( is_multisite() ) {
+			return is_super_admin( $current );
+		}
+
+		if ( ! current_user_can( 'edit_user', (int) $user->ID ) ) {
+			return false;
+		}
+
+		if ( (int) $user->ID === $current ) {
+			return true === jpkcom_harden_trim_author_slug_policy()['self_service'] || current_user_can( 'manage_options' );
+		}
+
+		return current_user_can( 'manage_options' );
+	}
+
+}
+
 if ( ! function_exists( function: 'jpkcom_harden_trim_enforce_slug_on_save' ) ) {
 
 	/**
@@ -695,7 +791,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_enforce_slug_on_save' ) ) 
 	 * Validates the raw `$userdata['user_nicename']` (`$data` already carries
 	 * core's `-2` suffix). A save that does not change the slug is never
 	 * touched. On an update a rule break (or core deriving the login because
-	 * no slug was sent) puts the stored slug back. A new user keeps an
+	 * no slug was sent) puts the stored slug back, and so does an XML-RPC
+	 * profile edit by a user who may not change the slug (since 1.4.2). A new user keeps an
 	 * explicit slug that passes the rules and otherwise gets a random one, or
 	 * core's value when none could be drawn. Placeholders are skipped (their
 	 * own path). Never returns empty data.
@@ -734,7 +831,16 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_enforce_slug_on_save' ) ) 
 			// No slug sent: core derived one from the login, judged on its result.
 			$candidate = '' !== $raw ? $raw : (string) ( $data['user_nicename'] ?? '' );
 
-			if ( $candidate === $stored || null === jpkcom_harden_trim_slug_violation( $candidate, $user ) ) {
+			if ( $candidate === $stored ) {
+				return $data;
+			}
+
+			// The profile screen and REST refuse a user who may not change the slug before they
+			// save; `wp.editProfile` (XML-RPC) has no such check and saves straight away. Other
+			// callers of wp_update_user() (WP-CLI, imports, plugins) stay free to set a good slug.
+			$xmlrpc = defined( constant_name: 'XMLRPC_REQUEST' ) && (bool) constant( name: 'XMLRPC_REQUEST' );
+
+			if ( null === jpkcom_harden_trim_slug_violation( $candidate, $user ) && ( ! $xmlrpc || jpkcom_harden_trim_can_edit_slug( $user ) ) ) {
 				return $data;
 			}
 
@@ -967,6 +1073,9 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_byline_hooks' ) )
 		// After the hidden-author callback (10): both apply the same include/exclude rule.
 		add_filter( 'wp_list_authors_args', 'jpkcom_harden_trim_byline_list_authors', 11, 2 );
 		add_action( 'rest_api_init', 'jpkcom_harden_trim_byline_register_rest' );
+		// The two core abilities exist from WordPress 7.2 on.
+		add_action( 'wp_before_execute_ability', 'jpkcom_harden_trim_byline_ability_start' );
+		add_filter( 'wp_ability_execute_result', 'jpkcom_harden_trim_byline_ability_result', 10, 2 );
 
 		// A placeholder's archive lists its mapped users' posts; the list, counts and sitemap follow.
 		add_action( 'pre_get_posts', 'jpkcom_harden_trim_placeholder_archive_query' );
@@ -1782,6 +1891,222 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_byline_rest_user_query' ) 
 		$mapped = jpkcom_harden_trim_byline_mapped_ids();
 
 		return array() === $mapped ? $args : jpkcom_harden_trim_list_args_without( $args, $mapped );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_ability_start' ) ) {
+
+	/**
+	 * `wp_before_execute_ability`: rewrite the two core abilities that name authors.
+	 *
+	 * `core/users-query` and `core/content-query` (WordPress 7.2) run
+	 * WP_User_Query and WP_Query directly, so none of the `wp/v2` filters above
+	 * fires. The query filters added here live for the one run only: core
+	 * fires this action after the input and permission checks, so an early
+	 * exit adds nothing, and it applies `wp_ability_execute_result`
+	 * (jpkcom_harden_trim_byline_ability_result(), which removes them) after
+	 * the callback in every case, also when it failed.
+	 *
+	 * @since 1.4.2
+	 *
+	 * @param mixed $name Ability name.
+	 * @return void
+	 */
+	function jpkcom_harden_trim_byline_ability_start( mixed $name = '' ): void {
+		if ( ! in_array( $name, array( 'core/users-query', 'core/content-query' ), true ) || ! jpkcom_harden_trim_byline_applies() ) {
+			return;
+		}
+
+		// Looked up before the query filters are added: the lookup is a user query itself.
+		if ( array() === jpkcom_harden_trim_byline_mapped_ids() ) {
+			return;
+		}
+
+		jpkcom_harden_trim_byline_ability_posts( array() );
+
+		if ( 'core/users-query' === $name ) {
+			add_action( 'pre_get_users', 'jpkcom_harden_trim_byline_ability_users', PHP_INT_MAX );
+		} else {
+			add_action( 'pre_get_posts', 'jpkcom_harden_trim_byline_ability_content', PHP_INT_MAX );
+			add_filter( 'the_posts', 'jpkcom_harden_trim_byline_ability_posts', PHP_INT_MAX );
+			add_action( 'the_post', 'jpkcom_harden_trim_byline_ability_stop', 0 );
+		}
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_ability_stop' ) ) {
+
+	/**
+	 * Remove the query filters of an ability run.
+	 *
+	 * Also a `the_post` callback: `core/content-query` sets a post up only
+	 * after its own queries are done, and queries inside the rendered content
+	 * are none of this rewrite's business.
+	 *
+	 * @since 1.4.2
+	 *
+	 * @return void
+	 */
+	function jpkcom_harden_trim_byline_ability_stop(): void {
+		remove_action( 'pre_get_users', 'jpkcom_harden_trim_byline_ability_users', PHP_INT_MAX );
+		remove_action( 'pre_get_posts', 'jpkcom_harden_trim_byline_ability_content', PHP_INT_MAX );
+		remove_filter( 'the_posts', 'jpkcom_harden_trim_byline_ability_posts', PHP_INT_MAX );
+		remove_action( 'the_post', 'jpkcom_harden_trim_byline_ability_stop', 0 );
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_ability_users' ) ) {
+
+	/**
+	 * `pre_get_users` during `core/users-query`: mapped real users are not found.
+	 *
+	 * Same include/exclude rule as over `wp/v2/users`; it also covers
+	 * `where.ids` (`include`), `where.slugs` and the totals.
+	 *
+	 * @since 1.4.2
+	 *
+	 * @param mixed $query The WP_User_Query.
+	 * @return void
+	 */
+	function jpkcom_harden_trim_byline_ability_users( mixed $query = null ): void {
+		if ( is_object( $query ) && isset( $query->query_vars ) && is_array( $query->query_vars ) ) {
+			$query->query_vars = jpkcom_harden_trim_list_args_without( $query->query_vars, jpkcom_harden_trim_byline_mapped_ids() );
+		}
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_ability_content' ) ) {
+
+	/**
+	 * `pre_get_posts` during `core/content-query`: the author filter works on the author shown.
+	 *
+	 * The ability turns `where.author` (id or slug) into the `author` query
+	 * var. As in jpkcom_harden_trim_byline_rest_query(), a mapped real ID finds
+	 * nothing and a placeholder finds the posts of its mapped users.
+	 *
+	 * @since 1.4.2
+	 *
+	 * @param mixed $query The WP_Query.
+	 * @return void
+	 */
+	function jpkcom_harden_trim_byline_ability_content( mixed $query = null ): void {
+		$author = $query instanceof WP_Query ? (int) $query->get( 'author' ) : 0;
+
+		if ( $author <= 0 ) {
+			return;
+		}
+
+		$query->set( 'author', '' );
+
+		foreach ( jpkcom_harden_trim_byline_rest_query( array( 'author__in' => array( $author ) ) ) as $key => $value ) {
+			$query->set( $key, $value );
+		}
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_ability_posts' ) ) {
+
+	/**
+	 * `the_posts` during `core/content-query`: remember the authors in list order.
+	 *
+	 * Needed for a request that asks for neither the post ID nor the author ID:
+	 * its rows do not say whose post they are.
+	 *
+	 * @since 1.4.2
+	 *
+	 * @param mixed $posts The posts found (returned unchanged), or null to read the list.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_ability_posts( mixed $posts = null ): mixed {
+		static $authors = array();
+
+		if ( null === $posts ) {
+			return $authors;
+		}
+
+		$authors = array();
+
+		foreach ( is_array( $posts ) ? $posts : array() as $post ) {
+			$authors[] = is_object( $post ) ? (int) ( $post->post_author ?? 0 ) : 0;
+		}
+
+		return $posts;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_byline_ability_result' ) ) {
+
+	/**
+	 * `wp_ability_execute_result`: end the rewrite and name the placeholder in the posts.
+	 *
+	 * Only the author keys a row already has are replaced. If a row's author
+	 * cannot be told (posts the ability left out, and neither ID requested),
+	 * its name and slug become null, which the ability's schema allows.
+	 *
+	 * @since 1.4.2
+	 *
+	 * @param mixed $result The ability's result, possibly a WP_Error.
+	 * @param mixed $name   Ability name.
+	 * @return mixed
+	 */
+	function jpkcom_harden_trim_byline_ability_result( mixed $result, mixed $name = '' ): mixed {
+		if ( ! in_array( $name, array( 'core/users-query', 'core/content-query' ), true ) ) {
+			return $result;
+		}
+
+		jpkcom_harden_trim_byline_ability_stop();
+
+		$listed = jpkcom_harden_trim_byline_ability_posts();
+
+		// A run inside the rendered content of another one must not leave its list to that one.
+		jpkcom_harden_trim_byline_ability_posts( array() );
+
+		if ( 'core/content-query' !== $name || ! is_array( $result ) || ! is_array( $result['items'] ?? null ) || ! jpkcom_harden_trim_byline_applies() || array() === jpkcom_harden_trim_byline_mapped_ids() ) {
+			return $result;
+		}
+
+		$aligned = count( $listed ) === count( $result['items'] );
+
+		foreach ( array_values( $result['items'] ) as $index => $item ) {
+			if ( ! is_array( $item ) || ! is_array( $item['author'] ?? null ) ) {
+				continue;
+			}
+
+			$author = $item['author'];
+
+			if ( isset( $author['id'] ) ) {
+				$real = (int) $author['id'];
+			} elseif ( isset( $item['id'] ) ) {
+				$post = get_post( (int) $item['id'] );
+				$real = is_object( $post ) ? (int) $post->post_author : 0;
+			} else {
+				$real = $aligned ? $listed[ $index ] : 0;
+			}
+
+			$shown = jpkcom_harden_trim_byline_target( $real );
+			$user  = $shown > 0 ? get_userdata( $shown ) : false;
+
+			if ( $real > 0 && ! $user instanceof WP_User ) {
+				continue;
+			}
+
+			$values = array(
+				'id'   => $shown,
+				'name' => $user instanceof WP_User ? (string) $user->display_name : null,
+				'slug' => $user instanceof WP_User ? (string) $user->user_nicename : null,
+			);
+
+			// Without a known author there is no ID in the row either, so `id` is never set to 0.
+			$result['items'][ $index ]['author'] = array_replace( $author, array_intersect_key( $values, $author ) );
+		}
+
+		return $result;
 	}
 
 }

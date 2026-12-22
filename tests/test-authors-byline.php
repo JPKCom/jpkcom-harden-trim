@@ -108,6 +108,11 @@ if ( ! function_exists( function: 'get_queried_object' ) ) {
 		return $GLOBALS['jht_queried'] ?? null;
 	}
 }
+if ( ! function_exists( function: 'get_comment' ) ) {
+	function get_comment( $comment = null ) {
+		return $GLOBALS['jht_comments'][ (int) $comment ] ?? null;
+	}
+}
 if ( ! function_exists( function: 'get_post' ) ) {
 	function get_post( $post = null ) {
 		return $GLOBALS['jht_cur_post'] ?? null;
@@ -879,6 +884,156 @@ if ( is_object( $prov ) ) {
 	$prov->get_url_list( 1 );
 	chk( 'sitemap: the id list is built once per request (max pages and list share it)', count( $GLOBALS['jht_get_users_args'] ) <= 3 );
 }
+
+// The abilities core/users-query and core/content-query (WordPress 7.2) run their queries
+// directly. The two runners below fire the hooks in core's order (class-wp-ability.php:1019-1108,
+// abilities/class-wp-abilities-users.php:176, class-wp-abilities-content.php:401).
+
+/** One entry of the posts table for the content runner. */
+function jht_ab_post( int $id, int $author ): WP_Post {
+	$post              = new JhtBlPost( $id, 'post' );
+	$post->post_author = $author;
+	return $post;
+}
+
+/**
+ * core/users-query: the IDs found. `$where` holds WP_User_Query vars.
+ *
+ * @return int[]|WP_Error
+ */
+function jht_ab_users( array $where = array(), bool $allowed = true, bool $fails = false ) {
+	if ( ! $allowed ) {
+		return new WP_Error( 'ability_invalid_permissions' );
+	}
+	do_action( 'wp_before_execute_ability', 'core/users-query', $where, null );
+	$query             = new stdClass();
+	$query->query_vars = $where + array( 'include' => array(), 'exclude' => array(), 'has_published_posts' => array( 'post' ) );
+	do_action( 'pre_get_users', $query );
+	$vars = array_filter( $query->query_vars );
+	$rows = array_map( static fn( int $id ): array => array( 'id' => $id ), jht_filter_user_ids( $vars ) );
+	$out  = $fails ? new WP_Error( 'failed' ) : array( 'items' => $rows, 'pagination' => array( 'total' => count( $rows ), 'total_pages' => 1 ) );
+	$out  = apply_filters( 'wp_ability_execute_result', $out, 'core/users-query', $where, null );
+	return $out instanceof WP_Error ? $out : array_column( $out['items'], 'id' );
+}
+
+/**
+ * core/content-query over posts 501 (author 5, mapped), 502 (author 6) and 503 (author 9, the placeholder).
+ *
+ * @param array<string,int> $args   `author` as the ability passes it to WP_Query.
+ * @param string[]          $fields Requested row keys: id, author.id, author.name, author.slug.
+ * @param int[]             $skip   Posts the ability leaves out of the rows.
+ * @param callable|null     $render Runs while the first post is set up.
+ */
+function jht_ab_content( array $args = array(), array $fields = array( 'id', 'author.id', 'author.name', 'author.slug' ), array $skip = array(), ?callable $render = null ): array {
+	do_action( 'wp_before_execute_ability', 'core/content-query', $args, null );
+	$query = new JhtPhQuery( $args, false );
+	do_action( 'pre_get_posts', $query );
+	$in = array() !== $query->get( 'author__in' ) ? $query->get( 'author__in' ) : array_filter( array( (int) $query->get( 'author' ) ) );
+	$db = array( 501 => 5, 502 => 6, 503 => 9 );
+	if ( array() !== $query->get( 'post__in' ) ) {
+		$db = array_intersect_key( $db, array_flip( $query->get( 'post__in' ) ) );
+	}
+	if ( array() !== $in ) {
+		$db = array_intersect( $db, $in );
+	}
+	$posts = apply_filters( 'the_posts', array_map( 'jht_ab_post', array_keys( $db ), $db ), $query );
+	$items = array();
+	foreach ( $posts as $post ) {
+		if ( in_array( $post->ID, $skip, true ) ) {
+			continue;
+		}
+		do_action( 'the_post', $post, $query );
+		if ( null !== $render ) {
+			$render();
+			$render = null;
+		}
+		$user  = get_userdata( $post->post_author );
+		$row   = array( 'id' => $post->ID );
+		$full  = array( 'id' => $post->post_author, 'name' => $user->display_name, 'slug' => $user->user_nicename );
+		foreach ( $full as $key => $value ) {
+			if ( in_array( 'author.' . $key, $fields, true ) ) {
+				$row['author'][ $key ] = $value;
+			}
+		}
+		if ( ! in_array( 'id', $fields, true ) ) {
+			unset( $row['id'] );
+		}
+		$items[] = $row;
+	}
+	return apply_filters( 'wp_ability_execute_result', array( 'items' => $items, 'pagination' => array( 'total' => count( $posts ), 'total_pages' => 1 ) ), 'core/content-query', $args, null );
+}
+
+/** Whether a query filter of a run is still registered. */
+function jht_ab_left(): bool {
+	return false !== has_filter( 'pre_get_users' ) || false !== has_filter( 'the_posts' ) || false !== has_filter( 'pre_get_posts', 'jpkcom_harden_trim_byline_ability_content' ) || 0 === has_filter( 'the_post' );
+}
+
+jht_bl_on();
+jht_bl_ctx( 'rest_sub' );
+chk( 'ability users (subscriber): the mapped author is not listed', array( 6, 9 ) === jht_ab_users() );
+chk( 'ability users: where.ids with the mapped author finds nobody', array() === jht_ab_users( array( 'include' => array( 5 ) ) ) );
+chk( 'ability users: where.ids keeps the others', array( 6 ) === jht_ab_users( array( 'include' => array( 5, 6 ) ) ) );
+chk( 'ability users: no filter left after the run', ! jht_ab_left() );
+jht_ab_users( array(), true, true );
+chk( 'ability users: no filter left after a failed run', ! jht_ab_left() );
+jht_ab_users( array(), false );
+chk( 'ability users: an early exit leaves no filter', ! jht_ab_left() );
+do_action( 'wp_before_execute_ability', 'core/users-query', array(), null );
+$GLOBALS['jht_ab_slugs']             = new stdClass();
+$GLOBALS['jht_ab_slugs']->query_vars = array( 'nicename__in' => array( 'real-five' ), 'include' => array(), 'exclude' => '' );
+do_action( 'pre_get_users', $GLOBALS['jht_ab_slugs'] );
+chk( 'ability users: where.slugs keeps the slug list and excludes the mapped author', array( 'real-five' ) === $GLOBALS['jht_ab_slugs']->query_vars['nicename__in'] && array( 5 ) === array_values( (array) $GLOBALS['jht_ab_slugs']->query_vars['exclude'] ) );
+apply_filters( 'wp_ability_execute_result', array(), 'core/users-query', array(), null );
+do_action( 'wp_before_execute_ability', 'core/get-site-info', array(), null );
+chk( 'another ability arms nothing', ! jht_ab_left() );
+
+$names = static fn( array $r ): array => array_map( static fn( array $i ): array => array_values( $i['author'] ), $r['items'] );
+$ph    = array( 9, 'Redaktion', 'redaktion' );
+$six   = array( 6, 'Real Six', 'real-six' );
+chk( 'ability content (subscriber): the mapped author is shown as the placeholder', array( $ph, $six, $ph ) === $names( jht_ab_content() ) );
+chk( 'ability content: where.author with the mapped author finds nothing', array() === jht_ab_content( array( 'author' => 5 ) )['items'] );
+chk( 'ability content: where.author with the placeholder finds its mapped users\' posts', array( 501, 503 ) === array_column( jht_ab_content( array( 'author' => 9 ) )['items'], 'id' ) );
+chk( 'ability content: where.author with an unmapped author', array( 502 ) === array_column( jht_ab_content( array( 'author' => 6 ) )['items'], 'id' ) );
+chk( 'ability content: only the requested author keys are in the row', array( array( 'slug' => 'redaktion' ), array( 'slug' => 'real-six' ), array( 'slug' => 'redaktion' ) ) === array_column( jht_ab_content( array(), array( 'author.slug' ) )['items'], 'author' ) );
+chk( 'ability content: a row whose author cannot be told names nobody', array( array( 'name' => null ), array( 'name' => null ) ) === array_column( jht_ab_content( array(), array( 'author.name' ), array( 502 ) )['items'], 'author' ) );
+chk( 'ability content: with the author ID a skipped row does not matter', array( array( 6, 'Real Six' ), array( 9, 'Redaktion' ) ) === $names( jht_ab_content( array(), array( 'author.id', 'author.name' ), array( 501 ) ) ) );
+chk( 'ability content: rows without an author are left alone', array( array( 'id' => 501 ), array( 'id' => 502 ), array( 'id' => 503 ) ) === jht_ab_content( array(), array( 'id' ) )['items'] );
+$seen = null;
+jht_ab_content( array(), array( 'id' ), array(), static function () use ( &$seen ): void {
+	$inner = new JhtPhQuery( array( 'author' => 5 ), false );
+	do_action( 'pre_get_posts', $inner );
+	$seen = $inner->get( 'author' );
+} );
+chk( 'ability content: a query inside the rendered content is not changed', 5 === $seen );
+$nested = jht_ab_content( array(), array( 'author.name' ), array(), static function (): void {
+	jht_ab_content( array( 'author' => 6 ) );
+} );
+chk( 'ability content: a run inside another one leaks no real name', ! str_contains( (string) json_encode( $nested ), 'Real Five' ) );
+chk( 'ability content: no filter left after the run', ! jht_ab_left() );
+
+jht_bl_ctx( 'rest_auth' );
+chk( 'ability users (editor): untouched', array( 5, 6, 9 ) === jht_ab_users() );
+chk( 'ability content (editor): untouched', array( array( 5, 'Real Five', 'real-five' ), $six, $ph ) === $names( jht_ab_content() ) );
+chk( 'ability content (editor): where.author is the real author', array( 501 ) === array_column( jht_ab_content( array( 'author' => 5 ) )['items'], 'id' ) );
+jpkcom_harden_trim_set_user_flag( 5, 'jpkcom_harden_trim_byline', '' );
+jpkcom_harden_trim_byline_mapped_ids( true );
+jht_bl_ctx( 'rest_sub' );
+chk( 'ability content: nobody mapped, untouched', array( 5, 'Real Five', 'real-five' ) === $names( jht_ab_content() )[0] );
+
+// The avatar block of a comment links the stored comment_author_url, past get_comment_author_url.
+jht_bl_on();
+$GLOBALS['jht_comments'] = array( 71 => new JhtBlComment(), 72 => new JhtBlComment() );
+$GLOBALS['jht_comments'][71]->user_id = 5;
+$GLOBALS['jht_comments'][72]->user_id = 6;
+$avatar = static fn( int $comment, string $html ): mixed => apply_filters( 'render_block_core/avatar', $html, array( 'blockName' => 'core/avatar', 'attrs' => array( 'isLink' => true ) ), (object) array( 'context' => array( 'commentId' => $comment ) ) );
+$html   = static fn( string $url ): string => '<div class="wp-block-avatar"><a href="' . $url . '" target="_blank" aria-label="(x &gt; y website link)" class="wp-block-avatar__link"><img src="a.jpg" alt=""></a></div>';
+chk( 'comment avatar: a mapped commenter links the placeholder\'s website', $html( 'https://ph.test' ) === $avatar( 71, $html( 'https://real.test' ) ) );
+chk( 'comment avatar: an unmapped commenter unchanged', $html( 'https://six.test' ) === $avatar( 72, $html( 'https://six.test' ) ) );
+chk( 'comment avatar: an unknown comment unchanged', $html( 'https://x.test' ) === $avatar( 73, $html( 'https://x.test' ) ) );
+$GLOBALS['jht_users'][9]['user_url'] = '';
+chk( 'comment avatar: without a placeholder website the link goes, the image stays', '<div class="wp-block-avatar"><img src="a.jpg" alt=""></div>' === $avatar( 71, $html( 'https://real.test' ) ) );
+jht_bl_ctx( 'admin' );
+chk( 'comment avatar: admin screens unchanged', $html( 'https://real.test' ) === $avatar( 71, $html( 'https://real.test' ) ) );
 
 chk( 'no PHP notice, warning or deprecation', array() === $bl_php_errors );
 if ( array() !== $bl_php_errors ) {

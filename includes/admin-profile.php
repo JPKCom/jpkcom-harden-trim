@@ -17,46 +17,6 @@ if ( ! defined( constant_name: 'ABSPATH' ) ) {
 	exit;
 }
 
-if ( ! function_exists( function: 'jpkcom_harden_trim_can_edit_slug' ) ) {
-
-	/**
-	 * Whether the current user may change this user's author URL.
-	 *
-	 * The same authority rule as the REST guard
-	 * (jpkcom_harden_trim_rest_slug_guard()). Multisite: super admins only
-	 * (the slug is network-wide, self-service is not offered). Single site:
-	 * the own slug needs self-service or `manage_options`, another user's slug
-	 * needs `manage_options`; both need `edit_user` on the target.
-	 *
-	 * @since 1.3.0
-	 *
-	 * @param WP_User $user The profile's user.
-	 * @return bool
-	 */
-	function jpkcom_harden_trim_can_edit_slug( WP_User $user ): bool {
-		$current = (int) get_current_user_id();
-
-		if ( $current <= 0 || (int) $user->ID <= 0 ) {
-			return false;
-		}
-
-		if ( is_multisite() ) {
-			return is_super_admin( $current );
-		}
-
-		if ( ! current_user_can( 'edit_user', (int) $user->ID ) ) {
-			return false;
-		}
-
-		if ( (int) $user->ID === $current ) {
-			return true === jpkcom_harden_trim_author_slug_policy()['self_service'] || current_user_can( 'manage_options' );
-		}
-
-		return current_user_can( 'manage_options' );
-	}
-
-}
-
 if ( ! function_exists( function: 'jpkcom_harden_trim_slug_field_active' ) ) {
 
 	/**
