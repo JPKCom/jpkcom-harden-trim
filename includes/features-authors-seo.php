@@ -43,6 +43,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_register_authors_seo' ) ) 
 		if ( class_exists( class: '\RankMath\Helper' ) ) {
 			add_filter( 'rank_math/sitemap/author/query', 'jpkcom_harden_trim_filter_rank_math_author_query' );
 			add_filter( 'rank_math/sitemap/entry', 'jpkcom_harden_trim_filter_sitemap_entry', 10, 3 );
+			add_filter( 'rank_math/sitemap/index/entry', 'jpkcom_harden_trim_filter_rank_math_index_entry', 10, 2 );
 			// Rank Math's opt-in headless head route runs wp() for any URL without running template_redirect
 			// (block_author_enum adds the same filter, so it is added once).
 			if ( false === has_filter( 'rest_dispatch_request', 'jpkcom_harden_trim_rank_math_head_gate' ) ) {
@@ -89,6 +90,115 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_filter_rank_math_author_qu
 		}
 
 		return $args;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_filter_rank_math_index_entry' ) ) {
+
+	/**
+	 * `rank_math/sitemap/index/entry`: leave author sitemaps without a public author out of the index.
+	 *
+	 * Rank Math builds the index from its own SQL (class-author.php:
+	 * get_index_users()), which `rank_math/sitemap/author/query` does not
+	 * reach, so the index listed author sitemaps that are empty. A page is
+	 * dropped when all public authors fit on the pages before it; when they
+	 * fit on one page, the first one is listed under its unnumbered URL, to
+	 * which Rank Math redirects the numbered one. Rank Math caches the index.
+	 *
+	 * @since 1.4.2
+	 *
+	 * @param mixed $item Index entry (`loc`, `lastmod`).
+	 * @param mixed $type Sitemap type; only `author` is looked at.
+	 * @return mixed The entry, or false.
+	 */
+	function jpkcom_harden_trim_filter_rank_math_index_entry( mixed $item, mixed $type = '' ): mixed {
+		if ( 'author' !== $type || ! is_array( $item ) || ! is_string( $item['loc'] ?? null ) ) {
+			return $item;
+		}
+
+		$listed = jpkcom_harden_trim_rank_math_author_count();
+
+		if ( null === $listed ) {
+			return $item;
+		}
+
+		if ( 0 === $listed ) {
+			return false;
+		}
+
+		// No number: the only page, and it has an author.
+		if ( 1 !== preg_match( '/-sitemap([1-9][0-9]*)\.xml$/', $item['loc'], $match ) || ! is_callable( array( '\RankMath\Helper', 'get_settings' ) ) ) {
+			return $item;
+		}
+
+		$per_page = max( 1, absint( \RankMath\Helper::get_settings( 'sitemap.items_per_page', 100 ) ) );
+
+		if ( ( (int) $match[1] - 1 ) * $per_page >= $listed ) {
+			return false;
+		}
+
+		if ( $listed <= $per_page ) {
+			$item['loc'] = (string) preg_replace( '/1\.xml$/', '.xml', $item['loc'] );
+		}
+
+		return $item;
+	}
+
+}
+
+if ( ! function_exists( function: 'jpkcom_harden_trim_rank_math_author_count' ) ) {
+
+	/**
+	 * How many authors Rank Math's author sitemap lists, once per request and blog.
+	 *
+	 * Runs the query of the sitemap itself through its own filter
+	 * (class-author.php: get_users()), so the exclusions of Rank Math and of
+	 * other plugins count too.
+	 *
+	 * @since 1.4.2
+	 *
+	 * @param bool $reset Only drop the memo.
+	 * @return int|null Null while no author is hidden: Rank Math's own index is right then.
+	 */
+	function jpkcom_harden_trim_rank_math_author_count( bool $reset = false ): ?int {
+		static $memo = array();
+
+		if ( $reset ) {
+			$memo = array();
+
+			return null;
+		}
+
+		$blog = function_exists( function: 'get_current_blog_id' ) ? (int) get_current_blog_id() : 0;
+
+		if ( ! array_key_exists( $blog, $memo ) ) {
+			$args = apply_filters(
+				'rank_math/sitemap/author/query', // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Rank Math's hook, run as its sitemap runs it.
+				array(
+					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					'meta_query' => array(
+						'relation' => 'OR',
+						array(
+							'key'     => 'rank_math_robots',
+							'value'   => 'noindex',
+							'compare' => 'NOT LIKE',
+						),
+						array(
+							'key'     => 'rank_math_robots',
+							'compare' => 'NOT EXISTS',
+						),
+					),
+				)
+			);
+			$args = is_array( $args ) ? $args : array();
+
+			$memo[ $blog ] = array() === jpkcom_harden_trim_hidden_author_ids( false, ! empty( $args['has_published_posts'] ) )
+				? null
+				: count( (array) get_users( array_merge( $args, array( 'fields' => 'ids' ) ) ) );
+		}
+
+		return $memo[ $blog ];
 	}
 
 }

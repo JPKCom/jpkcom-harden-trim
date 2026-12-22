@@ -248,7 +248,7 @@ $a = jpkcom_harden_trim_filter_list_authors_args( array( 'exclude' => '', 'inclu
 chk( 'list authors: include of only hidden ids lists nobody (never everybody)', array( 0 ) === $a['include'] );
 
 // Rank Math and Yoast.
-eval( 'namespace RankMath; class Helper {}' );
+eval( 'namespace RankMath; class Helper { public static function get_settings( $key, $default = false ) { return $GLOBALS[\'jht_rm_settings\'][ $key ] ?? $default; } }' );
 eval( 'class WPSEO_Options {}' );
 $s = jht_al_setup( $restricted );
 $f = jht_al_fixture();
@@ -266,6 +266,42 @@ chk( 'sitemap entry: hidden user returns false', false === jpkcom_harden_trim_fi
 chk( 'sitemap entry: public user keeps the entry', $url === jpkcom_harden_trim_filter_sitemap_entry( $url, 'user', get_userdata( $f['pub'] ) ) );
 chk( 'sitemap entry: another type is untouched', $url === jpkcom_harden_trim_filter_sitemap_entry( $url, 'post', get_userdata( $f['hid'] ) ) );
 chk( 'sitemap entry: no user object is untouched', $url === jpkcom_harden_trim_filter_sitemap_entry( $url, 'user', null ) );
+
+// The sitemap index: Rank Math builds the author pages from its own SQL, hidden authors included.
+$rm_index = static function ( int $pages, int $per_page = 100, string $type = 'author' ): array {
+	if ( function_exists( function: 'jpkcom_harden_trim_rank_math_author_count' ) ) {
+		jpkcom_harden_trim_rank_math_author_count( true );
+	}
+	$GLOBALS['jht_rm_settings'] = array( 'sitemap.items_per_page' => (string) $per_page );
+	$out                        = array();
+	for ( $n = 1; $n <= $pages; $n++ ) {
+		$item = apply_filters( 'rank_math/sitemap/index/entry', array( 'loc' => 'https://example.test/' . $type . '-sitemap' . ( $pages > 1 ? $n : '' ) . '.xml', 'lastmod' => '@1' ), $type, new stdClass() );
+		if ( $item ) {
+			$out[] = substr( $item['loc'], 21 );
+		}
+	}
+	return $out;
+};
+add_filter( 'rank_math/sitemap/author/query', static fn( array $args ): array => $args + array( 'has_published_posts' => array( 'post' ) ), 5 );
+chk( 'rank math index: the author sitemap stays while an author is public', array( 'author-sitemap.xml' ) === $rm_index( 1 ) );
+chk( 'rank math index: pages without a public author go, the only page left has no number', array( 'author-sitemap.xml' ) === $rm_index( 3, 1 ) );
+chk( 'rank math index: other sitemaps are untouched', array( 'post-sitemap1.xml', 'post-sitemap2.xml' ) === $rm_index( 2, 1, 'post' ) );
+$pub2 = jht_al_author( 'pub2', array( 'author' ) );
+jpkcom_harden_trim_hidden_author_ids( true );
+chk( 'rank math index: two pages with public authors stay numbered', array( 'author-sitemap1.xml', 'author-sitemap2.xml' ) === $rm_index( 4, 1 ) );
+foreach ( array( $f['pub'], $pub2 ) as $id ) {
+	jpkcom_harden_trim_set_user_flag( $id, 'jpkcom_harden_trim_author_archive', 'hidden' );
+}
+jpkcom_harden_trim_hidden_author_ids( true );
+chk( 'rank math index: no public author, no author sitemap', array() === $rm_index( 1 ) && array() === $rm_index( 3, 1 ) );
+foreach ( array( $f['pub'], $f['hid'], $f['hid2'], $f['nopost'], $pub2 ) as $id ) {
+	jpkcom_harden_trim_set_user_flag( $id, 'jpkcom_harden_trim_author_archive', 'public' );
+}
+jpkcom_harden_trim_hidden_author_ids( true );
+chk( 'rank math index: nobody hidden, Rank Math\'s own list stays', array( 'author-sitemap1.xml', 'author-sitemap2.xml', 'author-sitemap3.xml', 'author-sitemap4.xml', 'author-sitemap5.xml', 'author-sitemap6.xml' ) === $rm_index( 6, 1 ) );
+$s = jht_al_setup( $restricted );
+$f = jht_al_fixture();
+jpkcom_harden_trim_register_authors_seo( $s );
 
 $users = array( get_userdata( $f['pub'] ), get_userdata( $f['hid'] ), get_userdata( $f['hid2'] ) );
 $left  = jpkcom_harden_trim_filter_yoast_exclude_author( $users );
