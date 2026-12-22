@@ -356,7 +356,8 @@ if ( ! class_exists( class: 'JPKCom_Harden_Trim_CLI' ) ) {
 		 * Assigns every setting a preset manages (the preset's value, or the
 		 * default where the preset lists none). Settings locked by a constant,
 		 * role lists, application passwords, HSTS, feed discovery, comments,
-		 * block library CSS and global styles are never touched.
+		 * block library CSS, global styles, the Authors switches and the
+		 * Crawlers and scanners switches are never touched.
 		 *
 		 * ## OPTIONS
 		 *

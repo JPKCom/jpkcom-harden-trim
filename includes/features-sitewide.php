@@ -3,16 +3,17 @@
  * Site-wide features
  *
  * Two switches that mirror standalone JPKCom plugins hook for hook:
- * `xmlrpc` (JPKCom Disable XML-RPC 1.0.10) and `comments` (JPKCom Disable
- * Comments 1.0.11). Same hooks, priorities, accepted args and return values;
+ * `xmlrpc` (JPKCom Disable XML-RPC 1.0.13) and `comments` (JPKCom Disable
+ * Comments 1.0.15). Same hooks, priorities, accepted args and return values;
  * only the callback names and the text domain differ, plus two documented
  * exceptions: the XML-RPC fault text is an English literal, and the comment
  * feed refusal stays a wp_die() 404 instead of going through
  * jpkcom_harden_trim_force_404(). Both are global (no role exemption). The
  * standalone plugins' findings up to their 1.0.10 were measured against
  * WordPress 7.0.2; the Notes gate, the note-query pass-through and the comment
- * count filter (Disable Comments 1.0.11) were read in the 7.1.3 source and not
- * yet measured on a running site. The line references below are 7.1.3.
+ * count filter (Disable Comments 1.0.11) on 7.1.3, reactions to Notes on
+ * 7.2-RC6, internal comment types (WooCommerce order notes) on 7.2. The line
+ * references below are 7.1.3 unless they name another version.
  *
  * @package JPKCom_Harden_Trim
  * @since   1.1.0
