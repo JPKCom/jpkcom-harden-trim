@@ -184,6 +184,8 @@ chk( 'appears-as shown with placeholders on', str_contains( $html, 'name="jht_us
 chk( 'placeholder offered as target', str_contains( $html, '<option value="204"' ) && str_contains( $html, 'Ph-redaktion' ) );
 $GLOBALS['jht_usermeta'][202]['wp_jpkcom_harden_trim_byline'] = '204';
 $html = render_users( array( 'byline_placeholders' => true ) );
+chk( 'user table: the user is the row header', str_contains( $html, '<th scope="row"><span title="anna">' ) );
+chk( 'user table: both fields name the user', 1 === preg_match( '#<label class="screen-reader-text" for="jht-user-201-archive">Author archive of (Anna[^<]*)</label>#', $html, $m ) && str_contains( $html, 'for="jht-user-201-byline">' . $m[1] . ' appears as</label>' ) );
 chk( 'stored byline preselected', 1 === preg_match( '/name="jht_users\[202\]\[byline\]".*?<option value="204" selected/s', $html ) );
 
 seed_users();
@@ -660,6 +662,16 @@ $notice = $GLOBALS['jht_transients']['jpkcom_harden_trim_notice_7']['value'] ?? 
 chk( 'bulk: the count reaches the notice', array( '3' ) === ( $notice['protected'] ?? null ) );
 chk( 'bulk: nothing reveals afterwards', 0 === jpkcom_harden_trim_count_revealing_slugs() );
 
+chk( 'bulk: everything done, no rest in the notice', ! isset( $notice['left'] ) );
+
+pf_seed_bulk();
+$run = jpkcom_harden_trim_protect_all_slugs( 0.0 );
+chk( 'bulk with the time used up: one user, the rest is reported', array( 'done' => 1, 'failed' => array(), 'left' => 2 ) === $run && 2 === jpkcom_harden_trim_count_revealing_slugs() );
+$run = jpkcom_harden_trim_protect_all_slugs( 60.0 );
+chk( 'bulk: the next run finishes the rest', array( 'done' => 2, 'failed' => array(), 'left' => 0 ) === $run );
+pf_seed_bulk();
+chk( 'bulk without a budget (WP-CLI): all in one go', array( 'done' => 3, 'failed' => array(), 'left' => 0 ) === jpkcom_harden_trim_protect_all_slugs() );
+
 $msgs = jpkcom_harden_trim_notice_messages();
 chk( 'notice codes slugs_protected and slugs_off exist', isset( $msgs['slugs_protected'], $msgs['slugs_off'], $msgs['authors_disabled'] ) && ! str_contains( $msgs['authors_disabled'], 'ActivityPub' ) );
 $_GET = array( 'page' => jpkcom_harden_trim_page_slug(), 'jht_msg' => 'slugs_protected' );
@@ -676,6 +688,11 @@ ob_start();
 jpkcom_harden_trim_render_page();
 $page = (string) ob_get_clean();
 chk( 'notice: singular line', str_contains( $page, '1 user now has a random author URL.' ) );
+set_transient( jpkcom_harden_trim_notice_transient(), array( 'code' => 'slugs_protected', 'protected' => array( '40' ), 'left' => array( '7' ) ), 60 );
+ob_start();
+jpkcom_harden_trim_render_page();
+$page = (string) ob_get_clean();
+chk( 'notice: an unfinished run names both numbers and asks to run again', str_contains( $page, 'notice-warning' ) && str_contains( $page, '40 users now have a random author URL.' ) && str_contains( $page, '7 users are left' ) && str_contains( $page, 'Run the action again' ) );
 set_transient( jpkcom_harden_trim_notice_transient(), array( 'code' => 'slugs_protected', 'protected' => array( '0' ), 'rejected' => array( 'user:201' ) ), 60 );
 ob_start();
 jpkcom_harden_trim_render_page();
@@ -724,6 +741,12 @@ chk( 'bulk handler: the same two lookups, no per-user query', 2 === count( $GLOB
 pf_seed_bulk();
 $html = render_users( array( 'author_slugs' => 'protected' ) );
 chk( 'bulk form: own form with action, nonce, count and a confirm', str_contains( $html, 'value="jpkcom_harden_trim_protect_slugs"' ) && str_contains( $html, 'nonce-jpkcom_harden_trim_protect_slugs' ) && str_contains( $html, 'jht-revealing-count">3<' ) && str_contains( $html, 'data-jht-confirm=' ) );
+chk( 'bulk form: no WP-CLI hint for a few users', ! str_contains( $html, 'slug protect-all' ) );
+for ( $i = 1000; $i < 1500; $i++ ) {
+	jht_add_user( array( 'ID' => $i, 'user_login' => 'many' . $i, 'user_nicename' => 'many' . $i, 'display_name' => 'Many ' . $i ) );
+}
+$html = render_users( array( 'author_slugs' => 'protected' ) );
+chk( 'bulk form: the WP-CLI command for many users', str_contains( $html, '<code>wp harden-trim slug protect-all</code>' ) );
 chk( 'bulk form: no form in core mode', ! str_contains( render_users( array( 'author_slugs' => 'core' ) ), 'jpkcom_harden_trim_protect_slugs' ) );
 pf_seed_bulk();
 foreach ( array( 201, 202, 203 ) as $uid ) {
@@ -809,6 +832,9 @@ if ( function_exists( function: 'jpkcom_harden_trim_render_placeholders' ) ) {
 	chk( 'create form for a manager: own form with the save action and nonce', str_contains( $html, 'value="jpkcom_harden_trim_placeholder_save"' ) && str_contains( $html, 'nonce-jpkcom_harden_trim_placeholder_save' ) && str_contains( $html, 'name="jht_ph[display_name]"' ) );
 	chk( 'delete form with its own action and nonce', str_contains( $html, 'value="jpkcom_harden_trim_placeholder_delete"' ) && str_contains( $html, 'nonce-jpkcom_harden_trim_placeholder_delete' ) );
 	chk( 'edit link', str_contains( $html, 'jht_ph_edit=204' ) );
+	chk( 'list: the name is the row header', str_contains( $html, '<th scope="row">Redaktion</th>' ) );
+	chk( 'list: Edit and Delete name the placeholder for screen readers', 1 === preg_match( '#<a [^>]*jht_ph_edit=204[^>]*>Edit<span class="screen-reader-text"> Redaktion</span></a>#', $html ) && 1 === preg_match( '#<button [^>]*button-link-delete[^>]*>Delete<span class="screen-reader-text"> Redaktion</span></button>#', $html ) );
+	chk( 'list: Delete asks first and names the placeholder', 1 === preg_match( '#button-link-delete" data-jht-confirm="Delete the placeholder &quot;Redaktion&quot;\?#', $html ) );
 	chk( 'every post-writing form carries a nonce', substr_count( $html, '<form method="post"' ) <= substr_count( $html, 'name="_wpnonce"' ) );
 
 	$html = ph_render( array( 'jht_ph_edit' => '204' ) );

@@ -486,15 +486,27 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_protect_all_slugs' ) ) {
 	 * switch first. Every revealing, non-placeholder user gets a random slug
 	 * through wp_update_user().
 	 *
-	 * @since 1.3.0
+	 * With `$seconds` it stops once that much time has passed (at least one
+	 * user is handled) and reports how many are left. The next run starts with
+	 * those: a changed user no longer reveals the login.
 	 *
-	 * @return array{done: int, failed: list<string>} Changed count and `user:<id>` of those that could not be changed.
+	 * @since 1.3.0
+	 * @since 1.4.2 The `$seconds` parameter and `left`.
+	 *
+	 * @param float|null $seconds Time budget, null for none (WP-CLI).
+	 * @return array{done: int, failed: list<string>, left: int} Changed count, `user:<id>` of those that could not be changed, users not reached.
 	 */
-	function jpkcom_harden_trim_protect_all_slugs(): array {
+	function jpkcom_harden_trim_protect_all_slugs( ?float $seconds = null ): array {
+		$start  = microtime( as_float: true );
 		$done   = 0;
 		$failed = array();
+		$ids    = jpkcom_harden_trim_revealing_slug_ids();
 
-		foreach ( jpkcom_harden_trim_revealing_slug_ids() as $id ) {
+		foreach ( $ids as $id ) {
+			if ( null !== $seconds && $done + count( $failed ) > 0 && microtime( as_float: true ) - $start >= $seconds ) {
+				break;
+			}
+
 			$slug = jpkcom_harden_trim_random_slug();
 
 			if ( null !== $slug && ! is_wp_error( wp_update_user( array( 'ID' => $id, 'user_nicename' => $slug ) ) ) ) {
@@ -504,7 +516,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_protect_all_slugs' ) ) {
 			}
 		}
 
-		return array( 'done' => $done, 'failed' => $failed );
+		return array( 'done' => $done, 'failed' => $failed, 'left' => count( $ids ) - $done - count( $failed ) );
 	}
 
 }

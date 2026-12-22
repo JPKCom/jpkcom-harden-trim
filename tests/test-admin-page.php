@@ -497,7 +497,8 @@ chk( 'comments description: comments, pings and trackbacks closed on every post 
 chk( 'comments description: existing comments hidden, not deleted', str_contains( haystack: $sw_desc, needle: 'hides existing comments (they are not deleted)' ) );
 chk( 'comments description: screen, menu, comment counts and comment feeds disappear', str_contains( haystack: $sw_desc, needle: 'The Comments screen, menu, comment counts and comment feeds disappear' ) );
 chk( 'comments description: the REST comment routes answer 404', str_contains( haystack: $sw_desc, needle: 'the REST comment routes answer 404' ) );
-chk( 'comments description: block editor Notes keep working', str_ends_with( haystack: $sw_desc, needle: 'Block editor Notes keep working.' ) );
+chk( 'comments description: reviews go, order notes and block editor Notes stay', str_contains( haystack: $sw_desc, needle: 'product reviews are hidden as well; order notes and block editor Notes keep working.' ) );
+chk( 'comments description: posts saved meanwhile stay closed, and how to reopen them', str_contains( haystack: $sw_desc, needle: 'stay closed for comments after you switch this off; reopen them with Bulk actions, Edit.' ) );
 chk( 'comments description: no Notes warning any more', ! str_contains( haystack: $sw_desc, needle: 'Warning' ) && ! str_contains( haystack: $sw_desc, needle: 'stop working' ) );
 
 // Preset summaries: xmlrpc is on in harmless (from the default), so Recommended must not list it as an addition.

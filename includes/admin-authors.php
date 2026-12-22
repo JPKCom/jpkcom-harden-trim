@@ -284,10 +284,12 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_authors_users' ) ) 
 			$archive  = in_array( needle: $archive, haystack: array( 'public', 'hidden' ), strict: true ) ? $archive : 'role';
 			$byline   = jpkcom_harden_trim_get_user_flag( $id, 'jpkcom_harden_trim_byline' );
 			$name_for = 'jht-user-' . $id;
+			$name     = (string) $user->display_name;
 
 			echo '<tr class="jht-user-row">';
-			echo '<td><span title="' . esc_attr( (string) $user->user_login ) . '">' . esc_html( (string) $user->display_name ) . '</span></td>';
-			echo '<td><label class="screen-reader-text" for="' . esc_attr( $name_for ) . '-archive">' . esc_html__( 'Author archive', 'jpkcom-harden-trim' ) . '</label>';
+			echo '<th scope="row"><span title="' . esc_attr( (string) $user->user_login ) . '">' . esc_html( $name ) . '</span></th>';
+			/* translators: %s: display name of the user. */
+			echo '<td><label class="screen-reader-text" for="' . esc_attr( $name_for ) . '-archive">' . esc_html( sprintf( __( 'Author archive of %s', 'jpkcom-harden-trim' ), $name ) ) . '</label>';
 			echo '<select id="' . esc_attr( $name_for ) . '-archive" name="jht_users[' . $id . '][archive]">';
 
 			foreach ( $archive_choices as $value => $label ) {
@@ -297,7 +299,8 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_authors_users' ) ) 
 			echo '</select></td>';
 
 			if ( $byline_on ) {
-				echo '<td><label class="screen-reader-text" for="' . esc_attr( $name_for ) . '-byline">' . esc_html__( 'Appears as', 'jpkcom-harden-trim' ) . '</label>';
+				/* translators: %s: display name of the user. */
+				echo '<td><label class="screen-reader-text" for="' . esc_attr( $name_for ) . '-byline">' . esc_html( sprintf( __( '%s appears as', 'jpkcom-harden-trim' ), $name ) ) . '</label>';
 				echo '<select id="' . esc_attr( $name_for ) . '-byline" name="jht_users[' . $id . '][byline]">';
 				echo '<option value="self"' . ( '' === $byline || 'self' === $byline ? ' selected="selected"' : '' ) . '>' . esc_html__( 'Themself', 'jpkcom-harden-trim' ) . '</option>';
 
@@ -466,6 +469,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_slug_bulk' ) ) {
 			$confirm = sprintf( _n( 'Give %d user a random author URL? The old author URL stops working.', 'Give %d users a random author URL? Their old author URLs stop working.', $count, 'jpkcom-harden-trim' ), $count );
 			echo '<button type="submit" class="button" data-jht-confirm="' . esc_attr( $confirm ) . '">' . esc_html__( 'Give every user whose author URL reveals the login a random one', 'jpkcom-harden-trim' ) . '</button>';
 			echo '</form>';
+
+			if ( $count > 500 ) {
+				/* translators: %s: a WP-CLI command. */
+				echo '<p class="description jht-slug-bulk-cli">' . sprintf( esc_html__( 'With this many users the button may have to be used several times. %s does it in one go.', 'jpkcom-harden-trim' ), '<code>wp harden-trim slug protect-all</code>' ) . '</p>';
+			}
 		}
 
 		echo '</div>';
@@ -482,7 +490,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_protect_slugs' ) ) 
 	 * `authors_paused`, a mode other than `protected` redirects `slugs_off`,
 	 * both without writing. Otherwise every revealing, non-placeholder user
 	 * gets a random slug through wp_update_user(); the notice carries the
-	 * count of changed users and the IDs that could not be changed.
+	 * count of changed users and the IDs that could not be changed. The run
+	 * stops after 20 seconds, or half of PHP's time limit if that is less, so
+	 * that it ends before the server cuts it off; the notice then says how many
+	 * users are left.
 	 *
 	 * @since 1.3.0
 	 *
@@ -507,9 +518,10 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_handle_protect_slugs' ) ) 
 			jpkcom_harden_trim_redirect_with_notice( 'slugs_off' );
 		}
 
-		$result = jpkcom_harden_trim_protect_all_slugs();
+		$limit  = (int) ini_get( option: 'max_execution_time' );
+		$result = jpkcom_harden_trim_protect_all_slugs( $limit > 0 ? min( 20.0, $limit / 2 ) : 20.0 );
 
-		jpkcom_harden_trim_redirect_with_notice( 'slugs_protected', array( 'protected' => array( (string) $result['done'] ), 'rejected' => $result['failed'] ) );
+		jpkcom_harden_trim_redirect_with_notice( 'slugs_protected', array( 'protected' => array( (string) $result['done'] ), 'left' => $result['left'] > 0 ? array( (string) $result['left'] ) : array(), 'rejected' => $result['failed'] ) );
 	}
 
 }
@@ -575,7 +587,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_placeholders' ) ) {
 			$page = '1' === jpkcom_harden_trim_get_user_flag( $id, 'jpkcom_harden_trim_placeholder_page' );
 
 			echo '<tr class="jht-placeholder-row">';
-			echo '<td>' . esc_html( (string) $user->display_name ) . '</td>';
+			echo '<th scope="row">' . esc_html( (string) $user->display_name ) . '</th>';
 			echo '<td>' . esc_html( (string) $user->user_nicename ) . '</td>';
 			echo '<td><span class="jht-ph-page">' . ( $page ? esc_html__( 'Yes', 'jpkcom-harden-trim' ) : esc_html__( 'No', 'jpkcom-harden-trim' ) ) . '</span>';
 
@@ -598,12 +610,16 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_placeholders' ) ) {
 			if ( $manage ) {
 				$edit_url = add_query_arg( array( 'page' => jpkcom_harden_trim_page_slug(), 'jht_ph_edit' => $id ), admin_url( 'options-general.php' ) ) . '#jht-placeholders';
 
-				echo '<a href="' . esc_url( $edit_url ) . '">' . esc_html__( 'Edit', 'jpkcom-harden-trim' ) . '</a> ';
+				$for      = '<span class="screen-reader-text"> ' . esc_html( (string) $user->display_name ) . '</span>';
+
+				echo '<a href="' . esc_url( $edit_url ) . '">' . esc_html__( 'Edit', 'jpkcom-harden-trim' ) . $for . '</a> '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
 				echo '<form method="post" action="' . $action . '" class="jht-ph-delete-form" style="display:inline">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
 				wp_nonce_field( 'jpkcom_harden_trim_placeholder_delete' );
 				echo '<input type="hidden" name="action" value="jpkcom_harden_trim_placeholder_delete" />';
 				echo '<input type="hidden" name="jht_ph_id" value="' . $id . '" />';
-				echo '<button type="submit" class="button-link button-link-delete">' . esc_html__( 'Delete', 'jpkcom-harden-trim' ) . '</button>';
+				/* translators: %s: name of the placeholder. */
+				$confirm = sprintf( __( 'Delete the placeholder "%s"? This cannot be undone.', 'jpkcom-harden-trim' ), (string) $user->display_name );
+				echo '<button type="submit" class="button-link button-link-delete" data-jht-confirm="' . esc_attr( $confirm ) . '">' . esc_html__( 'Delete', 'jpkcom-harden-trim' ) . $for . '</button>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
 				echo '</form>';
 			}
 

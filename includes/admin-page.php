@@ -159,7 +159,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_field_description' ) ) {
 			'app_passwords'       => __( 'Application passwords let external tools sign in through the REST API. Warning: MCP and Abilities API clients, the WordPress mobile app and integrations that use them stop working for users who lose access.', 'jpkcom-harden-trim' ),
 			'app_password_roles'  => __( 'Only used when application passwords are limited to selected roles. With no role selected, nobody can use them, administrators included.', 'jpkcom-harden-trim' ),
 			'xmlrpc'              => __( 'Answers requests to xmlrpc.php with a 403 error and stops advertising the endpoint; trackbacks are refused too. On by default and in every preset, so applying a preset switches it back on; to keep it off for good, set JPKCOM_HARDEN_TRIM_XMLRPC to false in wp-config.php. Warning: Jetpack, the WordPress mobile apps and incoming pingbacks stop working.', 'jpkcom-harden-trim' ),
-			'comments'            => __( 'Closes comments, pings and trackbacks on every post type and hides existing comments (they are not deleted). The Comments screen, menu, comment counts and comment feeds disappear, and the REST comment routes answer 404. Block editor Notes keep working.', 'jpkcom-harden-trim' ),
+			'comments'            => __( 'Closes comments, pings and trackbacks on every post type and hides existing comments (they are not deleted). The Comments screen, menu, comment counts and comment feeds disappear, and the REST comment routes answer 404. WooCommerce product reviews are hidden as well; order notes and block editor Notes keep working. Posts created or saved with Quick Edit meanwhile stay closed for comments after you switch this off; reopen them with Bulk actions, Edit.', 'jpkcom-harden-trim' ),
 			'block_ai_training'   => __( 'Adds rules to robots.txt that ask crawlers collecting training data not to read this site. This does not affect Google, Bing or Apple search results. It also takes your content out of the answers of Google\'s AI products outside Search, such as the Gemini app, and Meta and Amazon use their crawlers for other product features too. robots.txt is a request: changes usually take about a day, with some operators several days or longer.', 'jpkcom-harden-trim' ),
 			'block_ai_search'     => __( 'Adds rules to robots.txt that ask the crawlers behind AI search and assistants not to read this site. Warning: your site can disappear from the answers of ChatGPT, Claude, Perplexity and similar services, together with the links to it. Some assistants that fetch a page because a user asked for it do not follow robots.txt, and browsers that an AI operates for a visitor are not covered. It has no effect on AI Overviews and AI Mode in Google Search or on Microsoft Copilot: these use the crawlers of the search engines.', 'jpkcom-harden-trim' ),
 			'refuse_ai_agents'    => __( 'Answers 403 to the crawlers of the groups switched on above when they give their name in the user agent; without a group it does nothing. It covers only what WordPress answers through index.php, not files such as images and PDFs, and not wp-login.php or xmlrpc.php. robots.txt and /.well-known/ stay readable, and assistants may still use the REST API, public posts included, so MCP connections that run over it keep working. A user agent can be faked, and a page cache or CDN can answer before WordPress: strict blocking belongs on the server or CDN.', 'jpkcom-harden-trim' ),
@@ -783,7 +783,7 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_notices' ) ) {
 			'slugs_off'       => 'warning',
 			'authors_disabled' => 'warning',
 			'placeholders_off' => 'warning',
-			'slugs_protected' => (int) ( $lists['protected'][0] ?? 0 ) > 0 ? 'success' : 'warning',
+			'slugs_protected' => (int) ( $lists['protected'][0] ?? 0 ) > 0 && ! isset( $lists['left'] ) ? 'success' : 'warning',
 			default           => 'success',
 		};
 
@@ -820,6 +820,11 @@ if ( ! function_exists( function: 'jpkcom_harden_trim_render_notices' ) ) {
 		if ( 'slugs_protected' === $code && isset( $lists['protected'][0] ) && is_scalar( $lists['protected'][0] ) ) {
 			/* translators: %d: number of users who got a random author URL. */
 			$lines[] = sprintf( _n( '%d user now has a random author URL.', '%d users now have a random author URL.', (int) $lists['protected'][0], 'jpkcom-harden-trim' ), (int) $lists['protected'][0] );
+		}
+
+		if ( 'slugs_protected' === $code && isset( $lists['left'][0] ) && is_scalar( $lists['left'][0] ) ) {
+			/* translators: %d: number of users not handled yet. */
+			$lines[] = sprintf( _n( '%d user is left because the time for one run was used up. Run the action again to continue.', '%d users are left because the time for one run was used up. Run the action again to continue.', (int) $lists['left'][0], 'jpkcom-harden-trim' ), (int) $lists['left'][0] );
 		}
 
 		$headers = array(
