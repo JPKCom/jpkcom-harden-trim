@@ -1,98 +1,17 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>JPKCom Plugin Docs</title>
-  <style>
-    code{white-space: pre-wrap;}
-    span.smallcaps{font-variant: small-caps;}
-    div.columns{display: flex; gap: min(4vw, 1.5em);}
-    div.column{flex: auto; overflow-x: auto;}
-    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
-    /* The extra [class] is a hack that increases specificity enough to
-       override a similar rule in reveal.js */
-    ul.task-list[class]{list-style: none;}
-    ul.task-list li input[type="checkbox"] {
-      font-size: inherit;
-      width: 0.8em;
-      margin: 0 0.8em 0.2em -1.6em;
-      vertical-align: middle;
-    }
-    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
-    /* CSS for syntax highlighting */
-    html { -webkit-text-size-adjust: 100%; }
-    pre > code.sourceCode { white-space: pre; position: relative; }
-    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
-    pre > code.sourceCode > span:empty { height: 1.2em; }
-    .sourceCode { overflow: visible; }
-    code.sourceCode > span { color: inherit; text-decoration: inherit; }
-    div.sourceCode { margin: 1em 0; }
-    pre.sourceCode { margin: 0; }
-    @media screen {
-    div.sourceCode { overflow: auto; }
-    }
-    @media print {
-    pre > code.sourceCode { white-space: pre-wrap; }
-    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
-    }
-    pre.numberSource code
-      { counter-reset: source-line 0; }
-    pre.numberSource code > span
-      { position: relative; left: -4em; counter-increment: source-line; }
-    pre.numberSource code > span > a:first-child::before
-      { content: counter(source-line);
-        position: relative; left: -1em; text-align: right; vertical-align: baseline;
-        border: none; display: inline-block;
-        -webkit-touch-callout: none; -webkit-user-select: none;
-        -khtml-user-select: none; -moz-user-select: none;
-        -ms-user-select: none; user-select: none;
-        padding: 0 4px; width: 4em;
-        color: #aaaaaa;
-      }
-    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
-    div.sourceCode
-      {   }
-    @media screen {
-    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
-    }
-    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
-    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
-    code span.at { color: #7d9029; } /* Attribute */
-    code span.bn { color: #40a070; } /* BaseN */
-    code span.bu { color: #008000; } /* BuiltIn */
-    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
-    code span.ch { color: #4070a0; } /* Char */
-    code span.cn { color: #880000; } /* Constant */
-    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
-    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
-    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
-    code span.dt { color: #902000; } /* DataType */
-    code span.dv { color: #40a070; } /* DecVal */
-    code span.er { color: #ff0000; font-weight: bold; } /* Error */
-    code span.ex { } /* Extension */
-    code span.fl { color: #40a070; } /* Float */
-    code span.fu { color: #06287e; } /* Function */
-    code span.im { color: #008000; font-weight: bold; } /* Import */
-    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
-    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
-    code span.op { color: #666666; } /* Operator */
-    code span.ot { color: #007020; } /* Other */
-    code span.pp { color: #bc7a00; } /* Preprocessor */
-    code span.sc { color: #4070a0; } /* SpecialChar */
-    code span.ss { color: #bb6688; } /* SpecialString */
-    code span.st { color: #4070a0; } /* String */
-    code span.va { color: #19177c; } /* Variable */
-    code span.vs { color: #4070a0; } /* VerbatimString */
-    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
-  </style>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/simpledotcss/2.3.7/simple.min.css" />
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>JPKCom Harden &amp; Trim</title>
+	<link rel="stylesheet" href="https://jpkcom.github.io/jpkcss/v1/jpkcss-brand.min.css">
 </head>
 <body>
-<header id="title-block-header">
-<h1 class="title">Plugin Documentation</h1>
+<a href="#_main">Skip to content</a>
+<header>
+<p><strong>Plugin Documentation</strong></p>
 </header>
+<main id="_main" tabindex="-1">
 <h1 id="jpkcom-harden-trim">JPKCom Harden &amp; Trim</h1>
 <p><strong>Plugin Name:</strong> JPKCom Harden &amp; Trim<br />
 <strong>Plugin URI:</strong>
@@ -119,6 +38,14 @@ https://www.gnu.org/licenses/gpl-2.0.html<br />
 https://github.com/JPKCom/jpkcom-harden-trim</p>
 <p>Secure, private &amp; lean WordPress: hardening, privacy and
 performance tweaks with safe defaults.</p>
+<nav aria-label="Contents">
+<ul>
+<li><a href="#description">Description</a></li>
+<li><a href="#installation">Installation</a></li>
+<li><a href="#faq">FAQ</a></li>
+<li><a href="#changelog">Changelog</a></li>
+</ul>
+</nav>
 <h2 id="description">Description</h2>
 <p>A collection of small switches that make a WordPress site more
 secure, leak less information and load less unnecessary code. Every
@@ -155,15 +82,10 @@ apply a whole set of switches at once. A preset only assigns the keys it
 manages, never touches a locked key, and can never switch on the risky
 switches below.</p>
 <h3 id="performance">Performance</h3>
+<div aria-label="Performance" tabindex="0" role="region">
 <table>
-<colgroup>
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-</colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Setting</th>
 <th>Default</th>
 <th>Constant</th>
@@ -171,7 +93,7 @@ switches below.</p>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>Emoji scripts</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_EMOJI</code></td>
@@ -180,7 +102,7 @@ admin), the TinyMCE emoji plugin and the feed/e-mail conversion to
 <code>s.w.org</code> images. Emoji stay as Unicode. The feed/e-mail part
 is global.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Self pingbacks</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_SELF_PINGBACKS</code></td>
@@ -190,7 +112,7 @@ belongs to another site of the same multisite network, so on a
 subdirectory network every site, the main site included, still pings its
 sibling sites.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Asset versions</td>
 <td>off (<code>off</code>, <code>hash</code>, <code>remove</code>)</td>
 <td><code>JPKCOM_HARDEN_TRIM_ASSET_VERSION</code></td>
@@ -199,7 +121,7 @@ query value with a short keyed hash, so versions stay hidden and cache
 busting keeps working. <code>remove</code> drops it (stale assets after
 updates).</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Post embeds</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_POST_EMBEDS</code></td>
@@ -208,28 +130,28 @@ longer turned into iframes, <code>wp-embed.js</code> is not loaded,
 <code>/embed/</code> answers 404. YouTube and other whitelisted
 providers keep working. The editor’s oEmbed REST route stays.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Comment reply script</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_COMMENT_REPLY</code></td>
 <td>Dequeues <code>comment-reply</code>. Replies fall back to a page
 reload.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Dashicons</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_DASHICONS</code></td>
 <td>Dequeues dashicons for logged-out visitors. Themes and plugins that
 use dashicons on the front end lose their icons.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Block library CSS</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_BLOCK_LIBRARY_CSS</code></td>
 <td>Dequeues the core block styles. Not available with block themes.
 Block content in posts loses its styling.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Global styles</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_GLOBAL_STYLES</code></td>
@@ -239,7 +161,7 @@ themes. Colours, font sizes and spacing from the block editor no longer
 show, and block layouts (columns, rows, groups) lose their
 arrangement.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Heartbeat</td>
 <td><code>enabled</code> (<code>enabled</code>, <code>optimized</code>,
 <code>disabled</code>)</td>
@@ -249,7 +171,7 @@ safe maximum. <code>disabled</code> stops post locking, the
 session-expiry login modal, classic-editor autosave and nonce
 refresh.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Post revisions</td>
 <td>WordPress default</td>
 <td><code>JPKCOM_HARDEN_TRIM_POST_REVISIONS</code></td>
@@ -258,7 +180,7 @@ revisions on the next save. Site Editor content types are exempt. Locked
 when <code>WP_POST_REVISIONS</code> is set in
 <code>wp-config.php</code>.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Autosave interval</td>
 <td>WordPress default (60 s)</td>
 <td><code>JPKCOM_HARDEN_TRIM_AUTOSAVE_INTERVAL</code></td>
@@ -268,17 +190,13 @@ when <code>WP_POST_REVISIONS</code> is set in
 </tr>
 </tbody>
 </table>
+</div>
 <h3 id="clean-up-head">Clean up <code>&lt;head&gt;</code></h3>
 <p>All of these are global; the role exemption does not apply.</p>
+<div aria-label="Clean up &lt;head&gt;" tabindex="0" role="region">
 <table>
-<colgroup>
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-</colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Setting</th>
 <th>Default</th>
 <th>Constant</th>
@@ -286,34 +204,34 @@ when <code>WP_POST_REVISIONS</code> is set in
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>Shortlink</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEAD_SHORTLINK</code></td>
 <td>Removes the shortlink tag and the <code>Link: ...shortlink</code>
 header.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>RSD link</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEAD_RSD</code></td>
 <td>Removes the Really Simple Discovery link.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>REST API links</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEAD_REST_LINKS</code></td>
 <td>Removes the REST discovery link and header. The REST API itself
 keeps working.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Feed links</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEAD_FEED_LINKS</code></td>
 <td>Removes feed discovery links. Feed readers can no longer
 auto-discover your feeds.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Generator</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEAD_GENERATOR</code></td>
@@ -321,6 +239,7 @@ auto-discover your feeds.</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>The RSD and REST link removal is deliberately global: a version that
 only hid them from some requests would make Site Health’s HTTPS check
 report a mismatching response.</p>
@@ -328,15 +247,10 @@ report a mismatching response.</p>
 Live Writer manifest:</strong> WordPress 7.1 no longer prints either of
 them. A switch for them would pretend to do something.</p>
 <h3 id="privacy">Privacy</h3>
+<div aria-label="Privacy" tabindex="0" role="region">
 <table>
-<colgroup>
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-</colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Setting</th>
 <th>Default</th>
 <th>Constant</th>
@@ -344,7 +258,7 @@ them. A switch for them would pretend to do something.</p>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>Block author enumeration</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_BLOCK_AUTHOR_ENUM</code></td>
@@ -377,47 +291,47 @@ this check runs in, so the same rule is applied inside it:
 author URL. There is no ActivityPub exemption and no filter call on that
 route, because ActivityPub never answers it.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Hide REST users</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HIDE_REST_USERS</code></td>
 <td><code>/wp/v2/users</code> answers 401 for unauthenticated requests.
 Cookie and application-password authentication still work.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>oEmbed author</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_OEMBED_AUTHOR</code></td>
 <td>oEmbed responses name the site instead of the author.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Sitemap users</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_SITEMAP_USERS</code></td>
 <td>Removes the users provider from core sitemaps.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Browse Happy</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_BROWSE_HAPPY</code></td>
 <td>Stops the dashboard call that sends the admin’s browser and your
 site URL to api.wordpress.org. The PHP version check stays.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Dashboard events and news</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_DASHBOARD_EVENTS</code></td>
 <td>Removes the widget that sends anonymised IP, locale and
 timezone.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Local avatars</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_LOCAL_AVATARS</code></td>
 <td>Shows a local avatar instead of Gravatar, so no e-mail hash goes to
 a third party.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Anonymise comment IPs</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_COMMENT_IP</code></td>
@@ -428,21 +342,21 @@ real IP. The comment flood check also runs against the shortened
 address, so it works per network: guests sharing one may be slowed down
 together.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Embed privacy</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_EMBED_PRIVACY</code></td>
 <td>YouTube embeds use <code>youtube-nocookie.com</code>, Vimeo gets
 <code>dnt=1</code>.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Editor without remote content</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_EDITOR_REMOTE</code></td>
 <td>No block directory, no remote core patterns, no Openverse category,
 no Google Fonts collection.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Core AI features</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_AI_FEATURES</code></td>
@@ -451,6 +365,7 @@ is set in <code>wp-config.php</code>.</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p><strong>This is not GDPR compliance.</strong> The privacy switches
 reduce the data your site sends to third parties and exposes about its
 users. They do not replace a privacy policy, a consent tool, a data
@@ -474,15 +389,10 @@ on any site of the network) the whole section is paused: none of the
 five switches registers a hook, no slug is written, no placeholder can
 be created or edited. Only the login lock of existing placeholder
 accounts stays. See the FAQ entry “Is this for ActivityPub sites?”.</p>
+<div aria-label="Authors" tabindex="0" role="region">
 <table>
-<colgroup>
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-</colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Setting</th>
 <th>Default</th>
 <th>Constant</th>
@@ -490,7 +400,7 @@ accounts stays. See the FAQ entry “Is this for ActivityPub sites?”.</p>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>Author archives</td>
 <td><code>core</code> (<code>core</code>, <code>restricted</code>)</td>
 <td><code>JPKCOM_HARDEN_TRIM_AUTHOR_ARCHIVES</code></td>
@@ -533,7 +443,7 @@ url, also in the post’s own REST <code>yoast_head</code> and
 <code>yoast_head_json</code>) keeps the author’s name and that URL,
 unless Yoast’s author archives are switched off. Global.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Roles with a public archive</td>
 <td>none</td>
 <td><code>JPKCOM_HARDEN_TRIM_AUTHOR_ARCHIVE_ROLES</code></td>
@@ -542,7 +452,7 @@ acts</strong>: every archive without a <em>public</em> override answers
 404, and the settings page warns about it. On multisite a super admin
 counts as <code>administrator</code>.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Author URL slugs</td>
 <td><code>core</code> (<code>core</code>, <code>protected</code>)</td>
 <td><code>JPKCOM_HARDEN_TRIM_AUTHOR_SLUGS</code></td>
@@ -552,7 +462,7 @@ WP-CLI or by other plugins. See “Author URL slugs” below. <strong>This
 rewrites stored data and switching it off does not restore the old
 slugs.</strong> Old author URLs answer 404 afterwards. Global.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Let users change their own slug</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_AUTHOR_SLUG_SELF_SERVICE</code></td>
@@ -561,7 +471,7 @@ their profile within the same rules. Single site only; on multisite only
 super admins change slugs. Residual risk: see “Why was my author URL
 refused?” in the FAQ. Global.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Byline placeholders</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_BYLINE_PLACEHOLDERS</code></td>
@@ -571,6 +481,7 @@ Global.</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p><strong>Per-user archive override.</strong> In
 <code>restricted</code> mode every user of this site who can edit posts
 gets an override in the user table below the Authors section: <em>by
@@ -784,15 +695,10 @@ itself, by matching <code>get_author_posts_url()</code>, can add real
 profile data back to the placeholder’s node.</li>
 </ul>
 <h3 id="security">Security</h3>
+<div aria-label="Security" tabindex="0" role="region">
 <table>
-<colgroup>
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-</colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Setting</th>
 <th>Default</th>
 <th>Constant</th>
@@ -800,7 +706,7 @@ profile data back to the placeholder’s node.</li>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>Neutral login errors</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_LOGIN_ERRORS</code></td>
@@ -808,39 +714,39 @@ profile data back to the placeholder’s node.</li>
 password. Messages from other plugins (2FA, captcha, lockouts)
 stay.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Fingerprint headers</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_FINGERPRINT_HEADERS</code></td>
 <td>Removes <code>X-Powered-By</code> and
 <code>X-Redirect-By</code>.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>X-Content-Type-Options</code></td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEADER_NOSNIFF</code></td>
 <td>Sends <code>nosniff</code>.</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>Referrer-Policy</code></td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEADER_REFERRER</code></td>
 <td>Sends <code>strict-origin-when-cross-origin</code>, the browser
 default.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>X-Frame-Options</code></td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEADER_FRAME</code></td>
 <td>Sends <code>SAMEORIGIN</code>, never on embed responses.</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>Permissions-Policy</code></td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEADER_PERMISSIONS</code></td>
 <td>Sends <code>camera=(), microphone=(), geolocation=()</code>.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>Strict-Transport-Security</code></td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_HEADER_HSTS</code></td>
@@ -848,13 +754,13 @@ default.</td>
 no preload. Browsers remember it; only switch it on when HTTPS works
 everywhere.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>REST JSONP</td>
 <td>on</td>
 <td><code>JPKCOM_HARDEN_TRIM_REST_JSONP</code></td>
 <td>Turns off JSONP for the REST API.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Disable random content redirects</td>
 <td><strong>on</strong></td>
 <td><code>JPKCOM_HARDEN_TRIM_RANDOM_CONTENT</code></td>
@@ -873,7 +779,7 @@ rewrite rules are regenerated once whenever the switch changes, also
 through a constant, a preset, the kill switch or deactivation. No effect
 before WordPress 7.2. Global.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>File editor</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_FILE_EDIT</code></td>
@@ -881,7 +787,7 @@ before WordPress 7.2. Global.</td>
 <code>DISALLOW_FILE_EDIT</code> is set in
 <code>wp-config.php</code>.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Application passwords</td>
 <td><code>unchanged</code> (<code>unchanged</code>,
 <code>disabled</code>, <code>roles</code>)</td>
@@ -890,7 +796,7 @@ before WordPress 7.2. Global.</td>
 to the roles below. MCP and Abilities clients, the mobile app and other
 integrations stop working without them.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Application password roles</td>
 <td>none</td>
 <td><code>JPKCOM_HARDEN_TRIM_APP_PASSWORD_ROLES</code></td>
@@ -899,7 +805,7 @@ integrations stop working without them.</td>
 administrators included; the settings page warns about it. On multisite
 a super admin counts as <code>administrator</code> on every site.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Disable XML-RPC</td>
 <td><strong>on</strong></td>
 <td><code>JPKCOM_HARDEN_TRIM_XMLRPC</code></td>
@@ -912,7 +818,7 @@ trackbacks are refused too. Turn it off, or set the constant to
 <code>false</code>, when you need any of them. Global; the role
 exemption does not apply.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Disable comments</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_COMMENTS</code></td>
@@ -954,6 +860,7 @@ preset.</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p><strong>Page caches and headers:</strong> headers are sent by PHP on
 front-end HTML responses and skipped when PHP already set a header of
 that name (WordPress or another plugin). Headers added by the web server
@@ -968,15 +875,10 @@ headers at all; the server configuration is the more reliable place for
 them.</p>
 <h3 id="crawlers-and-scanners">Crawlers and scanners</h3>
 <p>Off by default, in no preset, global.</p>
+<div aria-label="Crawlers and scanners" tabindex="0" role="region">
 <table>
-<colgroup>
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-</colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Setting</th>
 <th>Default</th>
 <th>Constant</th>
@@ -984,7 +886,7 @@ them.</p>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>Ask AI training crawlers to stay away</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_BLOCK_AI_TRAINING</code></td>
@@ -992,7 +894,7 @@ them.</p>
 WordPress generates: <code>Disallow: /</code> for crawlers that collect
 training data. No effect on Google, Bing or Apple search results.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Ask AI search and assistants to stay away</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_BLOCK_AI_SEARCH</code></td>
@@ -1000,7 +902,7 @@ training data. No effect on Google, Bing or Apple search results.</td>
 <strong>Your site can disappear from the answers of ChatGPT, Claude,
 Perplexity and similar services, with the links to it.</strong></td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Also refuse these AI crawlers</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_REFUSE_AI_AGENTS</code></td>
@@ -1008,7 +910,7 @@ Perplexity and similar services, with the links to it.</strong></td>
 above when they name themselves in the User-Agent. Does nothing without
 a group.</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Short 404 for scanner requests</td>
 <td>off</td>
 <td><code>JPKCOM_HARDEN_TRIM_SCANNER_404</code></td>
@@ -1019,6 +921,7 @@ page.</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p><strong>Who is covered.</strong> Training:
 <code>__usage_ai-training</code> (a shared signal, still a draft),
 <code>GPTBot</code>, <code>ClaudeBot</code>,
@@ -1129,15 +1032,10 @@ Rank Math’s 404 monitor, and those answered early do not count for the
 the web server passes unknown paths to WordPress: many nginx setups do,
 Apache does not.</p>
 <h3 id="role-exemption">Role exemption</h3>
+<div aria-label="Role exemption" tabindex="0" role="region">
 <table>
-<colgroup>
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-</colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Setting</th>
 <th>Default</th>
 <th>Constant</th>
@@ -1145,7 +1043,7 @@ Apache does not.</p>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>Exempt roles</td>
 <td>none (off)</td>
 <td><code>JPKCOM_HARDEN_TRIM_EXEMPT_ROLES</code></td>
@@ -1155,6 +1053,7 @@ styles and heartbeat.</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>On multisite a super admin counts as <code>administrator</code> on
 every site, also where they hold no role there. The exemption covers
 only those six switches. Everything else is global by nature (cron,
@@ -1163,30 +1062,27 @@ output), and the settings page marks each switch accordingly. The filter
 <code>jpkcom_harden_trim_is_exempt</code> can change the decision per
 user.</p>
 <h3 id="presets">Presets</h3>
+<div aria-label="Presets" tabindex="0" role="region">
 <table>
-<colgroup>
-<col style="width: 50%" />
-<col style="width: 50%" />
-</colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Preset</th>
 <th>Content</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>Harmless</td>
 <td>The defaults above (including XML-RPC and random content redirects
 refused).</td>
 </tr>
-<tr>
+<tr class="even">
 <td>Recommended</td>
 <td>Harmless plus optimized heartbeat, <code>X-Frame-Options</code>, no
 dashboard events widget, embed privacy, file editor off, 20
 revisions.</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Strict</td>
 <td>Recommended plus hashed asset versions, no post embeds, no comment
 reply script, no dashicons, local avatars, anonymised comment IPs, no
@@ -1195,6 +1091,7 @@ revisions, 2 minute autosave.</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>XML-RPC and the random content redirects are refused in every preset
 (Harmless, Recommended and Strict all list both switches as on), so
 applying a preset never reopens them. The flip side: applying a preset
@@ -1234,19 +1131,16 @@ site, a switch the settings page does not offer with the active block
 theme, and on a multisite sub-site the two author URL slug switches,
 which the main site decides) is an error, and nothing is written. On
 multisite, pick the site with <code>--url</code>.</p>
+<div aria-label="WP-CLI" tabindex="0" role="region">
 <table>
-<colgroup>
-<col style="width: 50%" />
-<col style="width: 50%" />
-</colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Command</th>
 <th>What it does</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>wp harden-trim status</code></td>
 <td>Every setting: effective value, where it comes from (default,
 stored, constant, filter, core constant), the constant that locks it,
@@ -1254,29 +1148,29 @@ and whether it acts. A switch can be on and still do nothing; the
 <code>reason</code> column says why. <code>--format=json</code> and
 <code>--fields=…</code> as usual</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>wp harden-trim get &lt;key&gt;</code></td>
 <td>The effective value of one setting</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>wp harden-trim set &lt;key&gt; &lt;value&gt;</code></td>
 <td>Change one setting. Switches take
 <code>true</code>/<code>false</code>, choices one of the listed words,
 revisions and autosave a listed number or <code>default</code>, role
 lists comma-separated slugs</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>wp harden-trim reset &lt;key&gt;…</code> /
 <code>--all</code></td>
 <td>Back to the default; <code>--all</code> asks first unless
 <code>--yes</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>wp harden-trim presets</code> /
 <code>preset &lt;name&gt;</code></td>
 <td>What each preset would change here, and applying one</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>wp harden-trim export</code> /
 <code>import &lt;file&gt;</code></td>
 <td>The same JSON document as the settings page; <code>import -</code>
@@ -1284,25 +1178,23 @@ reads standard input</td>
 </tr>
 </tbody>
 </table>
+</div>
 <p><code>set</code>, <code>reset</code>, <code>preset</code> and
 <code>import</code> accept <code>--dry-run</code>.</p>
 <p>The Authors data has four command groups of its own. They call the
 settings page’s and the profile field’s own functions, resolve a
 <code>&lt;user&gt;</code> the way WP-CLI’s user commands do (a number is
 an ID only, otherwise e-mail or login), and print English only.</p>
+<div aria-label="WP-CLI 2" tabindex="0" role="region">
 <table>
-<colgroup>
-<col style="width: 50%" />
-<col style="width: 50%" />
-</colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Command</th>
 <th>What it does</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>wp harden-trim placeholder list</code> /
 <code>create --display-name=&lt;n&gt; [--slug] [--bio] [--author-page]</code>
 / <code>update &lt;id&gt; …</code> /
@@ -1312,23 +1204,23 @@ users), create, edit or delete one. A random slug is drawn when none is
 given; <code>delete</code> is refused while any site still maps a user
 to it</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>wp harden-trim byline get &lt;user&gt;</code> /
-<code>set &lt;user&gt; &lt;placeholder-id\|self&gt;</code></td>
+<code>set &lt;user&gt; &lt;placeholder-id|self&gt;</code></td>
 <td>The per-site mapping of a user. <code>set</code> needs
 <code>byline_placeholders</code> on; on multisite the placeholder joins
 the site (empty role)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>wp harden-trim archive get &lt;user&gt;</code> /
-<code>set &lt;user&gt; &lt;role\|public\|hidden&gt;</code></td>
+<code>set &lt;user&gt; &lt;role|public|hidden&gt;</code></td>
 <td>The per-site archive override and whether the archive is public now.
 <code>set</code> needs <code>author_archives</code> set to
 <code>restricted</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>wp harden-trim slug get &lt;user&gt;</code> /
-<code>set &lt;user&gt; (&lt;slug&gt;\|--random\|--from-name)</code> /
+<code>set &lt;user&gt; (&lt;slug&gt;|--random|--from-name)</code> /
 <code>audit</code> / <code>protect-all [--yes]</code></td>
 <td>A user’s slug and whether it reveals the login; change it under the
 slug rules; list or fix every user whose slug reveals the login. These
@@ -1336,6 +1228,7 @@ need <code>author_slugs</code> set to <code>protected</code></td>
 </tr>
 </tbody>
 </table>
+</div>
 <p>A command that writes refuses and writes nothing while ActivityPub is
 found, while the kill switch is on, and while the switch that governs it
 is off; the message names the switch. Reads (<code>list</code>,
@@ -1438,7 +1331,7 @@ wp-config.php?</h3>
 <p>Define the constant before the “That’s all, stop editing” line. The
 constant wins over the stored value and locks the field on the settings
 page:</p>
-<div class="sourceCode" id="cb1"><pre
+<div class="sourceCode" id="cb1"><pre tabindex="0"
 class="sourceCode php"><code class="sourceCode php"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">define</span>( <span class="st">&#39;JPKCOM_HARDEN_TRIM_EMOJI&#39;</span><span class="ot">,</span> <span class="kw">true</span> )<span class="ot">;</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">define</span>( <span class="st">&#39;JPKCOM_HARDEN_TRIM_HEARTBEAT&#39;</span><span class="ot">,</span> <span class="st">&#39;optimized&#39;</span> )<span class="ot">;</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">define</span>( <span class="st">&#39;JPKCOM_HARDEN_TRIM_POST_REVISIONS&#39;</span><span class="ot">,</span> <span class="dv">20</span> )<span class="ot">;</span></span>
@@ -1897,5 +1790,6 @@ switches with harmless defaults</li>
 <li>Added: German translations (<code>de_DE</code>,
 <code>de_DE_formal</code>)</li>
 </ul>
+</main>
 </body>
 </html>
